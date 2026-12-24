@@ -1,0 +1,192 @@
+{
+  "version": 1,
+  "frames": 900,
+  "events": [
+    {
+      "type": "air",
+      "at": 0,
+      "length": 900,
+      "gain": 0.19,
+      "fadeIn": 28,
+      "fadeOut": 47
+    },
+    {
+      "type": "pad",
+      "at": 0,
+      "length": 214,
+      "pitch": 146.83,
+      "pan": -0.25,
+      "gain": 0.082,
+      "fadeIn": 54,
+      "fadeOut": 62
+    },
+    {
+      "type": "pad",
+      "at": 162,
+      "length": 214,
+      "pitch": 174.61,
+      "pan": 0.28,
+      "gain": 0.082,
+      "fadeIn": 54,
+      "fadeOut": 62
+    },
+    {
+      "type": "pad",
+      "at": 324,
+      "length": 214,
+      "pitch": 130.81,
+      "pan": -0.25,
+      "gain": 0.082,
+      "fadeIn": 54,
+      "fadeOut": 62
+    },
+    {
+      "type": "pad",
+      "at": 486,
+      "length": 214,
+      "pitch": 110,
+      "pan": 0.28,
+      "gain": 0.082,
+      "fadeIn": 54,
+      "fadeOut": 62
+    },
+    {
+      "type": "pad",
+      "at": 648,
+      "length": 252,
+      "pitch": 146.83,
+      "pan": -0.25,
+      "gain": 0.082,
+      "fadeIn": 54,
+      "fadeOut": 62
+    },
+    {
+      "type": "chime",
+      "at": 25,
+      "length": 67,
+      "pitch": 587.33,
+      "gain": 0.105,
+      "pan": -0.58
+    },
+    {
+      "type": "chime",
+      "at": 80,
+      "length": 67,
+      "pitch": 880,
+      "gain": 0.105,
+      "pan": -0.51
+    },
+    {
+      "type": "chime",
+      "at": 162,
+      "length": 67,
+      "pitch": 659.26,
+      "gain": 0.105,
+      "pan": -0.43999999999999995
+    },
+    {
+      "type": "chime",
+      "at": 256,
+      "length": 67,
+      "pitch": 440,
+      "gain": 0.105,
+      "pan": -0.36999999999999994
+    },
+    {
+      "type": "chime",
+      "at": 288,
+      "length": 67,
+      "pitch": 493.88,
+      "gain": 0.105,
+      "pan": -0.29999999999999993
+    },
+    {
+      "type": "chime",
+      "at": 356,
+      "length": 67,
+      "pitch": 587.33,
+      "gain": 0.105,
+      "pan": -0.22999999999999993
+    },
+    {
+      "type": "chime",
+      "at": 442,
+      "length": 67,
+      "pitch": 329.63,
+      "gain": 0.105,
+      "pan": -0.15999999999999992
+    },
+    {
+      "type": "chime",
+      "at": 519,
+      "length": 67,
+      "pitch": 440,
+      "gain": 0.105,
+      "pan": -0.08999999999999991
+    },
+    {
+      "type": "chime",
+      "at": 606,
+      "length": 67,
+      "pitch": 587.33,
+      "gain": 0.105,
+      "pan": -0.019999999999999907
+    },
+    {
+      "type": "chime",
+      "at": 650,
+      "length": 67,
+      "pitch": 659.26,
+      "gain": 0.142,
+      "pan": 0.050000000000000155
+    },
+    {
+      "type": "chime",
+      "at": 677,
+      "length": 67,
+      "pitch": 880,
+      "gain": 0.142,
+      "pan": 0.1200000000000001
+    },
+    {
+      "type": "chime",
+      "at": 705,
+      "length": 67,
+      "pitch": 987.77,
+      "gain": 0.142,
+      "pan": 0.19000000000000006
+    },
+    {
+      "type": "chime",
+      "at": 730,
+      "length": 67,
+      "pitch": 1174.66,
+      "gain": 0.142,
+      "pan": 0.2600000000000001
+    },
+    {
+      "type": "chime",
+      "at": 758,
+      "length": 67,
+      "pitch": 880,
+      "gain": 0.142,
+      "pan": 0.3300000000000002
+    },
+    {
+      "type": "chime",
+      "at": 805,
+      "length": 67,
+      "pitch": 587.33,
+      "gain": 0.142,
+      "pan": 0.40000000000000013
+    },
+    {
+      "type": "chime",
+      "at": 833,
+      "length": 67,
+      "pitch": 440,
+      "gain": 0.142,
+      "pan": 0.4700000000000001
+    }
+  ]
+}

@@ -1,0 +1,230 @@
+{
+  "version": 2,
+  "title": "Angin di Danau Biru",
+  "scenes": [
+    {
+      "shared": {
+        "art": {
+          "look": "polar",
+          "quality": "draft",
+          "haze": 0.54
+        },
+        "seed": 193,
+        "recipes": {
+          "turbine": {
+            "version": 1,
+            "params": {
+              "blades": [
+                3,
+                2,
+                7
+              ]
+            },
+            "parts": [
+              {
+                "drum": [
+                  0.74,
+                  0.3,
+                  0.67
+                ],
+                "paint": "stone",
+                "at": [
+                  0,
+                  0.15,
+                  0
+                ]
+              },
+              {
+                "drum": [
+                  0.21,
+                  2.5,
+                  0.1
+                ],
+                "at": [
+                  0,
+                  1.55,
+                  0
+                ],
+                "paint": "ink"
+              },
+              {
+                "at": [
+                  0,
+                  2.78,
+                  0.16
+                ],
+                "turn": [
+                  1.57,
+                  0,
+                  0
+                ],
+                "spin": [
+                  "y",
+                  1.46
+                ],
+                "parts": [
+                  {
+                    "radial": [
+                      "blades",
+                      0.73
+                    ],
+                    "box": [
+                      0.14,
+                      0.08,
+                      1.3
+                    ],
+                    "paint": "#eea850",
+                    "turn": [
+                      0.13,
+                      0,
+                      0
+                    ]
+                  },
+                  {
+                    "ball": 0.24,
+                    "paint": "#ee5d42"
+                  }
+                ]
+              }
+            ]
+          }
+        },
+        "subjects": [
+          {
+            "id": "lake",
+            "kind": "landscape",
+            "options": {
+              "grove": "pine",
+              "level": -0.5,
+              "trees": 22,
+              "water": true,
+              "gap": 8
+            }
+          },
+          {
+            "id": "wind",
+            "kind": "assembly",
+            "from": "turbine",
+            "layout": {
+              "type": "line",
+              "count": 3,
+              "step": 3.65
+            },
+            "at": [
+              0,
+              0,
+              0
+            ]
+          }
+        ]
+      },
+      "beats": [
+        {
+          "seconds": 6,
+          "title": "Di atas danau",
+          "line": "Angin melintasi permukaan danau.",
+          "camera": {
+            "shot": "reveal",
+            "target": [
+              0,
+              1.9,
+              0
+            ],
+            "azimuth": -0.53,
+            "sweep": 0.7,
+            "push": 2,
+            "distance": 14,
+            "elevation": 2.5
+          }
+        },
+        {
+          "seconds": 3,
+          "title": "Putaran",
+          "line": "Bilah mengubah gerak udara menjadi putaran.",
+          "camera": {
+            "shot": "medium",
+            "target": [
+              0,
+              2.5,
+              0
+            ],
+            "distance": 5.6,
+            "azimuth": 0.39,
+            "sweep": -0.7
+          }
+        }
+      ]
+    },
+    {
+      "shared": {
+        "art": {
+          "look": "polar"
+        },
+        "subjects": [
+          {
+            "id": "bars",
+            "kind": "series",
+            "at": [
+              0,
+              -1.3,
+              0
+            ],
+            "options": {
+              "values": [
+                2,
+                4,
+                6,
+                5,
+                8
+              ],
+              "width": 7,
+              "height": 3.3,
+              "palette": [
+                "#5ae7cf",
+                "#feb94c"
+              ],
+              "delay": 0.45
+            }
+          },
+          {
+            "id": "label",
+            "kind": "shape",
+            "shape": "text",
+            "space": "2d",
+            "at": [
+              640,
+              86
+            ],
+            "props": {
+              "text": "ENERGI  /  5 PERIODE",
+              "weight": 700,
+              "size": 33,
+              "color": "#fff4bf",
+              "align": "center"
+            }
+          }
+        ]
+      },
+      "beats": [
+        {
+          "seconds": 5,
+          "title": "Energi",
+          "line": "Contoh data ilustratif. Produksi berubah dari waktu ke waktu.",
+          "camera": {
+            "shot": "reveal",
+            "target": [
+              0,
+              0.39,
+              0
+            ],
+            "distance": 10,
+            "azimuth": -0.43,
+            "sweep": 0.64,
+            "elevation": 1.3,
+            "push": 1
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "name": "taranoxa-local-scenes",
+  "version": "0.4.0-alpha.10",
+  "private": true,
+  "license": "Apache-2.0",
+  "description": "A local-first workbench for editable procedural animation and video.",
+  "homepage": "https://github.com/ARN023/taranoxa#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ARN023/taranoxa.git"
+  },
+  "bugs": {
+    "url": "https://github.com/ARN023/taranoxa/issues"
+  },
+  "exports": {
+    ".": "./src/graph/runtime.js",
+    "./session": "./src/graph/session.js",
+    "./compiler": "./src/graph/compiler.js",
+    "./library": "./src/scene/library.js",
+    "./pack": "./src/scene/pack.js",
+    "./project": "./src/scene/project.js",
+    "./render": "./tools/project-render.mjs"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=22.24.0"
+  },
+  "scripts": {
+    "start": "node workbench/server.mjs",
+    "test:workbench": "node tests/studio-api.mjs && node tests/workbench.mjs && node tests/journal.mjs && node tests/film.mjs",
+    "test:fullhd": "node tests/film-sizes.mjs",
+    "test:atelier": "node tests/atelier.mjs",
+    "test:cinema": "node tests/cinema.mjs",
+    "test:film": "node tests/film.mjs",
+    "test:journal": "node tests/journal.mjs",
+    "scene": "node tools/scene.mjs",
+    "project": "node tools/project.mjs",
+    "visual": "node tools/visual.mjs",
+    "demo:art": "node tests/art.mjs",
+    "score:art": "node tools/art-score.mjs",
+    "demo:director": "node tests/director.mjs",
+    "test:context": "node tests/context-cost.mjs",
+    "test:heldout": "node tests/heldout.mjs",
+    "test:agent": "node --test tests/agent.test.mjs",
+    "demo:gallery": "node tests/gallery.mjs",
+    "benchmark": "node tests/novel.mjs",
+    "audit:alpha": "node tools/alpha-audit.mjs",
+    "test:graph": "node --test tests/three.test.mjs && node tests/graph-e2e.mjs",
+    "demo:atlas": "node tests/atlas.mjs",
+    "demo:motion": "node tests/motion-e2e.mjs --demo",
+    "test:motion": "node tests/motion-e2e.mjs",
+    "test:project": "node tests/project-e2e.mjs",
+    "test": "node --test tests/scene.test.mjs tests/library.test.mjs tests/triangle.test.mjs tests/project.test.mjs tests/model.test.mjs tests/graph.test.mjs tests/motion.test.mjs tests/intent.test.mjs tests/director.test.mjs tests/art.test.mjs tests/score.test.mjs tests/recipes.test.mjs tests/film.test.mjs tests/artistry.test.mjs tests/living.test.mjs tests/canopy.test.mjs tests/afterglow.test.mjs tests/documentary.test.mjs tests/essay.test.mjs",
+    "demo:construction": "node tests/construction.mjs",
+    "test:authoring": "node tests/authoring.mjs",
+    "test:canvas": "node tests/canvas-e2e.mjs",
+    "test:scenepack": "node tests/scenepack-e2e.mjs"
+  },
+  "dependencies": {
+    "cannon-es": "0.20.0",
+    "esbuild": "0.28.1",
+    "playwright-core": "1.66.0",
+    "three": "0.187.0",
+    "yauzl": "3.4.0",
+    "yazl": "3.3.1"
+  }
+}

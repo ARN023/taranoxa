@@ -1,0 +1,74 @@
+[
+  {
+    "id": "platform",
+    "goal": "Tell a silent three-second story about a departing train that stops for a forgotten suitcase.",
+    "criteria": [
+      "A lone suitcase tips toward the tracks as the train pulls away.",
+      "A hand catches the suitcase as the train stops and its door reopens."
+    ]
+  },
+  {
+    "id": "refraction",
+    "goal": "Show a light pulse passing through a glass slab in a silent four-second animation.",
+    "criteria": [
+      "The pulse enters at an angle and bends toward the perpendicular inside the glass.",
+      "The pulse emerges parallel to its original path and visibly offset from it."
+    ]
+  },
+  {
+    "id": "fractions",
+    "goal": "Show why two thirds equals four sixths in a silent three-second animation.",
+    "criteria": [
+      "A rectangle starts with three equal sections, two shaded.",
+      "Each section splits in half, leaving four of six sections shaded and the shaded area unchanged."
+    ]
+  },
+  {
+    "id": "harvest",
+    "goal": "Show three rooftop gardens changing rank by harvest count in a silent four-second animation.",
+    "criteria": [
+      "The labeled bars start at Fern 6, Moss 4, and Clover 2.",
+      "The bars end in descending order at Moss 7, Clover 5, and Fern 3."
+    ]
+  },
+  {
+    "id": "hatch",
+    "goal": "Show how a turning pinion slides a roof hatch open in a silent three-second animation.",
+    "criteria": [
+      "The pinion rotates in place while its teeth stay meshed with a straight rack.",
+      "The rack and hatch slide together until the opening is fully exposed."
+    ]
+  },
+  {
+    "id": "terraces",
+    "goal": "Grow a terraced courtyard building from a repeating rule in a silent four-second animation.",
+    "criteria": [
+      "Four stories rise in sequence around the same open courtyard.",
+      "Each new story is recessed by one window bay along every exterior edge."
+    ]
+  },
+  {
+    "id": "beetle",
+    "goal": "Tell a silent three-second story about a beetle finding shade for a wilting sprout.",
+    "criteria": [
+      "The beetle notices the drooping sprout and lifts a fallen petal.",
+      "The petal casts a shadow over the sprout, and the beetle settles beside it."
+    ]
+  },
+  {
+    "id": "rewind",
+    "goal": "Demonstrate a draggable replay control in a silent four-second animation.",
+    "criteria": [
+      "A pointer drags the playhead left as a rolling marble retraces its path.",
+      "When the pointer releases the playhead, the marble rolls forward from the selected position."
+    ]
+  },
+  {
+    "id": "kite",
+    "goal": "Show a flat cut-paper kite catching on a solid rooftop sculpture in a silent three-second animation.",
+    "criteria": [
+      "The kite remains a flat silhouette as the sculpture reveals its depth during the shot.",
+      "The kite disappears briefly behind a projecting arm, then swings below it on a taut string."
+    ]
+  }
+]

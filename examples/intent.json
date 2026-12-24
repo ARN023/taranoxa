@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "op": "generate",
+  "id": "tidal",
+  "intent": {
+    "seconds": 3,
+    "sky": ["#08112c", "#194861"],
+    "controls": {"turn": [0.6, 0, 2, 0.02]},
+    "camera": {"span": 7.4, "sweep": 0.65, "elevation": 5},
+    "subjects": [
+      {"id": "band", "kind": "shape", "shape": "box",
+       "props": {"w": 0.2, "d": 0.2, "h": ["+", 1.8, ["sin", ["+", ["*", 0.51, "i"], ["*", 3, "t"]]]], "color": "#44c9c8"},
+       "layout": {"type": "ring", "count": 42, "radius": 2.55},
+       "actions": [{"type": "spin", "rate": "turn"}]},
+      {"id": "core", "kind": "shape", "shape": "icosahedron",
+       "props": {"radius": 1.12, "color": "#ffba5c", "metalness": 0.24},
+       "relative": {"to": "band", "offset": [0, 0.35, 0]},
+       "actions": [{"type": "float", "amount": 0.45, "rate": 2}, {"type": "spin", "axis": "rx"}]},
+      {"id": "legend", "kind": "shape", "shape": "text", "at": [58, 75],
+       "props": {"text": "TIDAL   /   {turn} rad/s", "color": "#fff7dd", "size": 28, "weight": 700}}
+    ]
+  }
+}

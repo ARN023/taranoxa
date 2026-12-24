@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "kind": "gear-pair",
+  "params": {
+    "driver": 36,
+    "follower": 18,
+    "rpm": 15,
+    "seconds": 4,
+    "tone": "antique"
+  }
+}

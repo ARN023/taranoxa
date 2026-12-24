@@ -1,0 +1,46 @@
+[
+  {
+    "name": "@fontsource/cormorant-garamond",
+    "version": "5.3.1",
+    "integrity": "sha512-p4s1hwOL1LRi3yttsa53gytDm1PwcBI7ImJ5K/IRtLOxajZCCaQKLsNPE6VBs4e2YL3WkB6vEMon5ocHqPeO6w==",
+    "file": "workbench/press/cormorant-garamond.woff2",
+    "license": "notices/cormorant-garamond/LICENSE",
+    "sha256": "21a0fc1c5c22708cf4aa0c147fd32982e25bf9e21efec0ca31a4495ba41753eb",
+    "licenseSha256": "732f37009943e7f4378cf37113c9bcc4716af002a8583511aa91ed5d37683e73",
+    "upstream": "https://github.com/google/fonts/blob/main/ofl/cormorantgaramond/OFL.txt",
+    "upstreamSha256": "60700d351cac4650c51f3f9db318d2a420f8b45052dba2715eb5fec41f0f6956"
+  },
+  {
+    "name": "@fontsource/caveat",
+    "version": "5.3.1",
+    "integrity": "sha512-iLWolDy4/kxYfQBOOfiTDNqTCKuGon5sU29GDXPyYJbR3FZABOpjQf+FTnEFhv7yCIY6klQZ1ex6oBi3umnSsQ==",
+    "file": "workbench/press/caveat.woff2",
+    "license": "notices/caveat/LICENSE",
+    "sha256": "d51e2283010e661d9f3dafdc9ff4b82b2ebcb2f7aa43ca48a105f5f68d46cc32",
+    "licenseSha256": "163a2b400e16916ad3196296c946c526d0efce6baf22a2164269ffc62fb9f671",
+    "upstream": "https://github.com/google/fonts/blob/main/ofl/caveat/OFL.txt",
+    "upstreamSha256": "1f9d81d094273d82f3898a1ee8b598a717d050ecbf5ff7bede105b704880157b"
+  },
+  {
+    "name": "@fontsource/ibm-plex-mono",
+    "version": "5.3.2",
+    "integrity": "sha512-FTiS2Eikv25AeMo5qslJhEAV4VWzREQE37VzgXCd3ekccNCGaegEhJdj+rPTvAIxNbshImF1GzOcLFQR9d6T/w==",
+    "file": "workbench/press/ibm-plex-mono.woff2",
+    "license": "notices/ibm-plex-mono/LICENSE",
+    "sha256": "6e618344335cc436ffd25deba4f4cb5a60ca6c3a4832e67f236ca43922f74eea",
+    "licenseSha256": "23b0a9d0c6d3f140a0b77e483c5cfa6bba574325ef5cb189ed9f2fec4884533f",
+    "upstream": "https://github.com/google/fonts/blob/main/ofl/ibmplexmono/OFL.txt",
+    "upstreamSha256": "7e6b2818edbd8f6a01ae80641cc8f16a51080d08fb4e532be3a0b6f74adb07da"
+  },
+  {
+    "name": "@fontsource/source-sans-3",
+    "version": "5.3.2",
+    "integrity": "sha512-outzgu8IAX3zQ/YI5IxjDQ1Ibg7ksY/2lsqF2IoLWcy7awDHm6SuPVJCoqpLak8RIQbWvzqJqcx0b9tY8PSQKg==",
+    "file": "workbench/press/source-sans-3.woff2",
+    "license": "notices/source-sans-3/LICENSE",
+    "sha256": "3b3a8b8e4a422ff71c9ffb0836a4d48ff337a4419b878214f65d6ebe0f59fa51",
+    "licenseSha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
+    "upstream": "https://github.com/google/fonts/blob/main/ofl/sourcesans3/OFL.txt",
+    "upstreamSha256": "09746787287a289323b0ec3cff4d1a4a801331b82b7207c1e186f5d26619a392"
+  }
+]

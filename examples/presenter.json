@@ -1,0 +1,78 @@
+{
+  "version": 1,
+  "op": "generate",
+  "id": "presenter",
+  "intent": {
+    "seconds": 3,
+    "art": {
+      "quality": "draft",
+      "look": "jade",
+      "finish": "standard",
+      "haze": 0
+    },
+    "camera": {
+      "type": "orthographic",
+      "span": 3,
+      "x": 0,
+      "y": 1.8,
+      "z": 9,
+      "ty": 1.8
+    },
+    "sky": [
+      "#132639",
+      "#23615c"
+    ],
+    "subjects": [
+      {
+        "id": "host",
+        "kind": "actor",
+        "at": [
+          -0.78,
+          0,
+          0
+        ],
+        "person": {
+          "hair": "bun",
+          "glasses": true,
+          "coat": "#057a77",
+          "gesture": "point",
+          "expression": "smile"
+        }
+      },
+      {
+        "id": "value",
+        "kind": "label",
+        "at": [
+          932,
+          320
+        ],
+        "options": {
+          "text": "# %",
+          "effect": "rise",
+          "count": [
+            0,
+            100
+          ],
+          "size": 84,
+          "duration": 1.7
+        }
+      },
+      {
+        "id": "leader",
+        "kind": "connector",
+        "at": [
+          815,
+          385
+        ],
+        "options": {
+          "end": [
+            210,
+            0
+          ],
+          "color": "#ffd178",
+          "delay": 0.55
+        }
+      }
+    ]
+  }
+}

@@ -1,0 +1,46 @@
+name: Standalone and Workbench
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Verify locked dependencies, notices and fixtures
+        run: npm run audit:alpha
+      - run: npm test
+      - if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg
+          node node_modules/playwright-core/cli.js install --with-deps chromium
+      - if: runner.os == 'Windows'
+        run: |
+          if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) { choco install ffmpeg -y --no-progress }
+          node node_modules/playwright-core/cli.js install chromium
+      - run: ffmpeg -version
+      - run: ffprobe -version
+      - run: npm run test:agent
+      - run: npm run test:canvas
+      - run: npm run test:scenepack
+      - run: npm run test:graph
+      - run: npm run test:motion
+      - run: npm run test:project
+      - run: npm run test:workbench
+      - run: npm run test:cinema
+      - run: npm run test:atelier
+      - run: node --test tests/fidelity.mjs
+      - run: node tests/portraits.mjs

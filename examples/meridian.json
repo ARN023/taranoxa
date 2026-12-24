@@ -1,0 +1,492 @@
+{
+  "version": 1,
+  "op": "direct",
+  "id": "meridian",
+  "story": {
+    "shared": {
+      "recipes": {
+        "orbit": {
+          "version": 1,
+          "params": {
+            "rate": [
+              0.64,
+              0.1,
+              2
+            ],
+            "ticks": [
+              24,
+              8,
+              40
+            ]
+          },
+          "parts": [
+            {
+              "key": "foot",
+              "drum": [
+                1.06,
+                0.2,
+                0.98
+              ],
+              "paint": "#173044",
+              "metal": 0.25
+            },
+            {
+              "key": "rim",
+              "on": [
+                "foot",
+                "top"
+              ],
+              "drum": [
+                0.98,
+                0.052
+              ],
+              "paint": "#e09445",
+              "metal": 0.64,
+              "matte": 0.34
+            },
+            {
+              "key": "stem",
+              "on": [
+                "rim",
+                "top"
+              ],
+              "drum": [
+                0.84,
+                0.37,
+                0.46
+              ],
+              "paint": "#553442",
+              "metal": 0.36
+            },
+            {
+              "on": [
+                "stem",
+                "center"
+              ],
+              "drum": [
+                0.038,
+                0.44
+              ],
+              "radial": [
+                16,
+                0.64
+              ],
+              "turn": [
+                -0.67,
+                0,
+                0
+              ],
+              "paint": "#e09445",
+              "metal": 0.64,
+              "matte": 0.34
+            },
+            {
+              "key": "hub",
+              "on": [
+                "stem",
+                "top"
+              ],
+              "drum": [
+                0.53,
+                0.1
+              ],
+              "paint": "#e09445",
+              "metal": 0.64,
+              "matte": 0.34
+            },
+            {
+              "key": "shaft",
+              "on": [
+                "hub",
+                "top"
+              ],
+              "drum": [
+                0.15,
+                1.44
+              ],
+              "paint": "#173044",
+              "metal": 0.25
+            },
+            {
+              "on": [
+                "hub",
+                "top"
+              ],
+              "drum": [
+                0.27,
+                0.12,
+                0.19
+              ],
+              "paint": "#e09445",
+              "metal": 0.64,
+              "matte": 0.34
+            },
+            {
+              "key": "pin",
+              "on": [
+                "shaft",
+                "top"
+              ],
+              "ball": 0.01
+            },
+            {
+              "on": [
+                "pin",
+                "center"
+              ],
+              "at": [
+                0,
+                -0.025,
+                0
+              ],
+              "ball": 0.308,
+              "paint": "#ffa444",
+              "glow": true
+            },
+            {
+              "on": [
+                "pin",
+                "center"
+              ],
+              "at": [
+                0,
+                0,
+                0
+              ],
+              "hoop": [
+                1.31,
+                0.046
+              ],
+              "paint": "#e09445",
+              "metal": 0.64,
+              "matte": 0.34
+            },
+            {
+              "on": [
+                "pin",
+                "center"
+              ],
+              "hoop": [
+                1.4,
+                0.012
+              ],
+              "paint": "ink"
+            },
+            {
+              "on": [
+                "pin",
+                "center"
+              ],
+              "parts": [
+                {
+                  "hoop": [
+                    1.37,
+                    0.041
+                  ],
+                  "paint": "#e09445",
+                  "metal": 0.64,
+                  "matte": 0.34,
+                  "turn": [
+                    1.5707963267948966,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "radial": [
+                    "ticks",
+                    1.38
+                  ],
+                  "box": [
+                    0.025,
+                    0.11,
+                    0.042
+                  ],
+                  "paint": "accent"
+                }
+              ],
+              "turn": [
+                0,
+                0,
+                -0.28
+              ],
+              "spin": [
+                "y",
+                [
+                  "*",
+                  0.25,
+                  "rate"
+                ]
+              ]
+            },
+            {
+              "on": [
+                "pin",
+                "center"
+              ],
+              "turn": [
+                0.53,
+                0.1,
+                0.34
+              ],
+              "parts": [
+                {
+                  "hoop": [
+                    1.08,
+                    0.02
+                  ],
+                  "paint": "#e09445",
+                  "metal": 0.64,
+                  "matte": 0.34,
+                  "turn": [
+                    1.5707963267948966,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "spin": [
+                    "y",
+                    "rate"
+                  ],
+                  "parts": [
+                    {
+                      "ball": 0.154,
+                      "at": [
+                        0,
+                        0,
+                        1.08
+                      ],
+                      "paint": "#00bdce",
+                      "glow": true
+                    },
+                    {
+                      "at": [
+                        0,
+                        0,
+                        1.08
+                      ],
+                      "hoop": [
+                        0.245,
+                        0.021
+                      ],
+                      "turn": [
+                        1.07,
+                        0.1,
+                        0.4
+                      ],
+                      "paint": "#e09445",
+                      "metal": 0.64,
+                      "matte": 0.34
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "on": [
+                "pin",
+                "center"
+              ],
+              "turn": [
+                -0.5,
+                0,
+                -0.6
+              ],
+              "parts": [
+                {
+                  "hoop": [
+                    0.735,
+                    0.017
+                  ],
+                  "paint": "#e09445",
+                  "metal": 0.64,
+                  "matte": 0.34,
+                  "turn": [
+                    1.5707963267948966,
+                    0,
+                    0
+                  ]
+                },
+                {
+                  "spin": [
+                    "y",
+                    [
+                      "*",
+                      -1.85,
+                      "rate"
+                    ]
+                  ],
+                  "parts": [
+                    {
+                      "ball": 0.103,
+                      "at": [
+                        0,
+                        0,
+                        0.735
+                      ],
+                      "paint": "#ff6661",
+                      "glow": true
+                    }
+                  ]
+                }
+              ]
+            },
+            {
+              "on": [
+                "pin",
+                "center"
+              ],
+              "at": [
+                0,
+                1.31,
+                0
+              ],
+              "ball": 0.115,
+              "paint": "#e09445",
+              "metal": 0.64,
+              "matte": 0.34
+            }
+          ]
+        }
+      },
+      "subjects": [
+        {
+          "id": "fjord",
+          "kind": "landscape",
+          "options": {
+            "grove": "pine",
+            "trees": 12,
+            "relief": 4,
+            "level": -0.6,
+            "gap": 6,
+            "sun": -3
+          }
+        },
+        {
+          "id": "island",
+          "kind": "raw",
+          "nodes": [
+            {
+              "type": "cylinder",
+              "radius": 3.55,
+              "top": 3.24,
+              "height": 1.25,
+              "y": -0.725,
+              "color": "#142e40"
+            },
+            {
+              "type": "cylinder",
+              "radius": 3.29,
+              "height": 0.045,
+              "y": -0.21,
+              "color": "#ca8540",
+              "metalness": 0.6
+            }
+          ]
+        },
+        {
+          "id": "dial",
+          "kind": "assembly",
+          "from": "orbit"
+        }
+      ],
+      "art": {
+        "look": "twilight",
+        "quality": "film",
+        "haze": 0.55,
+        "water": "#263b60",
+        "mist": "#c1818a",
+        "zenith": "#180e34",
+        "horizon": "#feac6f"
+      },
+      "seed": 877
+    },
+    "beats": [
+      {
+        "seconds": 2,
+        "camera": {
+          "shot": "reveal",
+          "target": [
+            0,
+            1.5,
+            0
+          ],
+          "distance": 11,
+          "elevation": 2.65,
+          "push": 1.65,
+          "azimuth": -0.53,
+          "sweep": 0.32
+        }
+      },
+      {
+        "seconds": 3,
+        "subjects": [
+          {
+            "id": "post",
+            "kind": "raw",
+            "at": [
+              0.18,
+              0,
+              3.74
+            ],
+            "nodes": [
+              {
+                "type": "box",
+                "w": 0.72,
+                "d": 0.74,
+                "h": 5.6,
+                "y": 1,
+                "color": "#403348"
+              },
+              {
+                "type": "cylinder",
+                "radius": 0.46,
+                "height": 0.09,
+                "y": 3.41,
+                "color": "#e39945"
+              },
+              {
+                "type": "cylinder",
+                "radius": 0.48,
+                "height": 0.28,
+                "y": 3.64,
+                "color": "#242332"
+              },
+              {
+                "type": "cylinder",
+                "radius": 0.46,
+                "height": 0.1,
+                "y": 0.46,
+                "color": "#975943"
+              }
+            ]
+          }
+        ],
+        "watch": [
+          "dial"
+        ],
+        "camera": {
+          "type": "perspective",
+          "z": 8.05,
+          "y": 2.7,
+          "ty": 1.74,
+          "x": {
+            "keys": [
+              [
+                0,
+                -0.48
+              ],
+              [
+                1,
+                0.68
+              ]
+            ],
+            "ease": "smooth"
+          },
+          "fov": 36
+        }
+      }
+    ]
+  }
+}

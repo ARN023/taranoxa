@@ -1,0 +1,4 @@
+{
+  "version":1, "op":"generate", "id":"courier",
+  "character":{"species":"fox","seed":14,"seconds":4,"leg":0.46,"cadence":1.05,"stride":0.8,"heading":0.87,"wind":1.1}
+}

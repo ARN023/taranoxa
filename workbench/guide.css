@@ -1,0 +1,148 @@
+/* The guided pages share the binding, ink and paper of Advanced Studio. */
+.guided .content{padding-inline:5%}
+.guided aside nav button,.guided aside nav button.active{display:inline-flex}
+@media(max-width:545px){.guided aside nav button,.guided aside nav button.active{font-size:14px;padding:7px 3px}}
+.guided .content h1{font-size:clamp(36px,3.55vw,61px)}
+.guided h1 label{margin:0}
+.guided .content h2{overflow-wrap:anywhere}
+.guided .intro{margin:8px 0 18px;font-size:18px}
+.steps{display:flex;gap:clamp(10px,2vw,34px);padding:0;list-style:none;margin:22px 0 28px;font:13px var(--type);color:var(--light)}
+.steps li{padding:5px 1px}
+.steps li[aria-current]{background:var(--grain),#596145;color:#fff8da;clip-path:var(--rough);padding-inline:13px}
+.guided textarea{font:18px/1.5 Studio,sans-serif}
+.guided #idea{padding:14px 18px 16px 36px;min-height:155px;box-shadow:var(--shadow);font-size:21px;line-height:33px;background:var(--grain),linear-gradient(90deg,transparent 24px,#ac443e57 24px 25px,transparent 25px),repeating-linear-gradient(transparent 0 32px,#b4b6a676 32px 33px) 0 12px,#fff9e5}
+.atelier{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:12px 18px;margin-block:17px}
+.atelier label{display:grid;gap:4px;min-width:0}
+.atelier input,.atelier select{width:100%;min-width:0;min-height:42px}
+.atelier label[hidden]{display:none}
+#artHint{font-family:Georgia,serif;font-style:italic}
+.guided .finish label.voice{display:grid;grid-template-columns:100%}
+.voice{display:grid;gap:4px;margin-top:10px;font-weight:600}
+.voice select{width:100%;min-width:0;font-size:14px}
+.voice input{width:100%;min-width:0;font-size:13px}
+#notePlan{padding:9px 0}
+.guided .manual{flex-wrap:wrap}
+.choices{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:15px}
+#castFilm:not([hidden]){display:contents}
+#filmOptions .field input{width:100%;min-height:43px}
+.guided .field{display:grid;grid-template-columns:100%;font-weight:bold}
+.guided .field select{width:100%;font-size:16px;min-height:43px;font-weight:normal}
+.makeRow{display:flex;align-items:center;gap:22px;margin:20px 0 10px}
+.makeRow .action{font-size:21px;flex-direction:row-reverse;padding:13px 31px}
+.makeRow p{max-width:385px}
+.manual{border-top:3px double var(--rule);margin-top:13px;padding-top:7px;display:flex;gap:12px;flex-wrap:wrap}
+.guided blockquote{border-left:3px solid var(--wine);margin:0 0 10px;padding:10px 15px;max-height:115px;overflow:auto;background:#e8d9b566;overflow-wrap:anywhere;font:18px/1.3 Studio}
+.letter h2{font-size:26px;margin:13px 0 7px}
+.letter .row{margin:12px 0 18px}
+.letter a{color:var(--wine);padding:6px}
+#filmReply{min-height:75px;margin-top:10px}
+#filmError{margin-top:10px;color:var(--wine);overflow-wrap:anywhere}
+.guided input[type=checkbox]{width:17px;height:17px;accent-color:var(--wine);cursor:pointer;margin:0;padding:0}
+.guided :is(.letter,.strips,.finish) label{display:flex;align-items:center;gap:8px;cursor:pointer}
+.reviewGrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(210px,26%);gap:22px;margin:20px 0}
+.screen{grid-template-columns:minmax(0,1fr);background:#161516;display:grid;place-items:center;box-shadow:var(--shadow);border:6px solid var(--card)}
+#movie{position:static;min-width:0;width:100%;height:auto;display:block;aspect-ratio:16/9;object-fit:cover}
+#movie[data-ratio="9:16"]{width:31.64%;aspect-ratio:9/16}
+#movie[data-ratio="1:1"]{width:56.25%;aspect-ratio:1}
+.controlFilm{margin-top:7px}
+.controlFilm input{flex:1}
+.controlFilm small{white-space:nowrap}
+.finish{background:var(--grain),#ebd9b690;border-block:1px solid #ac8c5e;padding:13px}
+.finish label{margin-bottom:2px!important}
+.finish small{display:block;overflow-wrap:anywhere;line-height:1.25;margin:6px 0}
+#jobFilm:not(:empty){margin-block:10px}
+#saveFilm{margin-block:13px}
+.strips{display:grid;grid-template-columns:repeat(auto-fit,minmax(146px,1fr));gap:11px;margin:14px 0}
+.strips>div{min-width:0;background:var(--card);box-shadow:var(--shadow);padding:5px}
+.strips button{display:block;white-space:normal;text-align:left;width:100%;padding:2px}
+.strips img{width:100%;aspect-ratio:16/9;display:block;background:#1e1b18}
+.strips img[data-ratio="1:1"]{clip-path:inset(0 21.875%)}
+.strips img[data-ratio="9:16"]{clip-path:inset(0 34.18%)}
+.strips b{font:600 20px/1.1 var(--hand);display:block;margin:6px 3px;overflow-wrap:anywhere}
+.strips label{font:11px var(--type);margin:4px!important}
+.strips>div:has([aria-current]){outline:2px solid var(--wine);transform:translateY(-3px)}
+.strips>div:has(:checked){background:#efd6a4}
+@media(max-width:1160px){.choices{grid-template-columns:1fr 1fr;gap:0 15px}.guided .content{padding-inline:6%}.reviewGrid{grid-template-columns:minmax(0,1fr) 200px;gap:10px}.finish{max-width:100%;padding:10px}.finish button{padding-inline:6px}}
+@media(max-width:960px){.reviewGrid{grid-template-columns:minmax(0,1fr)}.finish{padding:12px}.finish button{padding-inline:12px}}
+@media(max-width:780px){.guided .content{padding-inline:4%}.steps{gap:6px;justify-content:space-between;font-size:11px;margin:14px 0}.steps li[aria-current]{padding-inline:6px}.guided .intro{font-size:16px}.manual,.makeRow{flex-wrap:wrap;gap:5px}.guided #idea{font-size:18px}.reviewGrid{grid-template-columns:minmax(0,1fr)}.guided .mast b{font-size:19px}.guided .mast img{width:40px}.guided aside .bottom button{font-size:13px}.controlFilm{gap:4px}.controlFilm small{font-size:10px}.choices{gap:0 8px}.guided .field select{font-size:15px}}
+
+/* Vol. 07. A linen cover, narrow stitch and uncoated writing stock. */
+:root{--ink:#352f2b;--light:#63584d;--paper:#ebe4d8;--card:#faf6ef;--ivory:#fbf8f0;--rule:#89786166;--green:#425442;--wine:#82483f;--rough:none}
+body.desk{background:var(--grain),#312e2b;padding:clamp(10px,1.55vw,24px)}
+.home{box-shadow:0 2px #a19581,0 4px #635848,0 5px #b6aa97,0 14px 23px #18151652;border-radius:7px;min-height:calc(100dvh - 50px)}
+.home:before,.content:after,.heading:before{display:none}
+.home aside{background:var(--grain),linear-gradient(95deg,#48433d,#3d3935);color:#f1e8d7;border-right:1px solid #a8977a;border-radius:6px 0 0 5px}
+aside .mast img{width:min(40%,105px);filter:grayscale(1) invert(1);mix-blend-mode:screen;opacity:.84}
+aside .mast span,aside .eyebrow{color:#d1bea2}
+aside .bottom{border-top:1px solid #c3ad8942}
+aside .mint{color:#d2dfc3}
+aside .warning{color:#ffc3a7}
+aside .rings{width:1px;inset:12px 9px 12px auto;border-left:1px dashed #e5ce9b5c}
+aside .rings i{display:none}
+aside:after{mix-blend-mode:screen;filter:invert(1) grayscale(1);opacity:.42}
+aside button,aside .bottom button{white-space:normal;text-align:left;color:inherit}
+aside nav button.active,aside nav button.active:enabled:hover{background:#706e5e;color:#fffcf5}
+aside button:enabled:hover{background:#645d54;color:var(--ivory)}
+aside :focus-visible{outline-color:#f2dfbd}
+.home .content{background:var(--grain),linear-gradient(90deg,#65554033,transparent 3.5%),#ebe5da}
+.folio,.manual,.guided .finish{border-width:1px;border-style:solid;border-inline:0}
+.folio{border-top:0}
+.manual{border-bottom:0;gap:6px}
+.guided .content h1{font-size:clamp(34px,3.35vw,55px);line-height:1.07}
+.guided .intro{color:#5e574f}
+.steps{margin:19px 0 24px;align-items:center;gap:18px}
+.steps li[aria-current]{background:#525f50;color:#fffdf4;border-radius:3px}
+.guided #idea{background:var(--grain),repeating-linear-gradient(transparent 0 32px,#8d887b35 32px 33px) 0 12px,#faf7ee;border:1px solid #bcb2a0;padding:14px 22px;min-height:143px;box-shadow:0 3px 0 -1px #d7cebf,0 5px 0 -1px #faf5e9,1px 8px 14px #46351f17;margin:2px 0 16px}
+.guided #idea::placeholder{color:#756b60;font:600 24px/33px var(--hand)}
+.guided .field select,.guided .field input{border:1px solid #b4a897;background:#f9f5ec;border-radius:4px;padding:6px 9px;color:var(--ink)}
+.guided .field{font-size:16px}
+.guided .makeRow{margin:23px 0 15px}
+.makeRow p{font-size:16px;line-height:1.3;max-width:490px;color:#564f48}
+button,button.action{border-radius:4px}
+.action,.action:enabled:hover{background:#864a41;color:var(--ivory);border-color:#703a33;box-shadow:0 2px 4px #3122162e}
+.action:enabled:hover{background:#713a32}
+.outline{background:#ffffff2e;border-color:#a59683}
+.guided .finish{background:var(--grain),#ded7c9;border-radius:3px}
+.guided .strips>div{background:var(--card)}
+.guided .manual button{font-size:15px;padding:8px}
+#portraitFields label{margin:0}
+#portraitFields input[type=checkbox]{width:18px;min-height:18px}
+#portraitFields input[type=color]{width:100%;min-height:37px;transform:none}
+#portraitFields label span{display:flex;align-items:center;gap:8px}
+#portraitFields input[type=range]{accent-color:var(--wine)}
+[data-act=portraitPanel]{align-self:end;white-space:normal;overflow-wrap:anywhere;margin-bottom:7px}
+header{background:var(--grain),#413d38;color:var(--ivory)}
+header button,header .crumb{color:inherit}
+header :is(button,.brand):enabled:hover{color:var(--ink);background:var(--paper)}
+@media(min-width:901px){
+ .guided .home{grid-template-columns:clamp(218px,19vw,295px) minmax(0,1fr)}
+ .guided aside{padding:42px 10% 0 8%}
+ .guided .content{padding:clamp(22px,3vw,48px) 6%}
+ .guided .mast{gap:7px;margin-bottom:36px}
+ .guided aside nav{gap:7px}
+ .guided aside nav button{font-size:17px}
+ .guided aside .bottom{margin-top:26px}
+}
+@media(max-width:900px){
+ .home aside{border-radius:6px 6px 0 0}
+ .guided .mast img{width:40px}
+ .guided .steps{gap:4px;font-size:11px}
+ .guided .manual{gap:2px}
+ .guided .manual button{white-space:normal}
+ .guided #idea{padding:14px;font-size:18px}
+ .guided #idea::placeholder{font-size:20px}
+ .guided .field{font-size:14px}
+ .guided .field select{padding-inline:5px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+
+.guided .strips{grid-template-columns:repeat(auto-fill,minmax(158px,1fr))}
+.guided dialog{background:var(--grain),#eee8dd;border-top:4px solid #6a7665;box-shadow:0 2px #bfb3a0,0 14px 38px #221f1b70}
+.guided dialog[data-sheet=portrait]{width:min(765px,95vw)}
+.guided dialog[data-sheet=portrait] #portraitFields{grid-template-columns:repeat(3,minmax(0,1fr));margin:8px 0;gap:9px 16px}
+.guided dialog[data-sheet=portrait] .field{margin-block:3px}
+@media(max-width:630px){
+ .guided dialog[data-sheet=portrait] #portraitFields{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .guided .strips{grid-template-columns:repeat(auto-fill,minmax(137px,1fr))}
+ .guided #portraitFields label,.guided #portraitFields select{min-width:0}
+}

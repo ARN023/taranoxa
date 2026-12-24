@@ -1,0 +1,87 @@
+# Universal visual engine · graph/1
+
+The [visual intent front end](intent.md) supports high-level generation, explicit promotion, component linking, repair and the session API. The graph below remains the portable execution format.
+
+This local evaluation runtime accepts original, data-only compositions. It uses existing Canvas 2D drawing and the installed Three.js 0.187.0 for depth, lit geometry, projections, and glTF loading. The [Community Workbench](workbench.md) runs this same graph runtime locally.
+
+## Run locally
+
+Use the [standalone prerequisites](standalone.md) and Chromium with WebGL 2 for world layers. Commands run in the application directory. Use a fresh directory and output names. No API credentials or AI provider are required.
+
+```sh
+node tools/visual.mjs lab capabilities
+node tools/scene.mjs library lab add wave examples/graph/geometry.json
+node tools/scene.mjs library lab interactive wave wave.html
+node tools/scene.mjs library lab preview wave wave.png
+node tools/scene.mjs library lab export wave wave.tscene
+node tools/scene.mjs library other import wave.tscene
+node tools/scene.mjs library other render wave wave.mp4
+```
+
+Open wave.html locally. Play, seek, change Phase or Rate and save graph.patch.json. Use the actual path of that download.
+
+```sh
+node tools/scene.mjs library other adapt wave graph.patch.json
+node tools/scene.mjs library other search
+```
+
+Use the full id@revision from search when multiple revisions share a name. An interactive HTML is a trusted, locally generated player. Import data via .tscene only. Never run someone else's HTML as a pack.
+
+## Agent interface
+
+```sh
+node tools/visual.mjs lab examples/graph/crystal.request.json --asset examples/graph/model.glb --asset examples/graph/model.gltf
+node tools/visual.mjs lab examples/graph/search.request.json
+node tools/visual.mjs lab examples/graph/preview.request.json
+```
+
+The [generation request](../examples/graph/crystal.request.json) combines two local model encodings with procedural animation, lighting, particles and labels. The operator grants files by CLI argument. Model and image nodes use their byte SHA-256. No URL or path may be supplied by a graph. The host chooses the destination directory with --out and can opt into a second library with --library catalog DIRECTORY.
+
+The CLI takes one UTF-8 JSON request up to 160 KiB. All requests use version 1 and op. The same operations are exposed by the SDK, so a future HTTP or MCP adapter can restrict actions and pass request objects through the existing dispatcher.
+
+```js
+import {createRuntime} from './src/graph/runtime.js';
+const run = createRuntime({project:'lab', libraries:new Map([['catalog','other']])});
+const {minimal} = await run({version:1,op:'capabilities'});
+const dot = await run({version:1,op:'generate',id:'orbit',scene:minimal});
+const {scene,context} = await run({version:1,op:'inspect',ref:dot.ref});
+const patch = {version:1,base:context.example.base,nodes:{
+  dot:{radius:35,y:['+',360,['*',140,['sin',['*',6,'t']]]]}
+}};
+const edit = await run({version:1,op:'adapt',ref:dot.ref,patch});
+await run({version:1,op:'preview',ref:edit.ref,frame:18,name:'orbit-study'});
+await run({version:1,op:'export',ref:edit.ref,name:'orbit-copy'});
+```
+
+| Operation | Data |
+| --- | --- |
+| capabilities | Returns registry, syntax, budgets, supported operations, visible library aliases and a minimal scene |
+| search | Optional library alias, query for ID, kind, tone, tags or description, capabilities array requiring every item, offset. Up to 50 results, approved first, rejected excluded |
+| inspect / history | ref. Inspect also accepts a library alias. Returns the validated scene and patch context or revision events |
+| generate | id and new scene. Validates, resolves approved asset bytes and saves an immutable revision. Repeat with identical data is idempotent |
+| reuse | ref or query and/or capabilities. Takes the first compatible result. Optional library alias copies the complete pack into the host project without copying private review metadata |
+| adapt | ref and patch with version, base digest and set for control values and/or nodes keyed by unique node ID. No asset replacement through patches |
+| preview / interactive / render / export | ref and a lowercase slug name. Preview accepts frame. Outputs PNG, self-contained HTML, silent MP4 or .tscene respectively. Existing files are preserved |
+
+Use the SDK allow array to grant only needed operations. Resources is a Map keyed by digest with Buffer values. Use dedicated projects. A host that exposes these operations to other users still needs authentication, filesystem isolation, resource quotas, review of exported content and error redaction. This release has no listening server.
+
+## Authoring reference
+
+For a non-diagram example, [Night crossing](../examples/graph/crossing.json) uses eight 2D layers, depth-dependent camera offsets, procedural forests, water reflections and animated cubic curves. Run `node tools/scene.mjs interactive examples/graph/crossing.json crossing.html`. The reusable data for a linear gradient is `{"line":[x1,y1,x2,y2],"stops":[[0,"#112233"],[1,"#445566"]]}` in the shape's local coordinate system. Use the gradient field on a rect, circle or path.
+
+Read [solar](../examples/graph/solar.json), [slider crank](../examples/graph/assembly.json), [circle and sine](../examples/graph/geometry.json), [Gaussian density](../examples/graph/distribution.json), [double helix](../examples/graph/helix.json), [wave surface](../examples/graph/surface.json) and [flow](../examples/graph/flow.json). [The authoring helper](../tests/author-graphs.mjs) makes the compact data files easier to inspect. The renderer contains no branches for these subjects. No generator script travels inside a pack.
+
+- A scene has version 1, kind graph, params with seconds 1–10 and optional numeric controls, and graph with version 1, unsigned 32-bit seed, background #rrggbb, and ordered layers. The canonical tone is custom. A 2d layer uses 1280 × 720 pixels from top left. A 3d layer has a camera in world units with Y up. All layers use one 30 fps clock. Use opacity, order, scaling and parallax for 2.5D. Each world has its own depth buffer.
+- Camera type perspective uses fov in degrees. Orthographic uses span in vertical units. Both use x y z and target tx ty tz. Euler rotations use radians. Transform nodes with x y z, rx ry rz, sx sy sz, opacity, and group children. 2D accepts only x y rz sx sy. Colors use #rrggbb. Use color none on 2D paths for stroke only. Path points are XY pairs or cubic segments [cx1,cy1,cx2,cy2,x,y] following a starting pair.
+- In numeric positions use constants, a variable name, prefix arrays such as ["*",120,["sin","t"]], or {"keys":[[0,0],[1,4]],"ease":"smooth"}. t is seconds and u runs from zero to one over the scene. Keyframe times use u. Ordered bindings are [name,expression] pairs referencing earlier bindings, controls, pi, seconds, t or u. Use these for constraints such as fixed rod length. Invalid arithmetic aborts. Text interpolates {name} to at most two decimals.
+- graph.controls maps parameter names to [min,max,sliderStep]. Each has an initial value in params. repeat on any node supplies i, n and deterministic rand per instance. Nested repeats establish their own indices. A surface accepts row-major XYZ points with columns, or grid with rows, columns and a point expression triplet using a and b as normalized grid coordinates.
+- graph.components maps a name to a list of nodes. A use node references component by name. For cross-project reuse, generate may include parts such as [{"library":"catalog","ref":"id@FULL_DIGEST","component":"pin","as":"joint"}]. A copy is embedded in the new graph. Supply needed bindings, child components and approved assets separately. The local library tracks review, description, tags, hashes, parent revisions and history. Capability lists and dependency counts are derived from validated SQLite bodies on search. No global index or background scans.
+- Trusted embedders can pass primitives as a Map of name to a lowering function into createRuntime. Each function receives a host-defined primitive and emits a built-in graph node. The compiler validates the lowered result and stores only portable data. Browser embedders can call createGraphRenderer with a Map of overrides for 2d and 3d. Untrusted graph data cannot override either registry.
+
+## Boundaries and tests
+
+graph/1 extends [ScenePack](scenepack.md) with a canonical graph scene up to 128 KiB and at most four assets at 2 MiB each. STORE entries use fixed digest filenames with .bin for models and .png for images. Models use a bounded glTF 2.0 subset with TRS transforms, triangle meshes, material factors and one embedded buffer. The [motion extension](motion.md) also supports a single skin and an optional joint animation, procedural skeletons, and named materials with graph-managed textures. External resources, images inside glTF, extensions, scripts and shaders are rejected. Node transforms, materials and cameras can be animated by graph expressions. The [PNG limits and project CLI](phase4.md) remain applicable. Archive hashes check integrity, not publisher identity. Review model names, copyright fields and embedded content before local export.
+
+Limits include eight layers, eight lights, 1,000 expanded nodes, 4,096 path or grid points, 5,000 particles, depth 12, 400,000 expanded expression operations per frame and 250,000 imported triangles per scene. The library samples all local frames before saving. Slider edits are sampled on demand. Browser, driver, OS and fonts can affect output. These illustrative diagrams do not claim calibrated physical or biological simulation.
+
+Run npm test, npm run test:graph, npm run test:project and npm run demo:atlas. The last command creates a fresh output directory, generates seven packs in library A, imports them into B, exports seven interactive HTML files and renders a 792-frame project with six eight-frame crossfades. See tests/graph-e2e.mjs for executable examples of interactive patches, multi-asset exchange and cross-project reuse.

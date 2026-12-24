@@ -1,0 +1,117 @@
+{
+  "version": 1,
+  "op": "generate",
+  "id": "meadow",
+  "intent": {
+    "seconds": 5,
+    "seed": 49,
+    "camera": {
+      "type": "perspective",
+      "fov": 47,
+      "x": {
+        "keys": [
+          [
+            0,
+            -7
+          ],
+          [
+            1,
+            -4
+          ]
+        ],
+        "ease": "smooth"
+      },
+      "y": {
+        "keys": [
+          [
+            0,
+            3.9
+          ],
+          [
+            1,
+            2.1
+          ]
+        ],
+        "ease": "smooth"
+      },
+      "z": {
+        "keys": [
+          [
+            0,
+            9
+          ],
+          [
+            1,
+            7
+          ]
+        ],
+        "ease": "smooth"
+      },
+      "tx": {
+        "keys": [
+          [
+            0,
+            -3
+          ],
+          [
+            1,
+            -2
+          ]
+        ],
+        "ease": "smooth"
+      },
+      "ty": 1.2,
+      "tz": 0
+    },
+    "art": {
+      "world": {
+        "biome": "meadow",
+        "light": "golden",
+        "wind": 1.26,
+        "seed": 49,
+        "weather": "clear",
+        "detail": 0.78
+      },
+      "quality": "draft",
+      "finish": "standard"
+    },
+    "subjects": [
+      {
+        "id": "walker",
+        "kind": "actor",
+        "at": [
+          -4.8,
+          0,
+          0
+        ],
+        "person": {
+          "hair": "bun",
+          "skin": "#bd744c",
+          "coat": "#b83e24",
+          "scarf": "#ffce67",
+          "outfit": "jacket",
+          "glasses": true
+        },
+        "options": {
+          "heading": 1.4
+        },
+        "act": {
+          "to": [
+            4.8,
+            0,
+            0
+          ],
+          "arrive": 14.6,
+          "start": 0.28,
+          "react": 6,
+          "temper": "gentle",
+          "look": [
+            6,
+            2,
+            4
+          ]
+        }
+      }
+    ]
+  }
+}

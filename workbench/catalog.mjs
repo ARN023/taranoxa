@@ -1,0 +1,525 @@
+import {speechPermission} from './eleven.mjs';
+import {narrationPlan} from './narrator.mjs';
+import {cuttingNotes,assemble,framingInfo,reframe,score as documentaryScore} from './essay.mjs';
+import {steadyCamera} from './lens.mjs';
+import {documentary} from './documentary.mjs';
+import {person} from '../src/graph/person.js';
+import {pack,unpack} from './portable.mjs';
+import {createHash,randomUUID} from 'node:crypto';
+import {join} from 'node:path';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync,readdirSync,lstatSync,mkdirSync,realpathSync,existsSync} from 'node:fs';
+import {writeFile,unlink} from 'node:fs/promises';
+import {SceneLibrary} from '../src/scene/library.js';
+import {compileProject,createProject} from '../src/scene/project.js';
+import {createRuntime} from '../src/graph/runtime.js';
+import {context} from '../src/scene/bridge.js';
+import {dependencies} from '../src/graph/schema.js';
+import {editor,change} from './editor.mjs';
+import * as Director from './directed.mjs';
+import * as Film from './film.mjs';
+import {review,interpret} from './artistry.mjs';
+import {queue} from './jobs.mjs';
+
+export const starters=[
+  ['meridian','Meridian','Kinetic sculpture','2 s'],['sentinel','The keeper','Character study','5 s'],
+  ['solar','Solar system','Astronomy','4 s'],['intent','Tidal','Motion design','3 s'],
+  ['wind','Angular speed','Physics','4 s'],['helix','Double helix','Science','4 s']
+];
+const read=file=>JSON.parse(readFileSync(new URL('../examples/'+file+'.json',import.meta.url)));
+function starter(name){
+  if(!starters.some(([s])=>name===s))throw Error('Unknown example');
+  if(['solar','helix'].includes(name))return {scene:read('graph/'+name)};
+  if(name==='intent')return {intent:read(name).intent};
+  const {shared,beats}=read(name).story;
+  return {intent:{...shared,...beats[0]}};
+}
+const key=()=> 's-'+randomUUID().slice(0,12);
+const name=v=>{
+  if(typeof v!=='string'||!v.trim()||v.length>64||/[\x00-\x1f]/.test(v))throw Error('Enter a name up to 64 characters.');
+  return v.trim();
+};
+export function folder(dir){
+  mkdirSync(dir,{recursive:true,mode:0o700});
+  if(!lstatSync(dir).isDirectory())throw Error('Use a regular local directory.');
+  return realpathSync(dir);
+}
+export function catalog(root,register,launch,config){
+  const speech=speechPermission();
+  root=folder(root);
+  const db=new DatabaseSync(join(root,'workbench.sqlite'));
+  db.exec(`CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY,title TEXT NOT NULL,refs TEXT NOT NULL,rev INTEGER NOT NULL);
+    CREATE TABLE IF NOT EXISTS portraits (digest TEXT PRIMARY KEY,label TEXT NOT NULL,payload TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS directions (digest TEXT PRIMARY KEY,label TEXT,pid TEXT,rev INTEGER,payload TEXT);
+    CREATE TABLE IF NOT EXISTS cuts (pid TEXT PRIMARY KEY,content TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS journals (pid TEXT PRIMARY KEY,rev INTEGER NOT NULL,content TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS library (pid TEXT, ref TEXT, title TEXT, thumb TEXT, PRIMARY KEY(pid,ref))`);
+  const jobs=queue(register);
+  let checking=false,narration;
+  const projects=()=>db.prepare('SELECT * FROM projects ORDER BY rowid DESC').all().map(({refs,...r})=>({...r,refs:JSON.parse(refs)}));
+  const locate=pid=>{
+    if(!projects().some(p=>p.id===pid))throw Error('Select an existing Workbench project.');
+    return folder(join(root,pid));
+  };
+  const output=pid=>folder(join(locate(pid),'Exports'));
+  const meta=(pid,ref)=>db.prepare('SELECT title,thumb FROM library WHERE pid=? AND ref=?').get(pid,ref);
+  function remember(pid,ref,title){
+    db.prepare('INSERT OR IGNORE INTO library(pid,ref,title) VALUES(?,?,?)').run(pid,ref,title);
+  }
+  // Notes belong to a position in a cut, never to the immutable scene or its render hash.
+  // Key them by project revision so that edits in an older client cannot mislabel shots.
+  function journal(p){
+    const row=db.prepare('SELECT content FROM journals WHERE pid=? AND rev=?').get(p.id,p.rev);
+    return row?JSON.parse(row.content):{concept:'',shots:p.refs.map(()=>({}))};
+  }
+  function commit(p,refs,book,title=p.title){
+    if(book.shots.length!==refs.length)throw Error('Journal out of sync.');
+    db.exec('BEGIN IMMEDIATE');
+    try{
+      const result=db.prepare('UPDATE projects SET title=?,refs=?,rev=rev+1 WHERE id=? AND rev=?').run(title,JSON.stringify(refs),p.id,p.rev);
+      if(!result.changes)throw Error('Timeline changed. Reopen the project.');
+      if(book.film&&Director.complete(journal(p))){
+        db.prepare('INSERT OR REPLACE INTO cuts VALUES (?,?)').run(p.id,JSON.stringify({refs:p.refs,title:p.title,book:journal(p)}));
+      }
+      db.prepare('INSERT OR REPLACE INTO journals VALUES (?,?,?)').run(p.id,p.rev+1,JSON.stringify(book));
+      db.exec('COMMIT');
+    }catch(e){db.exec('ROLLBACK');throw e}
+    return {rev:p.rev+1};
+  }
+  async function timeline(p,lib,refs,book=journal(p)){
+    if(!book.film&&refs.length>32)throw Error('Up to 32 scenes per timeline');
+    if(book.film)await Film.reels(lib,refs,book);
+    else if(refs.length)await compileProject(lib,createProject(lib,refs));
+    if(refs.length>book.shots.length)book.shots.push({});
+    return commit(p,refs,book);
+  }
+  async function action(q,upload){
+    if(q.op==='planNote'){
+      const labels={acting:'Reaksi tokoh',lens:'Gerak kamera',world:'Detail dan angin',warm:'Cahaya hangat',pace:'Tempo kamera',mood:'Emosi',form:'Tujuan',language:'Bahasa visual'};
+      const plan=interpret(q.instructions);
+      return {labels:Object.keys(plan).map(k=>labels[k]+(typeof plan[k]==='string'?' · '+plan[k]:''))};
+    }
+    if(q.op==='portraits')return db.prepare('SELECT * FROM portraits ORDER BY rowid DESC LIMIT 100').all().map(({payload,...r})=>({...r,person:JSON.parse(payload)}));
+    if(q.op==='savePortrait'){
+      const label=name(q.label),payload=JSON.stringify(person(q.person));
+      const digest=createHash('sha256').update(JSON.stringify([label,payload])).digest('hex');
+      db.prepare('INSERT OR IGNORE INTO portraits VALUES (?,?,?)').run(digest,label,payload);
+      return {digest};
+    }
+    if(q.op==='directions')return db.prepare('SELECT digest,label,pid,rev,payload FROM directions ORDER BY rowid DESC LIMIT 100').all().map(({payload,...r})=>({...r,...JSON.parse(payload)}));
+    if(q.op==='restoreFilm'){
+      const {book,scenes}=unpack(upload),title=name(upload.title);
+      const id=randomUUID(),dir=folder(join(root,id)),library=new SceneLibrary(dir,{create:true});
+      try{
+        const refs=[];
+        for(const scene of scenes)refs.push((await library.generate(key(),scene)).ref);
+        await Film.reels(library,refs,book);
+        db.exec('BEGIN IMMEDIATE');
+        try{
+          db.prepare('INSERT INTO projects VALUES(?,?,?,1)').run(id,title,JSON.stringify(refs));
+          db.prepare('INSERT INTO journals VALUES (?,1,?)').run(id,JSON.stringify(book));
+          refs.forEach((ref,i)=>remember(id,ref,book.shots[i].caption));
+          db.exec('COMMIT');
+        }catch(e){db.exec('ROLLBACK');throw e}
+        return {id};
+      }finally{library.close()}
+    }
+    if(q.op==='home')return {projects:projects().map(p=>({...p,film:journal(p).film,elapsed:Director.elapsed(journal(p)),...(p.refs[0]?{thumb:meta(p.id,p.refs[0])?.thumb}:{})})),starters};
+    if(q.op==='create'||q.op==='filmStart'){
+      if(q.op==='filmStart'&&q.direction){
+        const row=db.prepare('SELECT payload FROM directions WHERE digest=?').get(q.direction);
+        if(!row)throw Error('Arahan tidak ditemukan.');
+        Object.assign(q.input,JSON.parse(row.payload).settings);
+      }
+      const id=randomUUID(),book=q.op==='filmStart'?Film.brief(q.input):null;
+      if(book?.film.mode==='director'&&q.part){
+        const {pid,digest}=q.part;
+        if(typeof digest!=='string'||['Stage','Script','Documentary','Essay'].includes(book.film.provider))throw Error('Pilih komponen untuk film dengan AI.');
+        const source=new SceneLibrary(locate(pid));
+        try{
+          const [piece]=source.pieces({digest});
+          if(!piece||!['recipe','geometry','character','environment','fragment'].includes(piece.kind))throw Error('Komponen tidak ditemukan.');
+          const {kind,name,controls,space}=piece;
+          book.part={pid,digest,kind,name,controls,space};
+        }finally{source.close()}
+      }
+      const title=name(book?book.concept.replace(/\s+/g,' ').slice(0,56):q.title);
+      db.prepare('INSERT INTO projects VALUES(?,?,?,0)').run(id,title,'[]');
+      if(book)db.prepare('INSERT INTO journals VALUES (?,0,?)').run(id,JSON.stringify(book));
+      new SceneLibrary(locate(id),{create:true}).close();
+      return {id};
+    }
+    const p=projects().find(x=>x.id===q.pid),dir=locate(q.pid),pid=p.id;
+    if(q.op==='voice'){
+      if(!upload?.length){if(narration?.pid===pid)narration=undefined;return {}}
+      if(!journal(p).film||!Buffer.isBuffer(upload)||upload.length<46||upload.length>11520044||
+        upload.toString('ascii',0,4)!=='RIFF'||upload.toString('ascii',8,16)!=='WAVEfmt '||
+        upload.readUInt32LE(16)!==16||upload.readUInt16LE(20)!==1||![1,2].includes(upload.readUInt16LE(22))||
+        upload.readUInt32LE(24)!==48000||upload.readUInt16LE(34)!==16||upload.toString('ascii',36,40)!=='data'||
+        upload.readUInt32LE(40)!==upload.length-44||(upload.length-44)%(upload.readUInt16LE(22)*2))
+        throw Error('Gunakan WAV PCM standar tanpa metadata, 16-bit 48 kHz mono atau stereo hingga 11,52 MB.');
+      narration={pid,bytes:upload.subarray(44),channels:upload.readUInt16LE(22)};
+      return {seconds:narration.bytes.length/96000/narration.channels};
+    }
+    if(q.op==='jobs')return jobs.list(pid);
+    if(q.op==='cancel')return jobs.cancel(pid,q.id);
+    if(q.op==='folder'){launch(output(pid));return {}}
+    if(q.op==='config'){
+      const connected=readdirSync(root).some(f=>{
+        if(!f.startsWith('.mcp-'+pid+'-'))return false;
+        try{const s=lstatSync(join(root,f));return s.isFile()&&Date.now()-s.mtimeMs<12000}catch{return false}
+      });
+      return {connected,config:config(dir)};
+    }
+    const lib=new SceneLibrary(dir);
+    const runtime=createRuntime({project:dir});
+    const run=(op,args)=>runtime({version:1,op,...args});
+    const get=ref=>{
+      const item=lib.get(ref);
+      if(item.review==='rejected')throw Error('Scene has been rejected');
+      return item;
+    };
+    async function append(saved,title,replace=false){
+      if(journal(p).film&&!replace)throw Error('Guided films have fixed timing. Add scenes in a manual project.');
+      const ref=saved.ref;
+      remember(pid,ref,title);
+      const refs=p.refs.slice();
+      if(replace){
+        if(refs[q.index]!==q.ref)throw Error('Select the current timeline version.');
+        refs[q.index]=ref;
+      }else refs.push(ref);
+      const book=journal(p);
+      if(replace&&book.film)book.shots[q.index].detached=true;
+      await timeline(p,lib,refs,book);
+      return {ref,index:replace?q.index:refs.length-1};
+    }
+    try{
+      switch(q.op){
+        case 'filmFocus':{
+          const book=journal(p);
+          if(!Director.complete(book)||q.rev!==p.rev||!Number.isInteger(q.index)||!p.refs[q.index])throw Error('Buka ulang film sebelum memeriksa fokus.');
+          if(book.film.ratio!=='16:9')throw Error('Pemeriksaan fokus saat ini untuk format lebar.');
+          if(checking||jobs.list(pid).some(j=>!['failed','done','cancelled'].includes(j.state)))throw Error('Tunggu proses yang sedang berjalan selesai.');
+          const ref=p.refs[q.index];
+          const roots=get(ref).scene.graph.layers.filter(l=>l.space==='3d').flatMap(l=>l.nodes.map(n=>n.id).filter(Boolean));
+          if(!roots.includes(q.subject)||q.obstacle&&!roots.includes(q.obstacle))throw Error('Pilih subjek 3D pada shot aktif.');
+          checking=true;
+          try{
+            const {cut}=lib.recordCut(createProject(lib,[ref]));
+            const result=await run('refine',{cut,shot:0,subject:q.subject,obstacle:q.obstacle||undefined,dryRun:q.apply!==true});
+            if(result.applied){
+              const refs=p.refs.slice();
+              refs[q.index]=result.timeline.shots[0].ref;
+              book.shots[q.index].detached=true;
+              await timeline(p,lib,refs,book);
+              remember(pid,refs[q.index],book.shots[q.index].caption);
+            }
+            const {before,attempts,accepted,obstacle}=result.evidence;
+            return {applied:result.applied,accepted,obstacle,coverage:before.coverage,warnings:before.warnings,after:attempts.find(t=>t.accepted)?.after.coverage};
+          }finally{checking=false}
+        }
+        case 'saveDirection':
+        case 'archiveFilm':
+        case 'filmSmooth':
+        case 'filmRevise':
+        case 'filmRead':
+        case 'filmPrompt':
+        case 'filmUndo':
+        case 'filmApply':{
+          const book=journal(p);
+          if(!book.film||q.rev!==p.rev)throw Error('Buka ulang versi terbaru film Anda.');
+          if(q.op==='archiveFilm'||q.op==='saveDirection'){
+            if(!Director.complete(book))throw Error('Selesaikan film terlebih dahulu.');
+            if(q.op==='archiveFilm')return pack(p.title,book,p.refs.map(ref=>get(ref).scene));
+            const {artistry,style}=book.film;
+            if(!artistry)throw Error('Film ini belum memiliki profil awal.');
+            const payload=JSON.stringify({version:1,license:'local only',settings:{artistry,style}});
+            const digest=createHash('sha256').update(payload).digest('hex');
+            db.prepare('INSERT OR IGNORE INTO directions VALUES (?,?,?,?,?)').run(digest,name(q.label),pid,p.rev,payload);
+            return {digest};
+          }
+          if(q.op==='filmRead'){
+            const scenes=p.refs.map(ref=>get(ref).scene),files=new Map();
+            for(const [i,scene] of scenes.entries()){
+              const needed=dependencies(scene).filter(a=>!files.has(a.hash));
+              if(!needed.length)continue;
+              const assets=await lib.asset(p.refs[i]);
+              for(const {hash,kind} of needed)files.set(hash,[hash,kind,assets.get(hash).toString('base64')]);
+            }
+            const blends=book.film.provider==='Essay'?(await Film.reels(lib,p.refs,book)).flatMap(r=>r.shots.map(s=>s.dissolve??0)):[];
+            const legacyTracks=scenes.flatMap((scene,i)=>scene.graph?.layers.some(l=>l.camera&&steadyCamera({...l.camera}))?[i]:[]);
+            return {scenes,legacyTracks,blends,cuts:cuttingNotes(book.shots),analysis:review(book.shots),files:[...files.values()],undo:!!db.prepare('SELECT 1 FROM cuts WHERE pid=?').get(pid)};
+          }
+          if(q.op==='filmSmooth'){
+            if(!Director.complete(book)||!Array.isArray(q.selection)||q.selection.some(i=>!Number.isInteger(i)||!p.refs[i]))throw Error('Pilih shot pada film yang sudah lengkap.');
+            const refs=p.refs.slice(),changed=[];
+            for(const [i,ref] of refs.entries()){
+              if(q.selection.length&&!q.selection.includes(i))continue;
+              const prior=get(ref),scene=structuredClone(prior.scene);
+              let edited=false;
+              for(const l of scene.graph?.layers??[])if(l.camera&&steadyCamera(l.camera))edited=true;
+              if(!edited)continue;
+              refs[i]=(await lib.generate(prior.id,scene,await lib.asset(ref))).ref;
+              book.shots[i].detached=true;
+              changed.push(i);
+            }
+            if(!changed.length)throw Error('Tidak ada lintasan lama yang cocok di bagian ini.');
+            await Film.reels(lib,refs,book);
+            const result=commit(p,refs,book);
+            changed.forEach(i=>remember(pid,refs[i],book.shots[i].caption));
+            return {...result,changed};
+          }
+          if(q.op==='filmRevise'){
+            const renderer=book.part?createRuntime({project:dir,libraries:new Map([['chosen',locate(book.part.pid)]]),allow:['direct']}):runtime;
+            const result=await Director.revise(book,p.refs.slice(),q.selection,q.instructions,(op,args)=>renderer({version:1,op,...args}),key);
+            if(!result.positions.some(i=>JSON.stringify(get(p.refs[i]).scene)!==JSON.stringify(get(result.refs[i]).scene)))
+              throw Error('Tidak ada perubahan visual yang cocok. Coba arahan lain atau pilih shot yang berbeda.');
+            await Film.reels(lib,result.refs,book);
+            const saved=commit(p,result.refs,book);
+            result.positions.forEach(i=>remember(pid,result.refs[i],book.shots[i].caption));
+            return saved;
+          }
+          if(q.op==='filmPrompt')return {prompt:Film.prompt(book,q.selection,q.instructions,q.batch)};
+          if(q.op==='filmUndo'){
+            const previous=db.prepare('SELECT content FROM cuts WHERE pid=?').get(pid);
+            if(!previous)throw Error('Belum ada versi sebelumnya.');
+            const old=JSON.parse(previous.content);
+            await Film.reels(lib,old.refs,old.book);
+            return commit(p,old.refs,old.book,old.title);
+          }
+          if(book.film.mode==='director'){
+            const stage=book.film.provider==='Stage';
+            const local=book.film.provider==='Documentary';
+            if(local&&q.selection?.length)throw Error('Gunakan Catatan sutradara untuk revisi terpilih.');
+            const concept=(local&&q.instructions?.trim())||book.concept;
+            const feature=book.film.provider==='Essay';
+            if(local)book.concept=Film.brief({...book.film,concept}).concept;
+            if(feature&&q.camera){
+              const refs=p.refs.slice();
+              const retakes=reframe(book,q.selection,q.camera,i=>get(refs[i]).scene);
+              for(const [n,scene] of retakes.entries()){
+                const i=q.selection[n],prior=get(refs[i]);
+                refs[i]=(await lib.generate(prior.id,scene,await lib.asset(refs[i]))).ref;
+              }
+              await Film.reels(lib,refs,book);
+              const saved=commit(p,refs,book);
+              q.selection.forEach(i=>remember(pid,refs[i],book.shots[i].caption));
+              return saved;
+            }
+            const doc=local?documentary(book):feature?assemble(book,Film.decode(q.body),q.selection):null;
+            const data=doc?doc.data:stage?Director.stageFilm(book,q.selection,q.instructions??book.concept):Film.decode(q.body);
+            if(data?.version===2){
+              const renderer=book.part?createRuntime({project:dir,libraries:new Map([['chosen',locate(book.part.pid)]]),allow:['direct']}):runtime;
+              const result=await Director.build(data,book,p.refs.slice(),q.selection,(op,args)=>renderer({version:1,op,...args}),key);
+              const {refs,positions,title}=result;
+              if(feature){
+                  positions.forEach((pos,j)=>{
+                    const d=doc.roles[j];
+                    Object.assign(book.shots[pos],{direction:framingInfo(d),purpose:d.beat,notes:d.line,audio:documentaryScore(d,pos)});
+                  });
+                }else if(doc){
+                  book.concept=concept;
+                book.shots.forEach((s,i)=>{
+                  const {line,role}=doc.roles[i];
+                  s.notes=line;s.purpose=role;
+                  s.audio={air:.033,pitch:[146.83,116.54,174.61,130.81][Math.floor(i/2)%4],rest:false,steps:[],
+                    ticks:['machine','ending'].includes(role)?[7,16,28]:[],hit:['ending','field','reveal','measure'].includes(role)?4:undefined};
+                });
+              }
+              if(Director.complete(book))await Film.reels(lib,refs,book);
+              const saved=commit(p,refs,book,title);
+              positions.forEach(i=>remember(pid,refs[i],book.shots[i].caption));
+              return saved;
+            }
+            if(data?.version!==1||p.refs.length||book.film.seconds%10)throw Error('Gunakan jawaban film versi 2 dari instruksi ini.');
+            book.film.mode='classic';
+          }
+          const body=book.film.provider==='Script'?Film.fromScript(book,q.selection,q.instructions||book.concept):q.body;
+          const {title,items,positions}=Film.answer(body,book,q.selection);
+          const refs=p.refs.slice();
+          for(let i=0;i<items.length;i+=6){
+            const section=items.slice(i,i+6);
+            const result=await run('direct',Film.production(book,section,positions.slice(i,i+6),key()));
+            section.forEach((shot,j)=>{
+              const pos=positions[i+j];
+              refs[pos]=result.timeline.shots[j].ref;
+              book.shots[pos]=shot;
+            });
+          }
+          if(refs.length===book.film.seconds/10)await Film.reels(lib,refs,book);
+          const saved=commit(p,refs,book,!p.refs.length||items.length===refs.length?title:p.title);
+          positions.forEach(i=>remember(pid,refs[i],book.shots[i].caption));
+          return saved;
+        }
+        case 'journal':{
+          if(q.rev!==p.rev)throw Error('The project changed. Reopen it before saving.');
+          const book=journal(p);
+          const text=(key,n)=>{
+            const value=q[key];
+            if(typeof value!=='string'||value.length>n||/[\x00-\x08\x0B-\x1F]/.test(value))throw Error('Check the length and formatting of your notes.');
+            return value.trim();
+          };
+          if(q.index===undefined){
+            if(book.film)book.originalConcept??=book.concept;
+            book.concept=text('concept',1500);
+          }
+          else{
+            if(!Number.isInteger(q.index)||!p.refs[q.index]||q.ref!==p.refs[q.index])throw Error('Choose a current shot.');
+            const shot=book.shots[q.index];
+            if(book.film)shot.originalText??=[shot.caption,shot.notes];
+            book.shots[q.index]={...shot,caption:text('caption',64),purpose:text('purpose',100),notes:text('notes',480)};
+          }
+          return commit(p,p.refs,book);
+        }
+        case 'project':return {...p,book:journal(p),shots:p.refs.map(ref=>{
+          const {id,scene}=get(ref);
+          return {ref,title:id,variant:!!scene.parent,seconds:scene.params.seconds,...meta(pid,ref)};
+        })};
+        case 'search':{
+          const query=q.query??'',kind=q.kind??'',skip=q.offset??0;
+          if(typeof query!=='string'||query.length>128||!Number.isSafeInteger(skip)||skip<0)throw Error('Check your search.');
+          // Page the Workbench index first. A broad query never loads the whole collection of thumbnails.
+          const batch=db.prepare(`SELECT library.pid,ref,library.title,projects.title AS project
+            FROM library JOIN projects ON projects.id=library.pid
+            WHERE (? OR library.pid=?) ORDER BY library.rowid DESC LIMIT 101 OFFSET ?`).all(+!!q.all,pid,skip);
+          const found=[],shelves=new Map();
+          let used=0;
+          try{
+            for(const row of batch.slice(0,100)){
+              if(!shelves.has(row.pid))shelves.set(row.pid,new SceneLibrary(locate(row.pid)));
+              const {id,tags,kind:type,revision,parent,review}=shelves.get(row.pid).revisionSummary(row.ref);
+              used++;
+              if(review==='rejected'||kind&&kind!==type||
+                ![row.title,id,row.project,revision,...tags].join(' ').toLowerCase().includes(query.toLowerCase()))continue;
+              const {thumb}=meta(row.pid,row.ref);
+              found.push({...row,thumb,id,tags,kind:type,revision,parent});
+              if(found.length===24)break;
+            }
+          }finally{for(const s of shelves.values())s.close()}
+          return {found,next:batch.length>used?skip+used:null};
+        }
+        case 'tags':{
+          lib.review(q.ref,{tags:q.tags});
+          return {};
+        }
+        case 'scene':{
+          const item=get(q.ref),{scene}=item;
+          const asset=await lib.asset(item.ref);
+          const files=scene.graph?dependencies(scene).map(({hash,kind})=>[hash,kind,asset.get(hash).toString('base64')]):[];
+          return {scene,files,image:scene.asset?asset.toString('base64'):null,fields:editor(scene),
+            bridge:context(scene),revision:item.revision,tags:item.tags,source:scene.parent??null};
+        }
+        case 'thumb':{
+          get(q.ref);
+          if(typeof q.thumb!=='string'||q.thumb.length>54000||!/^data:image\/jpeg;base64,[a-z0-9+/=]+$/i.test(q.thumb))throw Error('Invalid thumbnail');
+          db.prepare('UPDATE library SET thumb=? WHERE pid=? AND ref=?').run(q.thumb,pid,q.ref);return {};
+        }
+        case 'starter':{
+          const saved=await run('generate',{id:key(),...starter(q.name)});
+          return await append(saved,starters.find(s=>s[0]===q.name)[1]);
+        }
+        case 'new':{
+          const id=key(),title=name(q.title);
+          if(q.kind==='blank')return await append(await run('generate',{id,intent:{seconds:3,subjects:[
+            {id:'title',kind:'shape',space:'2d',shape:'text',at:[640,375],props:{align:'center',color:'#e3ff70',text:title,size:58}}]}}),title);
+          if(!['sphere','torus','box','icosahedron'].includes(q.kind))throw Error('Choose a shape.');
+          return await append(await run('generate',{id,intent:{seconds:3,art:{look:q.look},controls:{speed:[.85,0,4,.05]},
+            subjects:[{kind:'shape',shape:q.kind,id:'hero',at:[0,1.25,0],props:{color:q.color,metalness:.32,roughness:.3},
+              actions:[{type:'spin',axis:'ry',rate:'speed'}]}],camera:{type:'perspective',x:1,y:2,z:5.4,ty:1.25}}}),title);
+        }
+        case 'upload':{
+          const id=key(),file=join(dir,id+(q.png?'.png':'.tscene'));
+          await writeFile(file,upload,{flag:'wx'});
+          try{
+            const item=q.png?await lib.card(id,file):await SceneLibrary.importPack(dir,file);
+            return await append(item,q.png?'Image card':item.id);
+          }finally{await unlink(file)}
+        }
+        case 'reuse':{
+          const source=locate(q.from),other=new SceneLibrary(source);
+          try{
+            const item=await other.reuse(q.ref,dir);
+            return await append(item,meta(q.from,item.ref)?.title??item.id);
+          }finally{other.close()}
+        }
+        case 'arrange':{
+          if(p.rev!==q.rev)throw Error('Timeline changed. Reopen the project.');
+          const a=p.refs.slice(),i=q.index,book=journal(p);
+          if(!Number.isInteger(i)||!a[i])throw Error('Select a scene.');
+          const to=q.move==='place'?q.to:[1,-1].includes(q.move)?i+q.move:null;
+          for(const list of [a,book.shots]){
+            if(q.move==='copy')list.splice(i+1,0,list[i]);
+            else if(q.move==='remove')list.splice(i,1);
+            else if(Number.isInteger(to)&&to>=0&&to<list.length)list.splice(to,0,...list.splice(i,1));
+            else throw Error('Cannot move this scene.');
+          }
+          return await timeline(p,lib,a,book);
+        }
+        case 'edit':{
+          const item=get(q.ref),scene=change(item,q.edits);
+          if(journal(p).film&&scene.params.seconds!==item.scene.params.seconds)throw Error('Keep this shot’s planned duration.');
+          if(q.preview)return {scene};
+          const saved=scene.graph?await lib.generate(item.id,scene,await lib.asset(q.ref)):lib.adapt(q.ref,{version:1,base:item.revision,set:scene.params});
+          return await append(saved,meta(pid,q.ref)?.title??item.id,true);
+        }
+        case 'response':{
+          const data=q.data;
+          if(!data||typeof data!=='object')throw Error('Expected a JSON object.');
+          if(data.base){
+            const item=get(q.ref);
+            if(data.base!==item.revision)throw Error('This patch belongs to a different revision. Copy fresh context.');
+            const saved=lib.adapt(item.ref,data);
+            return await append(saved,meta(pid,item.ref)?.title??item.id,true);
+          }
+          if(data.op&&data.op!=='generate'||data.version!==1||(!data.intent&&!data.scene)||data.intent?.imports)throw Error('Use version 1 with a standalone intent or scene. No imports.');
+          const body=data.intent?{intent:data.intent}:{scene:data.scene};
+          const result=await run('validate',body);
+          if(!result.valid)throw Error(result.issues[0].message);
+          return await append(await run('generate',{id:key(),...body}),'Chat scene');
+        }
+        case 'pieces':return lib.pieces({query:q.query??''});
+        case 'promote':{
+          const item=get(q.ref);
+          if(q.recipe)return lib.promote(q.ref,{kind:'recipe',name:q.recipe,select:{name:q.recipe}});
+          return lib.promote(item.ref,{kind:'geometry',name:name(q.node),select:{id:q.node}});
+        }
+        case 'build':{
+          const {piece}=await lib.resolvePiece({digest:q.digest});
+          const recipe=piece.kind==='recipe';
+          const intent={seconds:3,art:{look:q.look},imports:[{as:'part',digest:piece.digest,kind:piece.kind}],
+            subjects:[{id:'study',kind:recipe?'assembly':'piece',from:'part',values:q.values}]};
+          if(recipe)intent.stage={order:['study'],view:'inspect'};
+          return await append(await run('compose',{id:key(),intent}),piece.name);
+        }
+        case 'export':{
+          const item=get(q.ref),file=join(output(pid),key()+(q.html?'.html':'.tscene'));
+          if(q.html)await lib.render(item.ref,file,'interactive');else await lib.exportPack(item.ref,file);
+          return {artifact:await register(file)};
+        }
+        case 'speechQuote':{
+          const book=journal(p);
+          if(!book.film||!Director.complete(book)||q.rev!==p.rev)throw Error('Tinjau versi terbaru.');
+          return speech.quote(pid,p.rev,book);
+        }
+        case 'render':{
+          if(!p.refs.length||p.rev!==q.rev)throw Error('Open the latest non-empty project before rendering.');
+          const book=journal(p);
+          if(q.single&&(!Number.isInteger(q.index)||!p.refs[q.index]))throw Error('Select a scene.');
+          if(book.film&&!q.single){
+            if(q.eleven&&(q.voice||q.narrate))throw Error('Pilih satu sumber narasi.');
+            const voice=q.eleven?speech.consume(pid,p.rev,book,q.eleven):q.voice&&narration?.pid===pid?narration:q.narrate&&!q.voice?{lines:narrationPlan(book)}:undefined;
+            if(q.voice&&!voice)throw Error('Pilih ulang berkas narasi.');
+            const plans=await Film.reels(lib,p.refs,book);
+            return jobs.submit(pid,dir,output(pid),plans,book.film.seconds*30,
+              {height:720,fps:30,quality:'Balanced',essay:book.film.provider==='Essay',documentary:['Documentary','Essay'].includes(book.film.provider),sound:q.sound?'pad':'silent',volume:18},Film.filmSize(book.film.ratio,q.definition),p.rev,book.shots.map(s=>s.audio),voice);
+          }
+          const plan=createProject(lib,q.single?[p.refs[q.index]]:p.refs);
+          const {total}=await compileProject(lib,plan);
+          return jobs.submit(pid,dir,output(pid),plan,total,q.settings);
+        }
+        default: throw Error('Unknown action.');
+      }
+    }finally{lib.close()}
+  }
+  return {action,async close(){await jobs.close();db.close()}};
+}

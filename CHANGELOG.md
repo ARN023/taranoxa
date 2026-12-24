@@ -1,0 +1,88 @@
+# Changelog
+
+## 0.4.0-alpha.10
+
+- Publish the Community Workbench and standalone toolchain under Apache-2.0 with editable examples, file provenance and contribution guidance.
+- Add an original anime presenter, animated facial texture, tapered locks, gesture changes and voice-energy animation.
+- Use measured text bounds for new documentary subtitles. Previous scenes retain their baked layouts.
+
+## 0.4.0-alpha.9c - local candidate
+
+- Add local pivots for repeat and motion, circular graphic matches, constant-radius arc shots, two-sample shutter and beat-aligned documentary scoring.
+- Add layered sets, lunar and plasma finishes and a round presenter with woven clothing and layered hair.
+- Keep existing archive support. New film features require this build or later.
+
+## 0.4.0-alpha.9b - local candidate
+
+- Support external documentary responses, timed sound cues, authorable 3D assemblies, charts and camera retakes with undo.
+- Smooth the camera speed profile, support reversible retakes of earlier camera paths, add centered dissolves and play completed renders in Workbench.
+- Refine animated faces, shoulder proportions and reflective materials. Support optional single-request speech with timestamp validation.
+- Keep the earlier guided modes and existing film importer.
+
+## 0.4.0-alpha.9 - local candidate
+
+- Add a local two-topic science track with shot planning, captions, orbital diagrams, signature, music and optional host-provided narration.
+- Add articulated adult portraits, layered mineral and metal finishes, ring bands and rounded ice fragments. Keep earlier portrait settings available.
+
+## 0.4.0-alpha.8b - local candidate
+
+- Native production sizes, resolution-aware frame reuse and portable single-shot endings in the guided Workbench.
+- Add inward-facing side steps, articulated forearms, animated jaw and lips, layered hair, seeded backgrounds and bounded surface shaders.
+- See [the production guide](docs/afterglow.md).
+
+## 0.4.0-alpha.8 - local candidate
+
+- Fit human, fox, hare and bear skeletons to different proportions and solve both leg segments during contact. Existing graphs with equal-length limbs remain valid.
+- Add curved woody branches, roots, fern clusters, wind and transmitted light in procedural worlds.
+- Reflect scene geometry on rivers when a finish is enabled. Support bank paths, channel networks and meanders.
+- Center the 2D composition on native portrait render surfaces. Support alpha in gradient stops.
+- Declare new graph features in ScenePack requirements. See [Canopy](docs/canopy.md).
+
+## 0.4.0-alpha.7b · local candidate
+
+- Add opt-in instanced vegetation, ground shading, flowing rivers, weather and six lighting setups.
+- Bake bounded cannon-es rigid bodies to portable graph poses. Promote world direction and simulation recipes to the existing component library.
+- Add sculpted faces, improved hands and animated lip contours. Keep the Studio flow, archive version and existing projects.
+- See [examples and limitations](docs/living.md).
+
+## 0.4.0-alpha.7 · local candidate
+
+Adds opt-in shading, terrain and wood, metal and fabric presets. Adds human actors, reusable portraits, short-form captions, connectors, speech weights and a refined journal. Existing archives keep their stored graphs. See [guide](docs/fidelity.md).
+
+## 0.4.0-alpha.6 · Unreleased
+
+- Compile optional mood, purpose and art direction onto v2 stories. Add landscape treatments, performance cues, delayed spin and reciprocating motion.
+- Add personal profile reuse, scoped local notes, review cues, WAV input and self-contained film exchange.
+- Add an optional session-only provider adapter with explicit approval per generation. Live provider quality is unverified.
+- Keep classic projects, existing ScenePacks and manual interchange.
+
+## 0.4.0-alpha.5 · Unreleased
+
+- Connect Create My Film to the Phase 8 Director, variable shot timing, custom film duration, opt-in saved parts and visibility repair.
+- Add a local 3D stage, a compositional wind farm example, and end-to-end browser tests. Preserve classic films and ScenePacks.
+
+## 0.4.0-alpha.4 · Unreleased
+
+- Start with a concept, select a writer, review a full storyboard and render an MP4. Preserve manual workflows in Advanced Studio.
+- Validate structured film responses, including one-minute installments, and replace selected shots with one-step rollback.
+- Use existing Director beats, graph rendering and bounded sequential projects for films up to five minutes.
+- Add guided production tests and an Indonesian walkthrough.
+
+## 0.4.0-alpha.3 · Unreleased
+
+- Present the studio as a bound production journal with archival photo cards, local fonts, paper stationery and a filmstrip timeline.
+- Save the film concept and per-shot titles, purposes and notes locally in a separate SQLite table. Reorder shots with drag, buttons or keyboard.
+- Replace nested inspector sections with flat controls and swatches. Add reduced-motion and responsive layouts.
+- Test the journal independently with npm run test:journal. Existing rendering and ScenePack formats remain unchanged.
+
+## 0.4.0-alpha.2 · Evaluation build
+
+- Open a local browser studio, verify dependencies, try six examples and assemble a timeline.
+- Edit scene parameters, preserve versions, promote recipes and reuse scenes across projects.
+- Preview and render locally with cache reporting, queue cancellation, encoding presets and generated audio.
+- Exchange structured chat responses, try an optional chat-completions endpoint or configure a read-only MCP project.
+- Verify generated fixtures and media digests. Include the Three.js notice in exported graph players.
+
+## 0.4.0-alpha.1 · Evaluation baseline
+
+Standalone visual compiler, director, parametric recipes, diagnostics, ScenePack, SQLite memory, selective rendering, SDK and agent transports.

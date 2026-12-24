@@ -1,0 +1,10 @@
+{
+  "version": 1,
+  "kind": "triangle-angles",
+  "params": {
+    "apexX": 326,
+    "apexY": 189,
+    "seconds": 4,
+    "tone": "midnight"
+  }
+}

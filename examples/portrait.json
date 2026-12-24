@@ -1,0 +1,98 @@
+{
+  "version": 1,
+  "op": "generate",
+  "id": "portrait",
+  "intent": {
+    "seconds": 3,
+    "camera": {
+      "type": "perspective",
+      "fov": 40,
+      "x": {
+        "keys": [
+          [
+            0,
+            -0.9
+          ],
+          [
+            1,
+            -0.3
+          ]
+        ],
+        "ease": "smooth"
+      },
+      "y": {
+        "keys": [
+          [
+            0,
+            2.47
+          ],
+          [
+            1,
+            2.36
+          ]
+        ],
+        "ease": "smooth"
+      },
+      "z": {
+        "keys": [
+          [
+            0,
+            2.25
+          ],
+          [
+            1,
+            2.01
+          ]
+        ],
+        "ease": "smooth"
+      },
+      "tx": 0,
+      "ty": 2.21,
+      "tz": 0
+    },
+    "art": {
+      "world": {
+        "biome": "forest",
+        "light": "morning",
+        "detail": 0.6,
+        "seed": 31
+      },
+      "finish": "cinematic",
+      "quality": "draft"
+    },
+    "subjects": [
+      {
+        "id": "nara",
+        "kind": "actor",
+        "person": {
+          "hair": "bun",
+          "skin": "#a65e43",
+          "coat": "#057a77",
+          "scarf": "#ffc466",
+          "glasses": true,
+          "face": "oval",
+          "hairColor": "#321e31",
+          "outfit": "jacket",
+          "expression": "thoughtful",
+          "gesture": "rest",
+          "gaze": -0.78,
+          "sculpted": true
+        }
+      },
+      {
+        "kind": "raw",
+        "id": "bounce",
+        "nodes": [
+          {
+            "type": "directional",
+            "x": 1,
+            "y": 2,
+            "z": 5,
+            "intensity": 1.48,
+            "color": "#ffe1bd"
+          }
+        ]
+      }
+    ]
+  }
+}

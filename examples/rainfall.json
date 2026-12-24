@@ -1,0 +1,177 @@
+{
+  "version": 3,
+  "title": "Membaca Curah Hujan",
+  "objects": {
+    "gauge": [
+      [
+        "cylinder",
+        "steel",
+        0,
+        0,
+        0,
+        0.9,
+        1.75,
+        0.9
+      ],
+      [
+        "torus",
+        "brass",
+        0,
+        0.875,
+        0,
+        0.98,
+        0.98,
+        0.075,
+        90,
+        0,
+        0
+      ],
+      [
+        "box",
+        "enamel",
+        0,
+        0,
+        0.451,
+        0.3,
+        1.35,
+        0.02
+      ],
+      [
+        "box",
+        "ice",
+        0,
+        -0.25,
+        0.47,
+        0.27,
+        0.83,
+        0.013,
+        0,
+        0,
+        0,
+        "pulse"
+      ],
+      [
+        "box",
+        "paper",
+        0.17,
+        -0.56,
+        0.484,
+        0.135,
+        0.019,
+        0.017
+      ],
+      [
+        "box",
+        "paper",
+        0.17,
+        -0.39,
+        0.484,
+        0.135,
+        0.019,
+        0.017
+      ],
+      [
+        "box",
+        "paper",
+        0.17,
+        -0.22,
+        0.484,
+        0.135,
+        0.019,
+        0.017
+      ],
+      [
+        "box",
+        "paper",
+        0.17,
+        -0.05,
+        0.484,
+        0.135,
+        0.019,
+        0.017
+      ],
+      [
+        "box",
+        "paper",
+        0.17,
+        0.12,
+        0.484,
+        0.135,
+        0.019,
+        0.017
+      ],
+      [
+        "box",
+        "paper",
+        0.17,
+        0.29,
+        0.484,
+        0.135,
+        0.019,
+        0.017
+      ],
+      [
+        "box",
+        "paper",
+        0.17,
+        0.46,
+        0.484,
+        0.135,
+        0.019,
+        0.017
+      ],
+      [
+        "box",
+        "paper",
+        0.17,
+        0.63,
+        0.484,
+        0.135,
+        0.019,
+        0.017
+      ]
+    ]
+  },
+  "shots": [
+    {
+      "beat": "hook",
+      "subject": "landscape",
+      "world": "river",
+      "light": "cloud",
+      "line": "Kapan hujan paling deras?"
+    },
+    {
+      "beat": "cause",
+      "subject": "gauge",
+      "line": "Bandingkan jumlahnya dalam waktu yang sama.",
+      "tag": "PENAKAR"
+    },
+    {
+      "beat": "evidence",
+      "subject": "chart",
+      "line": "Dalam contoh ini, hari kedua paling tinggi.",
+      "bars": [
+        [
+          "Hari 1",
+          4
+        ],
+        [
+          "Hari 2",
+          12
+        ],
+        [
+          "Hari 3",
+          7
+        ]
+      ],
+      "tag": "CONTOH  /  mm"
+    },
+    {
+      "beat": "payoff",
+      "subject": "host",
+      "emotion": "smile",
+      "gesture": "explain",
+      "line": "Tiga kali lipat hari pertama."
+    }
+  ]
+}

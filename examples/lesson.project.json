@@ -1,0 +1,7 @@
+{
+  "version": 1,
+  "shots": [
+    {"ref":"speed@3b5bca8431b34e65ec602a2a3c5c1d3a6e41788c3ff64c7b990061097709c425","in":0,"out":108,"overlap":0},
+    {"ref":"triangle@89bf312b19fdf354f322e8d14adf0b29518e3eca3ce1dcb09b0d0918026ddd9c","in":0,"out":120,"overlap":12}
+  ]
+}

@@ -1,0 +1,292 @@
+{
+  "version": 1,
+  "op": "direct",
+  "id": "wind",
+  "story": {
+    "shared": {
+      "art": {
+        "look": "polar",
+        "quality": "draft",
+        "haze": 0
+      },
+      "background": "#071928",
+      "recipes": {
+        "vane": {
+          "version": 1,
+          "params": {
+            "arms": [
+              3,
+              2,
+              6
+            ],
+            "speed": [
+              1,
+              0.2,
+              4
+            ]
+          },
+          "parts": [
+            {
+              "key": "base",
+              "drum": [
+                0.68,
+                0.17,
+                0.58
+              ],
+              "paint": "#173044",
+              "metal": 0.25
+            },
+            {
+              "on": [
+                "base",
+                "top"
+              ],
+              "key": "mast",
+              "drum": [
+                0.122,
+                1.68,
+                0.069
+              ],
+              "paint": "#e09445",
+              "metal": 0.64,
+              "matte": 0.34
+            },
+            {
+              "on": [
+                "mast",
+                "top"
+              ],
+              "drum": [
+                0.164,
+                0.22
+              ],
+              "paint": "#173044",
+              "metal": 0.25
+            },
+            {
+              "on": [
+                "mast",
+                "top"
+              ],
+              "spin": [
+                "y",
+                "speed"
+              ],
+              "parts": [
+                {
+                  "drum": [
+                    0.07,
+                    0.32
+                  ],
+                  "paint": "ink"
+                },
+                {
+                  "radial": [
+                    "arms",
+                    0.54
+                  ],
+                  "box": [
+                    0.051,
+                    0.055,
+                    1.1
+                  ],
+                  "paint": "#e09445",
+                  "metal": 0.64,
+                  "matte": 0.34
+                },
+                {
+                  "ball": 0.18,
+                  "radial": [
+                    "arms",
+                    1.055
+                  ],
+                  "paint": "#ff8051",
+                  "metal": 0.34
+                },
+                {
+                  "radial": [
+                    "arms",
+                    1.055
+                  ],
+                  "drum": [
+                    0.1,
+                    0.086
+                  ],
+                  "at": [
+                    0,
+                    0.132,
+                    0
+                  ],
+                  "paint": "ink"
+                },
+                {
+                  "ball": 0.075,
+                  "at": [
+                    0,
+                    0.202,
+                    1.055
+                  ],
+                  "paint": "#ffdb3e",
+                  "glow": true
+                }
+              ]
+            }
+          ]
+        }
+      },
+      "subjects": [
+        {
+          "id": "slow",
+          "kind": "assembly",
+          "from": "vane"
+        },
+        {
+          "id": "fast",
+          "kind": "assembly",
+          "from": "vane",
+          "values": {
+            "speed": 3
+          }
+        },
+        {
+          "id": "ground",
+          "kind": "shape",
+          "shape": "box",
+          "at": [
+            0,
+            -0.1,
+            0
+          ],
+          "props": {
+            "w": 28,
+            "d": 24,
+            "h": 0.16,
+            "color": "#0c2c41"
+          }
+        },
+        {
+          "id": "labels",
+          "kind": "raw",
+          "space": "2d",
+          "nodes": [
+            {
+              "type": "text",
+              "text": "01   /   ROTATIONAL MOTION",
+              "x": 58,
+              "y": 65,
+              "size": 21,
+              "color": "#50daca",
+              "weight": 600
+            },
+            {
+              "type": "text",
+              "text": "Same radius, three times the speed",
+              "x": 55,
+              "y": 121,
+              "size": 43,
+              "color": "#f9eddb",
+              "weight": 600
+            },
+            {
+              "type": "text",
+              "text": "1 rad/s",
+              "x": 166,
+              "y": 599,
+              "size": 29,
+              "color": "#f9eddb",
+              "weight": 600
+            },
+            {
+              "type": "text",
+              "text": "3 rad/s",
+              "x": 596,
+              "y": 599,
+              "size": 29,
+              "color": "#f9eddb",
+              "weight": 600
+            },
+            {
+              "type": "text",
+              "text": "Angle after 4 seconds",
+              "x": 863,
+              "y": 251,
+              "size": 26,
+              "color": "#f9eddb",
+              "weight": 600
+            },
+            {
+              "type": "text",
+              "text": "4 rad",
+              "x": 922,
+              "y": 514,
+              "size": 23,
+              "color": "#f9eddb",
+              "weight": 600
+            },
+            {
+              "type": "text",
+              "text": "12 rad",
+              "x": 1078,
+              "y": 514,
+              "size": 23,
+              "color": "#f9eddb",
+              "weight": 600
+            },
+            {
+              "type": "text",
+              "text": "Angle = speed × time",
+              "x": 863,
+              "y": 606,
+              "size": 25,
+              "color": "#53ebce",
+              "weight": 600
+            }
+          ]
+        },
+        {
+          "id": "plot",
+          "kind": "series",
+          "space": "2d",
+          "at": [
+            1030,
+            475
+          ],
+          "options": {
+            "values": [
+              4,
+              12
+            ],
+            "width": 320,
+            "height": 188,
+            "palette": [
+              "#6ae3d3",
+              "#ff9f67"
+            ],
+            "delay": 0
+          }
+        }
+      ],
+      "stage": {
+        "order": [
+          "slow",
+          "fast"
+        ],
+        "gap": 0.36
+      },
+      "camera": {
+        "type": "orthographic",
+        "x": 2.08,
+        "y": 5.8,
+        "z": 10,
+        "tx": 2.08,
+        "ty": 1.27,
+        "span": 6.75
+      }
+    },
+    "beats": [
+      {
+        "seconds": 4
+      }
+    ]
+  }
+}

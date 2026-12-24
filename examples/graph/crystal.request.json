@@ -1,0 +1,36 @@
+{
+  "version":1, "op":"generate", "id":"crystal",
+  "scene":{
+    "version":1,"kind":"graph",
+    "params":{"seconds":3,"spin":1.3},
+    "graph":{
+      "version":1,"seed":92,"background":"#081322","controls":{"spin":[-3,3,0.1]},
+      "layers":[
+        {"space":"2d","nodes":[
+          {"type":"circle","x":640,"y":370,"radius":520,"color":"#184464","glow":true},
+          {"type":"particles","w":1280,"h":720,"count":260,"speed":10,"radius":1.6,"color":"#95ceea","opacity":0.45}
+        ]},
+        {"space":"3d","camera":{"type":"perspective","z":7,"y":1.2,"fov":37},"nodes":[
+          {"type":"ambient","intensity":1.2},
+          {"type":"directional","x":4,"y":5,"z":3,"intensity":3.5},
+          {"type":"directional","x":-3,"y":1,"z":-2,"intensity":5,"color":"#66eeff"},
+          {"type":"group","ry":["*","t","spin"],"rz":0.28,"children":[
+            {"type":"model","asset":"692109ba59b71a10c54c80fe39c71c6f0f7cf296325e2f85183533fedfc3475d"},
+            {"type":"group","repeat":3,"ry":["*",2.0943951,"i"],"children":[
+              {"type":"model","asset":"836e5179e2edcb40134c98c677471fda4527c8aca5649e5164857a07cf97d0da","x":1.78,"sx":0.24,"sy":0.24,"sz":0.24,"ry":["neg","t"]}
+            ]},
+            {"type":"torus","radius":1.78,"tube":0.009,"rx":1.5707963,"color":"#76dacf","unlit":true}
+          ]}
+        ]},
+        {"space":"2d","nodes":[
+          {"type":"text","x":58,"y":60,"text":"TARANOXA     /     MODEL STUDY","size":18,"weight":700,"color":"#69ebcf"},
+          {"type":"text","x":1222,"y":60,"text":"GLB    +    glTF  2.0","size":18,"align":"right","color":"#a1b6cd"},
+          {"type":"rect","x":58,"y":84,"w":1164,"h":1,"color":"#31465e"},
+          {"type":"text","id":"title","x":58,"y":600,"text":"Crystal orbit","size":51,"weight":700,"color":"#eff5fc"},
+          {"type":"text","x":60,"y":644,"text":"Two files, four mesh instances","size":22,"color":"#a1b6cd"},
+          {"type":"text","x":1220,"y":644,"text":"{spin} rad/s","size":26,"color":"#ffc675","align":"right"}
+        ]}
+      ]
+    }
+  }
+}
