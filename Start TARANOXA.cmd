@@ -1,6 +1,5 @@
 @echo off
 setlocal
-set "NEED_INSTALL="
 cd /d "%~dp0"
 node -e "process.exit(Number(process.versions.node.split('.')[0])>=24?0:1)" >nul 2>&1
 if errorlevel 1 (
@@ -8,10 +7,10 @@ if errorlevel 1 (
   pause
   exit /b 1
 )
-if not exist node_modules\three\package.json set "NEED_INSTALL=1"
-if not exist node_modules\cannon-es\package.json set "NEED_INSTALL=1"
-if defined NEED_INSTALL (
-  echo First launch. Installing locked packages from npm. Internet access is needed once.
+node tools\check-install.mjs >nul
+if errorlevel 1 (
+  echo Packages are missing or out of date. Installing the locked versions from npm.
+  echo Internet access is needed for this step.
   call npm ci --ignore-scripts --no-audit --no-fund
   if errorlevel 1 (
     echo Installation failed. Check your network connection and try again.

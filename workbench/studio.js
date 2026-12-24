@@ -357,7 +357,7 @@ function addPanel(){
 }
 function settings(){
   show('settings','Settings & setup','<p>Local projects and exports are stored in your home folder under Taranoxa Workbench.</p>'+
-  [['Node.js '+health.node,true,''],['Chromium',health.browser,'Install Chrome or Edge, or set TARANOXA_CHROMIUM.'],['FFmpeg with libx264',health.ffmpeg,'Install FFmpeg with libx264 on PATH or set TARANOXA_FFMPEG.'],['FFprobe',health.ffprobe,'Add FFprobe to PATH or set TARANOXA_FFPROBE.']].map(([label,ready,help])=>'<div class="line"><div class="spread"><b>'+label+'</b><span class="'+(ready?'mint':'warning')+'">'+(ready?'Ready':'Missing')+'</span></div>'+(!ready?'<p>'+help+' Restart Workbench after installation.</p>':'')+'</div>').join('')+
+  [['Node.js '+health.node,true,''],['Chromium',health.browser,'Install Chrome or Edge, or set TARANOXA_CHROMIUM.'],['FFmpeg with libx264',health.ffmpeg,'Install it with "winget install Gyan.FFmpeg" on Windows or "sudo apt install ffmpeg" on Ubuntu and Debian, or set TARANOXA_FFMPEG.'],['FFprobe',health.ffprobe,'FFprobe is included with FFmpeg. Add it to PATH or set TARANOXA_FFPROBE.']].map(([label,ready,help])=>'<div class="line"><div class="spread"><b>'+label+'</b><span class="'+(ready?'mint':'warning')+'">'+(ready?'Ready':'Missing')+'</span></div>'+(!ready?'<p>'+help+' Then close the Workbench terminal and start it again.</p>':'')+'</div>').join('')+
   '<p>Configured chat endpoint (optional)</p><pre>'+esc(health.provider)+'</pre><p>Preview runs in this browser. Rendering uses the installed Chromium and local media tools. Output settings are in Render.</p>'+(pid?btn('folder','Open output folder','folder','outline'):''));
 }
 async function library(){

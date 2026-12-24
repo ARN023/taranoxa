@@ -14,6 +14,8 @@ See the [release page](https://github.com/ARN023/taranoxa/releases/tag/v0.4.0-al
 
 Install **Node.js 24 with npm** and use a desktop Chrome, Edge or Chromium with WebGL 2. To render MP4, put FFmpeg with libx264 and FFprobe on PATH. See the [setup guide](docs/workbench.md#setup) for executable overrides.
 
+To install FFmpeg and FFprobe, run `winget install Gyan.FFmpeg` on Windows or `sudo apt install ffmpeg` on Ubuntu and Debian, then open a new terminal.
+
 ```sh
 npm ci --ignore-scripts --no-audit --no-fund
 npm start

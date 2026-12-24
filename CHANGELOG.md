@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Reinstall locked packages from the Windows launcher when one is missing or outdated, and make `npm start` name the mismatch instead of failing on import or running old versions.
+- Show how to install FFmpeg in the setup panel and the first-render guides.
 - Document the first offline render in English and Indonesian, with a feedback form for setup and rendering problems.
 - Verify playback across a shot boundary with a controlled browser clock. Exercise guided 3D export and art-direction revisions with the fast-draft preset on software-rendered CI runners.
 

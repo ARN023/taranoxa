@@ -2,7 +2,7 @@
 
 ## Render pertama tanpa akun atau API key
 
-1. Pasang Node.js 24 dengan npm, Chrome, Edge atau Chromium, serta FFmpeg dengan libx264 dan FFprobe. Lihat [panduan instalasi](workbench.md#setup) jika alat belum terdeteksi.
+1. Pasang Node.js 24 dengan npm, Chrome, Edge atau Chromium, serta FFmpeg dengan libx264 dan FFprobe. FFmpeg beserta FFprobe bisa dipasang dengan `winget install Gyan.FFmpeg` di Windows atau `sudo apt install ffmpeg` di Ubuntu dan Debian, lalu buka terminal baru. Lihat [panduan instalasi](workbench.md#setup) jika alat belum terdeteksi.
 2. Di Windows, buka **Start TARANOXA.cmd**. Di Linux, jalankan `npm ci --ignore-scripts --no-audit --no-fund` lalu `npm start` dari folder proyek. Biarkan terminal terbuka saat bekerja.
 3. Masuk ke **The Workshop** lalu pilih **Meridian**. Tekan tombol putar untuk melihat contoh dua detik. Jika ingin mencoba revisi, ubah **Background** di **Inspector** lalu klik **Save version**.
 4. Buka **Render**, pilih **silent** pada **Generated audio**, lalu klik **Start render**. Setelah status di **Queue** berubah menjadi **done**, klik **Save MP4**. Setelan awal menghasilkan video 1280 × 720 pada 30 fps.
