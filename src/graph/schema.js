@@ -37,7 +37,7 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
   motion:motionInfo,materials:{textures:patterns,fields:['color','roughness','metalness','emissive','clearcoat','sheen','texture','bump']},
   rig:{bones:'ordered local name, parent, offset XYZ, optional rotation and shift expressions, children',
     skins:'chain of adjacent joint names, matching radii, optional flat, material and color'},
-  camera,cameraTypes:['perspective','orthographic'],operators:arities,easings,variables:native.filter(k=>k!=='tone'),
+  camera,cameraTypes:['perspective','orthographic'],operators:arities,easings,bezierEase:['bezier','x1 0..1','y1 -2..3','x2 0..1','y2 -2..3'],variables:native.filter(k=>k!=='tone'),
   expressions:{time:'t in seconds including optional graph.startFrame offset, u in [0,1] local to shot',repeat:'i index, n count, rand seeded fraction',
     grid:'a column and b row in [0,1]',example:['*',5,['sin','t']],keys:{keys:[[0,0],[1,10]],ease:'smooth'}},
   controls:'graph.controls maps each numeric parameter name to [minimum,maximum,sliderStep]',

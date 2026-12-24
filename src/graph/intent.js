@@ -24,7 +24,7 @@ export const intentGuide={version:1,dynamicsGuide,finishes,graphics,person:perso
   units:'seconds 1..10, 2d top-left pixels, 3d Y up, angles radians, normalized window [start,end]',
   parameters:{layout:{line:'count step',grid:'count step columns',scatter:'count width depth',ring:'count radius'},
     actions:{spin:'axis rate amount phase',drift:'axis rate amount phase',orbit:'amount rate phase',
-      float:'axis rate amount phase',pulse:'amount rate phase',grow:'start end',blend:'axis from to weight'},
+      float:'axis rate amount phase',pulse:'amount rate phase',grow:'start end ease',blend:'axis from to weight'},
     land:'width depth grade heading relief resolution scale road',series:'values width height palette delay labels format (bars or line)',
     curve:'point samples stroke width color, parameter s from 0 to 1',
     camera:'focus target distance azimuth elevation sweep push span, or graph camera',
