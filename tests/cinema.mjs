@@ -19,13 +19,17 @@ page.on('response',async r=>{if(r.status()>=400&&r.url().endsWith('/v1'))console
 page.setDefaultTimeout(40000);
 const press=op=>page.locator('[data-act="'+op+'"]:visible').first().click();
 const snap=async name=>{await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(320);await page.screenshot({path:out(name+'.png'),fullPage:true})};
+const seek=frame=>page.locator('#seekFilm').evaluate((input,frame)=>{
+  input.value=frame;
+  input.dispatchEvent(new Event('input'));
+},frame);
 const review=async lengths=>{
   await page.locator('#movie').waitFor();
   await page.waitForFunction(()=>guide.poster===true);
   assert.deepEqual(await page.evaluate(()=>project.shots.map(s=>s.seconds)),lengths);
   assert(await page.evaluate(()=>guide.scenes.every(s=>s.graph.layers.some(l=>l.space==='3d'))));
   for(const [i,t] of (await page.evaluate(()=>guide.bounds.slice(0,-1))).entries()){
-    await page.locator('#seekFilm').evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event('input'))},t);
+    await seek(t);
     assert.equal(await page.locator('#still'+i).getAttribute('aria-current'),'true');
   }
   await page.locator('#still0').click();
@@ -57,9 +61,14 @@ try{
   await review([5,4,3]);
   assert.deepEqual(await page.evaluate(()=>guide.scenes.map(s=>s.graph.startFrame??0)),[0,150,270]);
   await snap('fox');
+  // Software WebGL can play slowly. Cross a shot boundary without timing a long stretch of preview.
+  const boundary=await page.evaluate(()=>guide.bounds[1]);
+  await seek(boundary-2);
+  assert.equal(await page.locator('#still0').getAttribute('aria-current'),'true');
   await press('runFilm');
-  await page.waitForFunction(()=>viewFrame>=165);
+  await page.waitForFunction(boundary=>viewFrame>boundary,boundary);
   await press('runFilm');
+  assert.equal(await page.locator('#still1').getAttribute('aria-current'),'true');
   await page.locator('#still2').click();
   await snap('reaction');
   await render('fox',12);

@@ -1,5 +1,14 @@
 # Mulai memakai TARANOXA
 
+## Render pertama tanpa akun atau API key
+
+1. Pasang Node.js 24 dengan npm, Chrome, Edge atau Chromium, serta FFmpeg dengan libx264 dan FFprobe. Lihat [panduan instalasi](workbench.md#setup) jika alat belum terdeteksi.
+2. Di Windows, buka **Start TARANOXA.cmd**. Di Linux, jalankan `npm ci --ignore-scripts --no-audit --no-fund` lalu `npm start` dari folder proyek. Biarkan terminal terbuka saat bekerja.
+3. Masuk ke **The Workshop** lalu pilih **Meridian**. Tekan tombol putar untuk melihat contoh dua detik. Jika ingin mencoba revisi, ubah **Background** di **Inspector** lalu klik **Save version**.
+4. Buka **Render**, pilih **silent** pada **Generated audio**, lalu klik **Start render**. Setelah status di **Queue** berubah menjadi **done**, klik **Save MP4**. Setelan awal menghasilkan video 1280 × 720 pada 30 fps.
+
+Jika muncul **Setup required**, buka panel itu untuk melihat alat yang belum terdeteksi. Jika masih tersendat, [laporkan langkah terakhir yang berhasil](https://github.com/ARN023/taranoxa/issues/new?template=idea.md). Cukup gunakan contoh Meridian dan tulis versi OS serta alat yang relevan.
+
 ## Dokumenter AI untuk topik baru
 
 1. Tulis pertanyaan, lalu pilih **Dokumenter AI · topik bebas** dan durasi 12–60 detik.

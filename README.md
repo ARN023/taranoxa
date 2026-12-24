@@ -4,6 +4,8 @@ TARANOXA is a local-first, programmable animation and video workbench for educat
 
 **Version 0.4.0-alpha.10** · [Apache-2.0](LICENSE) · [Panduan Bahasa Indonesia](docs/mulai.md)
 
+[![Windows and Linux CI](https://github.com/ARN023/taranoxa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ARN023/taranoxa/actions/workflows/ci.yml?query=branch%3Amain)
+
 ![The Workshop with the Meridian procedural scene, storyboard, timeline and inspector](docs/workbench-demo.jpg)
 
 See the [release page](https://github.com/ARN023/taranoxa/releases/tag/v0.4.0-alpha.10) for a two-second silent render of Meridian.
@@ -21,10 +23,12 @@ On Windows you can also double-click **Start TARANOXA.cmd**. Keep the terminal r
 
 1. Open **The Workshop** and choose **Meridian**. The [example source](examples/meridian.json) is included.
 2. Play the two-second scene. Change a setting in **Inspector**, then choose **Save version** to keep the edit as a new revision.
-3. Choose **Render → Start render** and look in **Queue** for **Save MP4**. Select **silent** to reproduce the release preview.
+3. Choose **Render**, set **Generated audio** to **silent**, and select **Start render**. When **Queue** shows **done**, choose **Save MP4**. A default Meridian render is 1280 × 720 at 30 fps.
 4. To keep an editable copy, choose **Export → ScenePack** and import the pack in another local Workbench project.
 
 After installation, this workflow runs offline. The guided film interface is in Indonesian. For a longer offline example, choose **Coba contoh 12 detik**, pick an art direction and select **Mulai film**. See the [guided film walkthrough](docs/film.md).
+
+If Workbench shows **Setup required**, open it to see which tool is missing. If you cannot finish the Meridian walkthrough, [share what happened](https://github.com/ARN023/taranoxa/issues/new?template=idea.md) with your OS and the step where you stopped. The bundled example is enough to report a problem.
 
 ## Why this project exists
 

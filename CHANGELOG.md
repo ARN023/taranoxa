@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+- Document the first offline render in English and Indonesian, with a feedback form for setup and rendering problems.
+- Verify playback across a shot boundary without relying on a long real-time preview on software-rendered CI runners.
+
 ## 0.4.0-alpha.10
 
 - Publish the Community Workbench and standalone toolchain under Apache-2.0 with editable examples, file provenance and contribution guidance.
