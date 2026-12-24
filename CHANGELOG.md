@@ -3,7 +3,7 @@
 ## Unreleased
 
 - Document the first offline render in English and Indonesian, with a feedback form for setup and rendering problems.
-- Verify playback across a shot boundary without relying on a long real-time preview on software-rendered CI runners.
+- Verify playback across a shot boundary with a controlled browser clock. Exercise guided 3D export and art-direction revisions with the fast-draft preset on software-rendered CI runners.
 
 ## 0.4.0-alpha.10
 
