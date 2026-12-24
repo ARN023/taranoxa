@@ -58,7 +58,7 @@
   },
   "dependencies": {
     "cannon-es": "0.20.0",
-    "esbuild": "0.28.1",
+    "esbuild": "0.28.2",
     "playwright-core": "1.66.0",
     "three": "0.187.0",
     "yauzl": "3.4.0",
