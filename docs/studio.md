@@ -4,13 +4,29 @@ The launcher opens the studio. It turns narration into an editable timeline and 
 
 ## From narration to video
 
-1. Type one to a few sentences, pick **9:16**, **1:1** or **16:9** and one of the four looks, then choose **Jadikan video**.
+1. Type one to a few sentences, or start from a story template. Pick a style, add characters if you want them, pick **9:16**, **1:1** or **16:9** and one of the four looks, then choose **Jadikan video**.
 2. Each sentence becomes one scene with its words on screen. A sentence longer than 16 words is split at commas and similar breaks.
 3. Change what you want, then choose **Ekspor MP4**.
 
 The studio picks a picture by matching Indonesian and English keywords. It does not understand the sentence. It knows orbiting planets, Saturn, black holes, galaxies, Earth, the Moon, the Sun, DNA, the ocean, rain, mountains, cities, forests, a character, growth charts, clocks, networks, ideas, hearts and rockets. A number or a question gets its own picture, and anything else gets an abstract shape. Name the thing concretely to get a matching picture. Narration is limited to 1500 characters and about 60 seconds.
 
 **Salin prompt untuk ChatGPT / Claude** copies instructions that ask for narration in this style. Paste the answer back into the box. **Tulis dengan AI lokal** sends the topic to the local model endpoint used by Integrated AI and fills the box with its reply. Check the text before you use it. Nothing is sent anywhere unless you choose one of these.
+
+## Styles
+
+Thirteen styles draw the same story: Kosmik, Kartun, Stickman, Balok (3D blocks), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang and Tanah liat (3D clay). The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+
+All shapes are drawn for this project from graph primitives. Balok is an original block design. It is not affiliated with Roblox, Minecraft or any other game.
+
+## Characters
+
+There are 36 ready-made characters. Add up to six to a story, rename them and change four colors. **Simpan ke Karakter saya** keeps one on this computer for any project.
+
+Write the name in a sentence and the character appears. Role words such as guru, raja or kucing also work. *Dia* keeps the previous character on stage, and *mereka* brings in two. The first action and place words choose what happens and where:
+
+> Mochi berlari ke sekolah. Dia terjatuh! Raja Surya tertawa di istana.
+
+There are 20 actions, from walking and sleeping to fighting and falling in love, and 13 places, by day or night. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place and the style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
 
 ## Timeline
 
@@ -30,6 +46,7 @@ Trimming and splitting never change the saved scene. Undo history lasts while th
 ## Inspector
 
 - **Klip** edits the on-screen text, the scene duration and every other property. The clip title is a separate note shown on the timeline.
+- **Tokoh** changes the characters, actions, place and style of a narrated scene.
 - **Lensa** applies the [lens effects](art.md) to 3D scenes.
 - **Gerak** changes how a narrated scene enters. The curve appears on the **Jalur gerak** track.
 

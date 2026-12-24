@@ -5,6 +5,7 @@ import {validateScene, video, fields} from '../src/scene/spec.js';
 import {artDirection} from '../src/graph/direction.js';
 import {validEase} from '../src/graph/expression.js';
 import {sampleGraph} from '../src/graph/sample.js';
+import {compose} from './narration.mjs';
 
 export const ratios = ['9:16', '1:1', '16:9'];
 
@@ -65,4 +66,17 @@ export function restyle(item, {lens, ease}) {
   const next = validateScene(scene);
   for (let i = 0; i < next.params.seconds * video.fps; i++) sampleGraph(next, i);
   return next;
+}
+
+// Draw a narrated scene again. Its words, length, lens and entrance carry over.
+export function recast(item, made, change) {
+  const {graph, params} = item.scene;
+  const spoken = graph.layers.flatMap(l => l.nodes).findLast(n => n.type === 'text' && n.reveal !== undefined);
+  const next = compose(spoken?.text ?? '', {...made, ...change, seconds: params.seconds});
+  const scene = structuredClone(next.scene), old = graph.bindings?.find(([name]) => name === 'enter')?.[1];
+  const lens = graph.direction?.lens, enter = scene.graph.bindings.find(([name]) => name === 'enter')?.[1];
+  if (old?.ease && enter) enter.ease = old.ease;
+  if (lens && scene.graph.direction && (made.style !== 'kosmik' || made.actors.length)) scene.graph.direction.lens = lens;
+  scene.parent = item.revision;
+  return {scene: validateScene(scene), made: next.made};
 }

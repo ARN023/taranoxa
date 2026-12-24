@@ -4,6 +4,8 @@
 import {artDirection, looks} from '../src/graph/direction.js';
 import {createCompiler} from '../src/graph/compiler.js';
 import {validateScene} from '../src/scene/spec.js';
+import {characters, direct, isPlace, persona, readActors} from './cast.mjs';
+import {backdrop, backdrop3d, blend, flatArt, mark2d, perform2d, perform3d, scenery, styleOf} from './styles.mjs';
 
 // Plane units. drawPlane covers the surface, so a tall frame shows only the middle.
 export const layouts = {
@@ -240,30 +242,95 @@ function living(concept, c, {look, seconds, layout, seed}) {
 
 const fade = (from, to) => ({keys: [[from, 0], [to, 1]], ease: 'smooth'});
 
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1} = {}) {
+// Where a cast stands, in plane units. Feet share one floor line above the caption.
+const stages = {
+  '9:16': {floor: 400, size: [1.35, 1.12, .88], spread: [0, 92, 130], aside: 74, art: [752, 158, .44], above: [640, 66, .3]},
+  '1:1': {floor: 462, size: [1.5, 1.3, 1.1], spread: [0, 130, 185], aside: 130, art: [790, 180, .72], above: [640, 74, .4]},
+  '16:9': {floor: 474, size: [1.55, 1.42, 1.25], spread: [0, 190, 270], aside: 210, art: [860, 200, .95], above: [640, 84, .5]},
+};
+// Topics that a place, a character or a mark already shows.
+const cosmic = new Set(['saturn', 'blackhole', 'system', 'galaxy', 'moon', 'sun', 'earth', 'rocket']);
+const scenic = new Set(['character', 'forest', 'city', 'mountain', 'ocean', 'question', 'nova']);
+
+function staged(part, {concept, figure, keyword}, {ratio, look, style, actors, place, night, seconds, seed, base}) {
+  const c = artDirection({look}), stage = stages[ratio], count = actors.length;
+  const scale = count ? stage.size[count - 1] : 0, floor = stage.floor;
+  const named = actors.some(a => characters.find(ch => ch.id === a.base).words.includes(stem(keyword)));
+  const topic = count ? (named || scenic.has(concept) || concept === 'heart' && actors.some(a => a.action === 'love') || concept === 'rocket' && actors.some(a => a.action === 'fly') ? null : concept)
+    : ['forest', 'city', 'mountain', 'ocean', 'character'].includes(concept) ? null : concept;
+  const group = (children, more) => ({type: 'group', children, ...more});
+  const picture = [];
+  if (topic) {
+    const [x, y, k] = count === 1 ? stage.art : count ? stage.above : [640, layouts[ratio].centre, layouts[ratio].scale * .92];
+    const size = mul(k, 'enter');
+    picture.push(group(style.finish((flatArt[topic] ?? (p => art[topic](p, {figure}).flat))(c), 'art'), {x, y, sx: size, sy: size}));
+  }
+  const spots = actors.map((actor, i) => {
+    if (count === 1) return {x: topic ? -stage.aside : 0, dir: 1, scale: topic ? scale * .92 : scale, phase: 0, alone: !topic};
+    const across = count === 2 ? [-1, 1][i] : [-1, 1, 0][i];
+    const together = count > 1 && ['walk', 'run', 'fly'].includes(actors[0].action);
+    return {x: across * stage.spread[count - 1], dir: together || across < 1 ? 1 : -1, scale, phase: i * 1.7, alone: false};
+  });
+  const pixel = style.pixel ? {pixel: style.pixel} : {};
+  const layers = [], light = [];
+  if (style.spatial) {
+    const world = backdrop3d(place, {look, night, style, floor}), level = (floor - 360) / 100;
+    light.push({type: 'ambient', color: night ? '#8f9be0' : '#ffffff', intensity: night ? 1.6 : 1.5},
+      {type: 'directional', color: night ? '#bcc8ff' : '#fff1d6', x: -4, y: 7, z: 6, intensity: night ? 1.7 : 2.7, shadow: true},
+      {type: 'directional', color: '#cfe0ff', x: 5, y: 3, z: 3, intensity: .7});
+    layers.push({space: '2d', nodes: [...world.flat, ...picture]},
+      {space: '3d', camera: {type: 'perspective', fov: 2 * Math.atan(.3) * 180 / Math.PI, x: 0, y: level + 1.25, z: 12, tx: 0, ty: level, tz: 0},
+        nodes: [...light, ...world.nodes, ...actors.map((actor, i) => perform3d(actor, {style, ...spots[i], x: spots[i].x / 100}))]});
+    const marks = actors.flatMap((actor, i) => mark2d(actor, {style, ...spots[i], x: 640 + spots[i].x, floor}));
+    if (marks.length) layers.push({space: '2d', nodes: marks});
+  } else {
+    layers.push({space: '2d', ...pixel, nodes: backdrop(place, {look, night, style, floor})});
+    const figures = actors.flatMap((actor, i) => perform2d(actor, {style, ...spots[i], x: 640 + spots[i].x, floor}));
+    if (picture.length || figures.length) layers.push({space: '2d', ...pixel, nodes: [...picture, ...figures]});
+  }
+  return {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#070617',
+    bindings: [...base, ['beat', style.step ? ['/', ['floor', mul('t', style.step)], style.step] : 't']],
+    direction: artDirection({look, quality: 'draft', haze: 0}), layers}};
+}
+
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
+  const style = styleOf(styleId);
+  actors = readActors(actors);
+  if (!isPlace(place)) throw Error('Pilih tempat yang tersedia.');
   const {concept, keyword, figure} = understand(part);
   const c = artDirection({look});
   const hook = index === 0;
   const enter = {keys: [[0, 0], [Math.min(.45, .8 / seconds), 1]], ease: 'backOut'};
   const bindings = [['enter', enter], ['late', fade(Math.min(.5, .6 / seconds), Math.min(.8, 1.4 / seconds))], ['spin', mul('t', .7)]];
-  const highlight = part.split(/\s+/).find(w => stem(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '')) === stem(keyword));
+  const plain = w => stem(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
+  const names = actors.map(a => a.name.toLowerCase().split(/\s+/).at(-1));
+  const highlight = part.split(/\s+/).find(w => names.includes(plain(w))) ?? part.split(/\s+/).find(w => plain(w) === stem(keyword));
+  const {color, accent = c.accent, family} = style.words;
+  // Bright worlds fade into a deep tone of their own ground, not into black.
+  const shade = styleId !== 'kosmik' && style.words.shade === '#05040f' && !style.theme ? blend(scenery(look, night).ground, '#0d1022', .74) : style.words.shade;
   const words = {space: '2d', nodes: [
-    rect(0, layout.caption - 80, 1280, 720 - layout.caption + 80, '#05040f', {gradient:
-      {line: [0, 0, 0, 90], stops: [[0, '#05040f00'], [1, '#05040fcc']]}}),
+    rect(0, layout.caption - 80, 1280, 720 - layout.caption + 80, shade, {gradient:
+      {line: [0, 0, 0, 90], stops: [[0, shade + '00'], [1, shade + (styleId === 'kosmik' ? 'cc' : 'd9')]]}}),
     {type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.14 : 1)), weight: 800,
-      align: 'center', color: '#ffffff', fit: layout.width, lines: 4, accent: c.accent, ...(highlight ? {highlight} : {}),
+      align: 'center', color, fit: layout.width, lines: 4, accent, ...(family ? {family} : {}), ...(highlight ? {highlight} : {}),
       reveal: fade(Math.min(.2, .15 / seconds), Math.min(.85, Math.max(.3, part.split(/\s+/).length / 3.2 / seconds)))},
   ]};
   const veil = {space: '2d', nodes: [rect(0, 0, 1280, 720, '#05040f', {opacity: ['max', 0, ['-', 1, mul(9, 'u')]]})]};
+  if (styleId !== 'kosmik' || actors.length) {
+    const scene = staged(part, {concept, figure, keyword}, {ratio, look, style, actors, place, night: night || styleId === 'kosmik', seconds, seed, base: bindings});
+    scene.graph.layers.push(words);
+    return {concept, keyword, scene: validateScene(scene), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, night}};
+  }
+  const record = {ratio, look, index, seconds, seed, style: styleId, actors, place, night};
   if (concept === 'forest' || concept === 'character') {
     const scene = living(concept, c, {look, seconds, layout, seed});
     scene.graph.direction = artDirection({look, quality: 'draft', haze: .45, lens: {bloom: .3, vignette: .35}});
     scene.graph.bindings = [...(scene.graph.bindings ?? []), ...bindings];
     scene.graph.layers = [...scene.graph.layers, words, ...(hook ? [] : [veil])];
-    return {concept, keyword, scene: validateScene(scene)};
+    return {concept, keyword, scene: validateScene(scene), made: record};
   }
   const made = art[concept](c, {figure});
   const sky = {space: '2d', nodes: [
@@ -282,13 +349,24 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     background: '#070617', bindings, ...(made.materials ? {materials: made.materials} : {}),
     direction: {look, quality: 'draft', haze: 0, lens: {bloom: .3, vignette: .25}},
     layers: [sky, stage, words, ...(hook ? [] : [veil])]}};
-  return {concept, keyword, scene: validateScene(scene)};
+  return {concept, keyword, scene: validateScene(scene), made: record};
 }
 
-export function storyboard(text, {ratio = '9:16', look = 'twilight'} = {}) {
+export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = []} = {}) {
   const parts = split(text), seconds = durations(parts);
+  // The cosmic style without a cast keeps its own pictures for every topic.
+  const plan = style === 'kosmik' && !cast.length ? parts.map(() => ({})) : direct(parts, cast);
+  for (const [i, step] of plan.entries()) {
+    if (style === 'kosmik' && step.place === 'park') step.place = 'space';
+    if (step.actors && !step.actors.length && understand(parts[i]).concept === 'character') step.actors = [{...persona('boy'), action: 'wave'}];
+    // With nobody on stage the picture is the subject, so the place steps back.
+    if (step.actors && !step.actors.length) {
+      const {concept} = understand(parts[i]);
+      step.place = cosmic.has(concept) ? 'space' : {forest: 'forest', city: 'city', mountain: 'mountain', ocean: 'beach'}[concept] ?? 'plain';
+    }
+  }
   const scenes = parts.map((part, index) => ({caption: part, seconds: seconds[index],
-    ...compose(part, {ratio, look, index, seconds: seconds[index], seed: 101 + index})}));
+    ...compose(part, {ratio, look, style, index, seconds: seconds[index], seed: 101 + index, ...plan[index]})}));
   const title = parts[0].replace(/[.!?…]+$/, '').slice(0, 56);
-  return {title, ratio, look, scenes};
+  return {title, ratio, look, style, scenes};
 }

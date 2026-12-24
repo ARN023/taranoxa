@@ -41,6 +41,7 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
   expressions:{time:'t in seconds including optional graph.startFrame offset, u in [0,1] local to shot',repeat:'i index, n count, rand seeded fraction',
     grid:'a column and b row in [0,1]',example:['*',5,['sin','t']],keys:{keys:[[0,0],[1,10]],ease:'smooth'}},
   controls:'graph.controls maps each numeric parameter name to [minimum,maximum,sliderStep]',
+  layerPixel:'optional integer 2..40 on a layer. Draws that layer as square blocks of this many plane units',
   units:'2D pixels from top left, world Y up, XYZ radians, camera fov degrees',
   limits:{bytes:graphLimit,nodes:1000,assets:4,layers:8,lights:8,points:4096,repeat:256}};
 
@@ -310,8 +311,9 @@ export function validateGraph(input) {
   }
   expect(Array.isArray(graph.layers)&&graph.layers.length>=1&&graph.layers.length<=8,'layers');
   for (const layer of graph.layers) {
-    object(layer,layer.space==='3d'?['space','camera','nodes']:['space','nodes'],'layer');
+    object(layer,layer.space==='3d'?['space','camera','nodes','pixel']:['space','nodes','pixel'],'layer');
     expect(['2d','3d'].includes(layer.space),'coordinate space');
+    if (layer.pixel!==undefined) integer(layer.pixel,2,40);
     if (layer.space==='3d') {
       object(layer.camera,camera.split(' '),'camera');
       expect(['perspective','orthographic'].includes(layer.camera.type),'camera type');
@@ -385,6 +387,7 @@ export function describeGraph(scene) {
   }
   for (const layer of scene.graph?.layers??[]) {
     caps.add(layer.space);
+    if (layer.pixel) caps.add('pixel');
     if (layer.camera) caps.add(layer.camera.type);
     if(layer.camera?.shutter)caps.add('motion-blur');
     walk(layer.nodes,1);

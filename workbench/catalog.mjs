@@ -17,8 +17,11 @@ import {context} from '../src/scene/bridge.js';
 import {dependencies} from '../src/graph/schema.js';
 import {editor,change} from './editor.mjs';
 import * as Director from './directed.mjs';
-import {planProject,ratios,readClips,restyle} from './timeline.mjs';
-import {storyboard} from './narration.mjs';
+import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
+import {compose,storyboard} from './narration.mjs';
+import {actions,characters,persona,places,readCast} from './cast.mjs';
+import {styles,styleOf} from './styles.mjs';
+import {stories} from './stories.mjs';
 import * as Film from './film.mjs';
 import {fullHD} from './film.mjs';
 import {review,interpret} from './artistry.mjs';
@@ -56,6 +59,8 @@ export function catalog(root,register,launch,config){
     CREATE TABLE IF NOT EXISTS directions (digest TEXT PRIMARY KEY,label TEXT,pid TEXT,rev INTEGER,payload TEXT);
     CREATE TABLE IF NOT EXISTS cuts (pid TEXT PRIMARY KEY,content TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS journals (pid TEXT PRIMARY KEY,rev INTEGER NOT NULL,content TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS staging (pid TEXT, ref TEXT, made TEXT NOT NULL, PRIMARY KEY(pid,ref));
+    CREATE TABLE IF NOT EXISTS personas (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS library (pid TEXT, ref TEXT, title TEXT, thumb TEXT, PRIMARY KEY(pid,ref))`);
   const jobs=queue(register);
   let checking=false,narration;
@@ -69,6 +74,10 @@ export function catalog(root,register,launch,config){
   function remember(pid,ref,title){
     db.prepare('INSERT OR IGNORE INTO library(pid,ref,title) VALUES(?,?,?)').run(pid,ref,title);
   }
+  // How a narrated scene was staged, so the studio can restage it later.
+  const staged=(pid,ref)=>{const row=db.prepare('SELECT made FROM staging WHERE pid=? AND ref=?').get(pid,ref);return row?JSON.parse(row.made):null};
+  const stage=(pid,ref,made)=>{if(made)db.prepare('INSERT OR REPLACE INTO staging VALUES(?,?,?)').run(pid,ref,JSON.stringify(made))};
+  const personas=()=>db.prepare('SELECT * FROM personas ORDER BY rowid DESC').all().map(({id,payload})=>({id,...JSON.parse(payload)}));
   // Notes belong to a position in a cut, never to the immutable scene or its render hash.
   // Key them by project revision so that edits in an older client cannot mislabel shots.
   function journal(p){
@@ -97,18 +106,23 @@ export function catalog(root,register,launch,config){
     return commit(p,refs,book);
   }
   async function narrate(q){
-    const board=storyboard(q.text,{ratio:q.ratio,look:q.look});
     const p=q.pid?projects().find(x=>x.id===q.pid):undefined;
     if(q.pid&&!p)throw Error('Select an existing Workbench project.');
+    // Added narration keeps the project's own style and cast unless told otherwise.
+    const kept=p?journal(p).studio??{}:{},cast=readCast(q.cast??kept.cast??[]);
+    const board=storyboard(q.text,{ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',cast});
     const id=p?.id??randomUUID(),dir=p?locate(id):folder(join(root,id));
-    const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look}};
+    const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look,style:board.style,cast}};
+    const rows=[];
+    if(p&&book.studio&&q.cast)book.studio.cast=cast;
     if(book.film)throw Error('Film terpandu memakai waktu tetap. Buat proyek baru.');
     const refs=p?p.refs.slice():[];
     if(refs.length+board.scenes.length>32)throw Error('Lini masa maksimal 32 klip.');
     const lib=new SceneLibrary(dir,{create:!p});
     try{
-      for(const {scene,caption,seconds} of board.scenes){
+      for(const {scene,caption,seconds,made} of board.scenes){
         const saved=await lib.generate(key(),scene);
+        rows.push([saved.ref,made]);
         book.shots.push({caption:caption.slice(0,64),cut:{in:0,out:seconds*30,dissolve:refs.length?6:0}});
         refs.push(saved.ref);
       }
@@ -117,11 +131,32 @@ export function catalog(root,register,launch,config){
     if(!p)db.prepare('INSERT INTO projects VALUES(?,?,?,0)').run(id,board.title,'[]');
     // Earlier scenes are already listed, and some have no caption to bind.
     refs.slice(p?.refs.length??0).forEach((ref,i)=>remember(id,ref,board.scenes[i].caption.slice(0,64)));
+    rows.forEach(([ref,made])=>stage(id,ref,made));
     commit(p??{id,title:board.title,refs:[],rev:0},refs,book);
     return {id};
   }
   async function action(q,upload){
     if(q.op==='narrate')return narrate(q);
+    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look})=>({id,name,about,look})),actions,places,stories,personas:personas(),
+      characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
+    if(q.op==='castPreview'){
+      // Small sample scenes that the page draws itself as pictures for its pickers.
+      const {look}=styleOf(q.style);
+      if(!Array.isArray(q.people)||q.people.length>48)throw Error('Terlalu banyak karakter.');
+      return {scenes:q.people.map(entry=>compose('.',{ratio:'1:1',seconds:1,seed:5,style:q.style,look:q.look??look,place:'plain',actors:[{...persona(entry),action:'idle'}]}).scene)};
+    }
+    if(q.op==='stylePreview')return {scenes:styles.map(({id,look})=>compose('.',{ratio:'1:1',seconds:1,seed:5,style:id,look,place:id==='kosmik'?'space':'park',
+      actors:[{...persona('boy'),action:'wave'},{...persona('cat'),action:'cheer'}]}).scene)};
+    if(q.op==='savePersona'){
+      const saved=persona(q.persona),list=personas();
+      if(!q.id&&list.length>=60)throw Error('Simpan maksimal 60 karakter.');
+      if(list.some(x=>x.id!==q.id&&x.name.toLowerCase()===saved.name.toLowerCase()))throw Error('Nama itu sudah dipakai karakter lain.');
+      const id=q.id??randomUUID();
+      if(q.id&&!list.some(x=>x.id===q.id))throw Error('Karakter tidak ditemukan.');
+      db.prepare('INSERT INTO personas VALUES(?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload').run(id,JSON.stringify(saved));
+      return {id,...saved};
+    }
+    if(q.op==='deletePersona'){db.prepare('DELETE FROM personas WHERE id=?').run(String(q.id));return {}}
     if(q.op==='planNote'){
       const labels={acting:'Reaksi tokoh',lens:'Gerak kamera',world:'Detail dan angin',warm:'Cahaya hangat',pace:'Tempo kamera',mood:'Emosi',form:'Tujuan',language:'Bahasa visual'};
       const plan=interpret(q.instructions);
@@ -218,6 +253,7 @@ export function catalog(root,register,launch,config){
       }else refs.push(ref);
       const book=journal(p);
       if(replace&&book.film)book.shots[q.index].detached=true;
+      if(replace)stage(pid,ref,staged(pid,q.ref));
       await timeline(p,lib,refs,book);
       return {ref,index:replace?q.index:refs.length-1};
     }
@@ -402,10 +438,10 @@ export function catalog(root,register,launch,config){
         case 'clips':{
           const book=journal(p),spec=p.refs.length?planProject(lib,p.refs,book):{shots:[]};
           return {rev:p.rev,title:p.title,film:!!book.film,narration:book.concept??'',
-            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',
+            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:book.studio?.cast??[],
             clips:spec.shots.map((shot,i)=>{
               const {scene}=get(shot.ref),{caption='',purpose='',notes=''}=book.shots[i];
-              return {ref:shot.ref,in:shot.in,out:shot.out,dissolve:shot.dissolve??0,caption,purpose,notes,
+              return {ref:shot.ref,in:shot.in,out:shot.out,dissolve:shot.dissolve??0,caption,purpose,notes,made:staged(pid,shot.ref),
                 frames:scene.params.seconds*30,thumb:meta(pid,shot.ref)?.thumb??null,title:meta(pid,shot.ref)?.title??''};
             })};
         }
@@ -430,6 +466,32 @@ export function catalog(root,register,launch,config){
           const item=get(q.ref),scene=restyle(item,q);
           const saved=await lib.generate(item.id,scene,await lib.asset(q.ref));
           return await append(saved,meta(pid,q.ref)?.title??item.id,true);
+        }
+        case 'setCast':{
+          if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
+          const book=journal(p);
+          if(book.film)throw Error('Film terpandu punya pemeran sendiri.');
+          book.studio={...book.studio,cast:readCast(q.cast)};
+          return commit(p,p.refs,book);
+        }
+        case 'restage':{
+          // Redraw narrated scenes with another style, cast, action or place.
+          if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
+          const book=journal(p),refs=p.refs.slice(),{index,set}=q;
+          if(book.film)throw Error('Film terpandu memakai waktu tetap.');
+          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','night'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
+          const chosen=index===undefined?refs.map((_,i)=>i).filter(i=>staged(pid,refs[i])):[index];
+          if(!chosen.length||chosen.some(i=>!refs[i]||!staged(pid,refs[i])))throw Error('Hanya adegan dari naskah yang bisa digambar ulang.');
+          for(const i of chosen){
+            const item=get(refs[i]),next=recast(item,staged(pid,refs[i]),set);
+            const saved=await lib.generate(item.id,next.scene);
+            remember(pid,saved.ref,meta(pid,refs[i])?.title??item.id);
+            stage(pid,saved.ref,next.made);
+            refs[i]=saved.ref;
+          }
+          if(index===undefined&&book.studio)for(const k of ['style','look'])if(set[k])book.studio[k]=set[k];
+          await compileProject(lib,planProject(lib,refs,book));
+          return commit(p,refs,book);
         }
         case 'studioRender':{
           const book=journal(p);

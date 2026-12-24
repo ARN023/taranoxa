@@ -32,7 +32,8 @@ export function createGraphRenderer(overrides=new Map()) {
     ctx.fillRect(0,0,canvas.width,canvas.height);
     const layers=sampleGraph(scene,frame);
     for (const [index,layer] of layers.entries()) {
-      const render=renderers.get(layer.space);
+      const paint=renderers.get(layer.space);
+      const render=layer.pixel?(target,...args)=>blocks(target,layer.pixel,sheet=>paint(sheet,...args)):paint;
       const shutter=layer.camera?.shutter;
       if(!shutter){render(canvas,layer,resources);continue}
       // Integrate two exposure midpoints, premultiplied over transparent black.
@@ -48,6 +49,29 @@ export function createGraphRenderer(overrides=new Map()) {
       ctx.drawImage(mix,0,0);
     }
   };
+}
+
+// Draw at full size, then keep one sample per block. Point sampling leaves hard
+// edges, and the block grid is tied to plane units so every output size matches.
+let sheets;
+function blocks(canvas,size,draw){
+  sheets??=[document.createElement('canvas'),document.createElement('canvas')];
+  const [full,small]=sheets,{width,height}=canvas;
+  const block=size*Math.max(width/1280,height/720);
+  const columns=Math.max(1,Math.round(width/block)),rows=Math.max(1,Math.round(height/block));
+  for(const [sheet,w,h] of [[full,width,height],[small,columns,rows]]){
+    if(sheet.width!==w)sheet.width=w;
+    if(sheet.height!==h)sheet.height=h;
+    sheet.getContext('2d').reset();
+  }
+  draw(full);
+  const g=small.getContext('2d'),ctx=canvas.getContext('2d');
+  g.imageSmoothingEnabled=false;
+  g.drawImage(full,0,0,columns,rows);
+  ctx.save();
+  ctx.imageSmoothingEnabled=false;
+  ctx.drawImage(small,0,0,width,height);
+  ctx.restore();
 }
 
 const scratch=new WeakMap();

@@ -4,6 +4,8 @@ The [visual intent front end](intent.md) supports high-level generation, explici
 
 This local evaluation runtime accepts original, data-only compositions. It uses existing Canvas 2D drawing and the installed Three.js 0.187.0 for depth, lit geometry, projections, and glTF loading. The [Community Workbench](workbench.md) runs this same graph runtime locally.
 
+A layer accepts an optional `pixel` integer from 2 to 40. It draws that layer as square blocks of that many plane units, so the block grid is the same at every output size.
+
 ## Run locally
 
 Use the [standalone prerequisites](standalone.md) and Chromium with WebGL 2 for world layers. Commands run in the application directory. Use a fresh directory and output names. No API credentials or AI provider are required.

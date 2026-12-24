@@ -108,10 +108,11 @@ export function sampleGraph(scene,frame,fps=30,offset=0) {
   }
   return graph.layers.map(layer=>{
     const nodes=expand(layer.nodes,global,layer.space);
-    if (layer.space==='2d') return {space:'2d',nodes};
+    const blocks=layer.pixel?{pixel:layer.pixel}:{};
+    if (layer.space==='2d') return {space:'2d',nodes,...blocks};
     const camera=numbers(layer.camera,global,{x:0,y:0,z:10,tx:0,ty:0,tz:0,fov:45,span:10},wild);
     within(camera.fov,1,175,'fov'); within(camera.span,0.01,1e4,'span');
     if (Math.hypot(camera.x-camera.tx,camera.y-camera.ty,camera.z-camera.tz)<1e-5) throw new Error('Degenerate camera');
-    return {space:'3d',camera,nodes,...(graph.direction?.world||graph.direction?.lens?.grain?{time:global.t}:{}),...(graph.direction?{direction:graph.direction}:{})};
+    return {space:'3d',camera,nodes,...blocks,...(graph.direction?.world||graph.direction?.lens?.grain?{time:global.t}:{}),...(graph.direction?{direction:graph.direction}:{})};
   });
 }
