@@ -20,7 +20,7 @@ import * as Director from './directed.mjs';
 import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
 import {compose,storyboard} from './narration.mjs';
 import {actions,characters,persona,places,readCast} from './cast.mjs';
-import {styles,styleOf} from './styles.mjs';
+import {formats,styles,styleOf} from './styles.mjs';
 import {stories} from './stories.mjs';
 import * as Film from './film.mjs';
 import {fullHD} from './film.mjs';
@@ -110,9 +110,9 @@ export function catalog(root,register,launch,config){
     if(q.pid&&!p)throw Error('Select an existing Workbench project.');
     // Added narration keeps the project's own style and cast unless told otherwise.
     const kept=p?journal(p).studio??{}:{},cast=readCast(q.cast??kept.cast??[]);
-    const board=storyboard(q.text,{ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',cast});
+    const board=storyboard(q.text,{ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',format:q.format??kept.format??'none',from:p?.refs.length??0,cast});
     const id=p?.id??randomUUID(),dir=p?locate(id):folder(join(root,id));
-    const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look,style:board.style,cast}};
+    const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look,style:board.style,format:board.format,cast}};
     const rows=[];
     if(p&&book.studio&&q.cast)book.studio.cast=cast;
     if(book.film)throw Error('Film terpandu memakai waktu tetap. Buat proyek baru.');
@@ -137,7 +137,7 @@ export function catalog(root,register,launch,config){
   }
   async function action(q,upload){
     if(q.op==='narrate')return narrate(q);
-    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look})=>({id,name,about,look})),actions,places,stories,personas:personas(),
+    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look})=>({id,name,about,look})),actions,places,stories,formats,personas:personas(),
       characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
     if(q.op==='castPreview'){
       // Small sample scenes that the page draws itself as pictures for its pickers.
@@ -479,7 +479,7 @@ export function catalog(root,register,launch,config){
           if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
           const book=journal(p),refs=p.refs.slice(),{index,set}=q;
           if(book.film)throw Error('Film terpandu memakai waktu tetap.');
-          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','night'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
+          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','night','format'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
           const chosen=index===undefined?refs.map((_,i)=>i).filter(i=>staged(pid,refs[i])):[index];
           if(!chosen.length||chosen.some(i=>!refs[i]||!staged(pid,refs[i])))throw Error('Hanya adegan dari naskah yang bisa digambar ulang.');
           for(const i of chosen){

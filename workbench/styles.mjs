@@ -61,6 +61,10 @@ export function pose(action, phase = 0) {
     read: {armL: [.85, -.12, 1], armR: [.85, -.12, 1], nod: .2, prop: 'book', eyes: 'down', mouth: 'smile', turn: .55},
     work: {desk: true, armL: [.8, 0, add(.75, mul(.12, wave(13)))], armR: [.8, 0, add(.75, mul(.12, wave(13, 1.6)))], nod: .12, eyes: 'down', mouth: 'flat', turn: .8},
     fly: {hover: true, up: add(.55, mul(.09, wave(2.2))), roll: 1.05, armR: [2.95, 0, .05], armL: [-.2, .1, .1], legL: [-.1, .04, .15], legR: [-.25, .04, .3], nod: -.65, mouth: 'open', open: .4, turn: 1.3, travel: 1.6},
+    scold: {armL: [.2, .95, 1.55, -1.1], armR: [add(1.35, mul(.22, wave(9))), .1, .35], lean: .1, up: mul(.03, abs(wave(9))), nod: mul(.07, wave(9)), eyes: 'angry', mouth: 'open', open: add(.55, mul(.4, abs(wave(11)))), emote: 'steam', turn: .55},
+    stagger: {legL: [mul(.34, wave(3.2)), .05, .12], legR: [mul(-.34, wave(3.2)), .05, .12], armL: [add(1.35, mul(.1, wave(3.2))), .02, .12], armR: [add(1.5, mul(-.1, wave(3.2))), .02, .05], roll: mul(.07, wave(1.6)), nod: add(.16, mul(.1, wave(1.6))), eyes: 'wide', mouth: 'open', open: .6, travel: 1, turn: .8},
+    flex: {armL: [0, 1.5, 0, 1.75], armR: [0, 1.5, 0, 1.75], up: mul(.03, abs(wave(4))), lean: -.05, nod: mul(.08, wave(2)), eyes: 'happy', emote: 'spark'},
+    eat: {armR: [add(.75, mul(.12, wave(3))), -.1, add(1.75, mul(.2, wave(3)))], armL: [.2, .1, .4], prop: 'cup', mouth: 'open', open: mul(.7, abs(wave(6))), eyes: 'happy', turn: .5},
     love: {armL: [.95, -.35, 1.7], armR: [.95, -.35, 1.7], up: mul(.03, abs(wave(3))), roll: mul(.05, wave(3)), eyes: 'happy', emote: 'heart'},
   };
   const chosen = poses[action];
@@ -128,6 +132,30 @@ function hairFront(look, r) {
     default: return [];
   }
 }
+// Produce heads: a silhouette, its marking and a stalk. Faces come from face().
+const produce = {
+  strawberry: {w: 1.08, h: 1.18}, banana: {w: .84, h: 1.5}, avocado: {w: 1.08, h: 1.32}, tomato: {w: 1.16, h: 1.02}, orange: {w: 1.1, h: 1.07},
+  watermelon: {w: 1.22, h: 1.12}, eggplant: {w: .98, h: 1.42}, chili: {w: .84, h: 1.5}, durian: {w: 1.14, h: 1.1}, pineapple: {w: 1.02, h: 1.22},
+};
+function fruitHead(look, r) {
+  const {w, h} = produce[look.fruit], c = look.skin, leaf = look.hair, top = -r * (2 * h - 1);
+  const mid = -r * (h - 1), round = (color, k = 1) => oval(0, mid, r * w * k, r * h * k, color);
+  const sprig = (n, size, spread = 1.1) => Array.from({length: n}, (_, i) => { const a = -Math.PI / 2 + (i - (n - 1) / 2) * spread; return shape([[-size * .28, 0], [0, -size], [size * .28, 0]], leaf, {x: 0, y: top + r * .16, rz: a + Math.PI / 2}); });
+  const seeds = (color, step = .42) => [-2, -1, 0, 1, 2].flatMap(i => [0, 1].map(j => oval(i * r * step + (j ? r * step / 2 : 0), top + r * (.42 + j * .3), r * .05, r * .085, color))).filter(n => Math.abs(n.x) < r * w * .72);
+  switch (look.fruit) {
+    case 'strawberry': return [shape([[-r * 1.06, -r * .35], [-r * 1.12, -r * 1.5, r * 1.12, -r * 1.5, r * 1.06, -r * .35], [r * 1, r * .45, r * .4, r * 1.12, 0, r * 1.14], [-r * .4, r * 1.12, -r, r * .45, -r * 1.06, -r * .35]], c), ...seeds('#ffe08a'), ...sprig(5, r * .62, .62)];
+    case 'banana': return [shape([[-r * .1, top], [-r * .95, -r * 1.1, -r * 1.2, r * .55, -r * .35, r * 1.02], [r * .6, r * 1.18, r * 1.1, r * .4, r * .9, -r * .35], [r * .75, -r * 1.05, r * .5, -r * 1.5, r * .25, top]], c), line([[-r * .5, -r * 1], [-r * .85, -r * .3, -r * .8, r * .4, -r * .45, r * .75]], blend(c, '#a8741a', .35), r * .08), rect(-r * .12, top - r * .22, r * .38, r * .34, leaf, {corner: r * .08})];
+    case 'avocado': return [round(c), oval(r * .06, mid + r * .06, r * w * .84, r * h * .85, '#dfe89a'), circle(r * .06, top + r * .62, r * .3, leaf)];
+    case 'tomato': return [round(c), oval(-r * .6, -r * .5, r * .2, r * .12, '#ffffff', {opacity: .55, rz: -.6}), ...sprig(5, r * .5, .85)];
+    case 'orange': return [round(c), ...seeds(blend(c, '#c25c00', .4), .5), oval(r * .34, top - r * .02, r * .38, r * .17, leaf, {rz: -.4}), rect(-r * .06, top - r * .16, r * .12, r * .26, '#7a5236')];
+    case 'watermelon': return [round(c), ...[-.62, -.2, .24, .66].map(k => line([[k * r * .5, top + r * .08], [k * r * 1.55, mid, k * r * 1.3, r * .5, k * r * .5, r * .9]], leaf, r * .15)), line([[0, top + r * .05], [r * .1, top - r * .3, r * .4, top - r * .1, r * .35, top - r * .36]], '#7a5236', r * .1)];
+    case 'eggplant': return [round(c), oval(-r * .5, -r * .7, r * .13, r * .4, '#ffffff', {opacity: .3, rz: .2}), ...sprig(5, r * .6, .7), rect(-r * .09, top - r * .32, r * .18, r * .4, leaf, {corner: r * .06})];
+    case 'chili': return [shape([[-r * .82, top + r * .5], [-r * .8, top - r * .05, r * .8, top - r * .05, r * .82, top + r * .5], [r * .95, r * .3, r * .5, r * .95, -r * .3, r * 1.18], [r * .02, r * .9, -r * .85, r * .5, -r * .82, top + r * .5]], c), oval(0, top + r * .12, r * .66, r * .2, leaf), line([[0, top], [r * .05, top - r * .26], [r * .3, top - r * .4]], leaf, r * .16)];
+    case 'durian': return [shape(Array.from({length: 44}, (_, i) => { const a = i * tau / 44, k = i % 2 ? 1 : 1.2; return [Math.cos(a) * r * w * k, mid + Math.sin(a) * r * h * k]; }), c), ...[[-.55, -.95], [0, -1.05], [.55, -.95], [-.8, -.45], [.92, -.5]].map(([x, y]) => shape([[x * r - r * .13, y * r + r * .1], [x * r, y * r - r * .16], [x * r + r * .13, y * r + r * .1]], look.hair)), rect(-r * .1, top - r * .3, r * .2, r * .36, '#7a5236', {corner: r * .05})];
+    case 'pineapple': return [round(c), ...[-1, 0, 1].flatMap(i => [line([[i * r * .5 - r * .55, top + r * .25], [i * r * .5 + r * .45, top + r * 1.15]], blend(c, '#a8641a', .4), r * .06), line([[i * r * .5 + r * .55, top + r * .25], [i * r * .5 - r * .45, top + r * 1.15]], blend(c, '#a8641a', .4), r * .06)]), ...sprig(5, r * .95, .36)];
+    default: return [];
+  }
+}
 function ears(look, r) {
   const c = look.skin, inner = blend(c, '#ff9d9d', .45);
   switch (look.ears) {
@@ -146,6 +174,10 @@ function face(look, p, r, ink) {
   const eyeInk = look.mask ? '#ffffff' : ink;
   for (const s of [-1, 1]) {
     const x = shift + s * gap;
+    if (look.skull) {
+      nodes.push(oval(x, y + r * .04, r * .25, r * .29, '#1c1a24'), circle(x, add(y + r * .05, mul(r * .02, sin(mul('beat', 2)))), r * .07, p.eyes === 'angry' ? '#ff5a3c' : '#ffffff', {opacity: p.eyes === 'closed' ? .15 : .9}));
+      continue;
+    }
     if (p.eyes === 'closed') nodes.push(line([[x - r * .16, y], [x - r * .08, y + r * .12, x + r * .08, y + r * .12, x + r * .16, y]], eyeInk, r * .09));
     else if (p.eyes === 'happy') nodes.push(line([[x - r * .16, y + r * .06], [x - r * .08, y - r * .14, x + r * .08, y - r * .14, x + r * .16, y + r * .06]], eyeInk, r * .09));
     else {
@@ -158,7 +190,9 @@ function face(look, p, r, ink) {
   }
   if (look.glasses) nodes.push(...[-1, 1].map(s => circle(shift + s * gap, y, r * .3, 'none', {stroke: ink, lineWidth: r * .07})), line([[shift - r * .08, y], [shift + r * .08, y]], ink, r * .07));
   if (look.beard) nodes.push(shape([[shift - r * .82, r * .22], [shift - r * .7, r * 1.35, shift + r * .75, r * 1.35, shift + r * .72, r * .22], [shift + r * .4, r * .42, shift - r * .4, r * .42, shift - r * .82, r * .22]], look.beard));
-  const my = r * (look.muzzle ? .5 : .46), hidden = look.cut === 'mask';
+  if (look.scar) nodes.push(line([[shift + r * .3, -r * .72], [shift + r * .62, -r * .42]], look.scar, r * .08), line([[shift + r * .36, -r * .46], [shift + r * .52, -r * .68]], look.scar, r * .06));
+  if (look.skull) nodes.push(shape([[shift - r * .08, r * .36], [shift, r * .2], [shift + r * .08, r * .36]], '#1c1a24'), {type: 'group', x: shift, y: r * .62, sy: p.mouth === 'open' ? add(.7, mul(.9, p.open)) : 1, children: [rect(-r * .3, -r * .1, r * .6, r * .2, '#1c1a24', {corner: r * .05}), ...[-.18, 0, .18].map(k => rect(k * r - r * .07, -r * .1, r * .12, r * .2, '#f3efe2'))]});
+  const my = r * (look.muzzle ? .5 : .46), hidden = look.cut === 'mask' || look.skull;
   if (!hidden) {
     if (p.mouth === 'open') nodes.push({type: 'group', x: shift, y: my, sy: num(p.open) ? p.open : max(.12, p.open), children: [oval(0, 0, r * .19, r * .2, '#7a2331', {stroke: ink, lineWidth: r * .05})]});
     else if (p.mouth === 'flat') nodes.push(line([[shift - r * .15, my], [shift + r * .15, my]], ink, r * .08));
@@ -170,10 +204,10 @@ function face(look, p, r, ink) {
 function figure(look, p, kind, {ink = dark, blank} = {}) {
   const m = metrics[kind], thin = kind === 'line', r = m.head;
   const skin = blank ?? look.skin, sleeve = thin ? ink : look.top, trouser = thin ? ink : look.bottom;
-  const furry = !!look.ears;
+  const furry = !!(look.ears || look.fruit || look.skull);
   if (thin) p = {...p, ...Object.fromEntries(['armL', 'armR', 'legL', 'legR'].map(key => [key, opened(p[key])]))};
   // A line figure keeps its colours in the torso, hair and props.
-  const worn = thin ? {...look, skin: furry || look.robot || look.antenna ? look.skin : skin} : look;
+  const worn = thin ? {...look, skin: furry || look.robot || look.antenna || look.scar ? look.skin : skin} : look;
   const legs = [['legL', true, -m.stance], ['legR', false, m.stance]].map(([key, left, x]) => {
     const [a, b] = side(p[key], left, 1), l = limb(x, m.hip, m.thigh, m.shin, a, b, trouser, m.leg);
     const boot = thin ? [] : [rect(-8, -7, 25, 13, furry ? look.bottom : blend(look.bottom, '#000000', .45), {x: sub(l.end[0], 8), y: sub(l.end[1], 6), corner: 6})];
@@ -199,14 +233,15 @@ function figure(look, p, kind, {ink = dark, blank} = {}) {
   const headPose = {...p, plainEyes: thin};
   const boxy = look.robot;
   const skull = boxy ? [rect(-r, -r * .92, r * 2, r * 1.84, worn.skin, {corner: r * .28, ...(thin ? {stroke: ink, lineWidth: 5} : {})})]
-    : [circle(0, 0, r, worn.skin, thin ? {stroke: ink, lineWidth: 5} : {})];
+    : look.fruit ? fruitHead(look, r) : [...(look.skull ? [rect(-r * .52, r * .5, r * 1.12, r * .62, look.skin, {corner: r * .18, ...(thin ? {stroke: ink, lineWidth: 5} : {})})] : []), circle(0, 0, r, worn.skin, thin ? {stroke: ink, lineWidth: 5} : {})];
   const extras = [];
   if (look.robot) extras.push(line([[0, -r * .9], [0, -r * 1.45]], look.hair, 5), circle(0, -r * 1.5, 7, look.badge), rect(-r * 1.18, -r * .3, r * .2, r * .6, look.hair, {corner: 3}), rect(r * .98, -r * .3, r * .2, r * .6, look.hair, {corner: 3}));
   if (look.antenna) extras.push(...[-1, 1].flatMap(s => [line([[s * r * .35, -r * .85], [s * r * .6, -r * 1.5]], look.skin, 5), circle(s * r * .6, -r * 1.55, 7, look.antenna)]));
   if (look.headphones) extras.push(line([[-r * 1.05, 0], [-r * 1.15, -r * 1.65, r * 1.15, -r * 1.65, r * 1.05, 0]], look.headphones, 7), rect(-r * 1.28, -r * .28, r * .34, r * .62, look.headphones, {corner: 5}), rect(r * .94, -r * .28, r * .34, r * .62, look.headphones, {corner: 5}));
   const head = group([...hairBack(worn, r), ...ears(worn, r), ...skull, ...(boxy ? [rect(-r * .78, -r * .45, r * 1.6, r * .85, '#1f2a3d', {corner: r * .2})] : []),
     ...face({...worn, ...(boxy ? {bigEyes: true} : {})}, headPose, r, boxy ? '#7df3ff' : ink), ...hairFront(worn, r), ...extras, ...headwear(worn, r, ink)], {x: 2, y: m.neck, rz: p.nod});
-  const held = p.prop === 'book' ? [shape([[-19, -13], [0, -8], [19, -13], [19, 13], [0, 18], [-19, 13]], '#d8553f', {x: 36, y: m.shoulder + 26}), shape([[-15, -13], [0, -9], [15, -13], [15, 9], [0, 14], [-15, 9]], '#fdf8ea', {x: 36, y: m.shoulder + 26}), line([[36, m.shoulder + 17], [36, m.shoulder + 40]], '#b9a98a', 2)] : [];
+  if (look.ribs) torso.push(...[0, 1, 2].map(i => line([[thin ? -11 : -15, m.shoulder + 14 + i * 13], [0, m.shoulder + 10 + i * 13], [thin ? 11 : 15, m.shoulder + 14 + i * 13]], look.ribs, 4)), line([[0, m.shoulder + 6], [0, m.hip - 4]], look.ribs, 4));
+  const held = p.prop === 'cup' ? [rect(-8, -14, 17, 20, '#ffffff', {x: right.end[0], y: right.end[1], corner: 4, stroke: '#d8553f', lineWidth: 3})] : p.prop === 'book' ? [shape([[-19, -13], [0, -8], [19, -13], [19, 13], [0, 18], [-19, 13]], '#d8553f', {x: 36, y: m.shoulder + 26}), shape([[-15, -13], [0, -9], [15, -13], [15, 9], [0, 14], [-15, 9]], '#fdf8ea', {x: 36, y: m.shoulder + 26}), line([[36, m.shoulder + 17], [36, m.shoulder + 40]], '#b9a98a', 2)] : [];
   const upper = group([...body, ...left.nodes, ...torso, head, ...held, ...right.nodes], {y: m.hip, rz: p.lean, sy: add(1, p.breath)});
   // The upper body pivots at the hip, so shift its children back by the same amount.
   upper.children = [group(upper.children, {y: -m.hip})];
@@ -230,6 +265,8 @@ function emote(kind, ink, bright) {
     case 'note': return group([circle(-9, 14, 8, bright), circle(13, 9, 8, bright), line([[-2, 14], [-2, -18], [20, -23], [20, 9]], bright, 5)], {y: bob});
     case 'spark': return group([0, 1, 2, 3, 4].map(i => star(Math.cos(i * Math.PI / 4 - Math.PI) * 96 - 52, Math.sin(i * Math.PI / 4 - Math.PI) * 52 + 30, i % 2 ? 7 : 11, i % 2 ? '#ff8fb1' : '#ffd23f', {rz: mul('beat', 2)})));
     case 'impact': return group([shape(Array.from({length: 16}, (_, i) => { const k = i % 2 ? 13 : 30, a = i * tau / 16; return [Math.cos(a) * k, Math.sin(a) * k]; }), '#ffd23f')], {x: 30, y: 72, sx: add(.75, mul(.4, max(0, sin(mul('beat', 8))))), sy: add(.75, mul(.4, max(0, sin(mul('beat', 8)))))});
+    case 'steam': return group([-1, 1].map(i => group([circle(0, 0, 11, '#ffffff', {stroke: ink, lineWidth: 2.5}), circle(12, -9, 8, '#ffffff', {stroke: ink, lineWidth: 2.5})], {x: -46 + i * 46, y: add(30, mul(-9, sin(add(mul('beat', 7), i)))), sx: i}))
+      .concat([line([[-62, -4], [-50, -14], [-40, -2]], '#e8503f', 6), line([[-30, -4], [-42, -14], [-52, -2]], '#e8503f', 6)]));
     case 'sweat': return group([0, 1].map(i => shape([[0, -11], [8, 4, 5, 12, 0, 12], [-5, 12, -8, 4, 0, -11]], '#6cc6f5', {x: i * 20 - 8, y: add(i * 12, bob)})));
     case 'tear': return group([shape([[0, -9], [7, 3, 4, 10, 0, 10], [-4, 10, -7, 3, 0, -9]], '#6cc6f5', {x: -32, y: add(38, ['mod', mul('beat', 46), 52]), opacity: .95})]);
     default: return null;
@@ -264,17 +301,20 @@ export function perform2d(actor, {style, x, floor, scale, dir, phase, alone}) {
 // Figures in space --------------------------------------------------------------
 const box = (x, y, z, w, h, d, color, more = {}) => ({type: 'box', x, y, z, w, h, d, color, ...more});
 const blob = (x, y, z, w, h, d, color, more = {}) => ({type: 'sphere', radius: .5, x, y, z, sx: w, sy: h, sz: d, color, roughness: .95, ...more});
-function tools(kind) {
-  const block = kind === 'box';
-  const mass = block ? (x, y, z, w, h, d, c, more) => box(x, y, z, w, h, d, c, {roughness: .8, ...more}) : blob;
+function tools(style) {
+  const block = style.figure === 'box', rough = style.rough ?? .95;
+  const mass = block ? (x, y, z, w, h, d, c, more) => box(x, y, z, w, h, d, c, {roughness: .8, ...more}) : (x, y, z, w, h, d, c, more) => blob(x, y, z, w, h, d, c, {roughness: rough, ...more});
   // A segment hangs from the origin of its parent.
   const segment = (length, width, color) => block ? [box(0, -length / 2, 0, width, length, width, color, {roughness: .8})]
-    : [{type: 'cylinder', y: -length / 2, height: length, radius: width / 2, top: width / 2, color, roughness: .95}, blob(0, 0, 0, width, width, width, color), blob(0, -length, 0, width, width, width, color)];
+    : [{type: 'cylinder', y: -length / 2, height: length, radius: width / 2, top: width / 2, color, roughness: rough}, mass(0, 0, 0, width, width, width, color), mass(0, -length, 0, width, width, width, color)];
   return {block, mass, segment};
 }
-function head3d(look, p, kind, r) {
-  const {block, mass} = tools(kind), nodes = [], ink = look.robot ? '#7df3ff' : dark, w = r * 2, front = r * (block ? 1.01 : .93);
-  nodes.push(mass(0, 0, 0, w, w * (block ? .95 : 1), w, look.skin));
+function head3d(look, p, style, r) {
+  const {block, mass} = tools(style), nodes = [], ink = look.robot ? '#7df3ff' : dark, w = r * 2, front = r * (block ? 1.01 : look.fruit === 'avocado' ? 1.06 : .93);
+  const form = look.fruit && produce[look.fruit], lift = form ? r * (form.h - 1) : 0;
+  nodes.push(mass(0, lift, 0, w * (form?.w ?? 1), w * (form?.h ?? (block ? .95 : 1)), w, look.skin));
+  if (form) nodes.push(...garnish(look, r, lift + r * form.h, form, mass, block));
+  if (look.skull) nodes.push(mass(0, -r * .72, r * .22, w * .62, w * .42, w * .62, look.skin));
   const dot = (x, y, a, b, c, more = {}) => mass(x, y, front, a, b, .04, c, {unlit: true, ...more});
   if (look.robot) nodes.push(dot(0, .02, w * .8, w * .42, '#1f2a3d'));
   if (look.mask) nodes.push(dot(0, .05, w * .9, w * .24, look.mask));
@@ -282,6 +322,10 @@ function head3d(look, p, kind, r) {
   const eye = look.bigEyes ? 1.6 : look.robot ? 1.3 : 1, z = front + .025;
   for (const s of [-1, 1]) {
     const x = s * r * .38, y = r * .06;
+    if (look.skull) {
+      nodes.push(mass(x, y, front - r * .04, w * .26, w * .3, r * .24, '#17151f', {unlit: true}), mass(x, y, front + r * .1, w * .07, w * .07, .04, p.eyes === 'angry' ? '#ff5a3c' : '#ffffff', {unlit: true}));
+      continue;
+    }
     if (p.eyes === 'wide') nodes.push(mass(x, y, front, w * .22, w * .24, .05, '#ffffff', {unlit: true}));
     if (['closed', 'happy'].includes(p.eyes)) nodes.push(mass(x, y, z, w * .15, w * .035, .04, look.mask ? '#ffffff' : ink, {unlit: true, rz: p.eyes === 'happy' ? s * -.35 : 0}));
     else nodes.push(mass(x, y + (p.eyes === 'down' ? -r * .06 : p.eyes === 'up' ? r * .08 : 0), z, w * .095 * eye, mul(w * .14 * eye, p.blink), .04, look.mask ? '#ffffff' : ink, {unlit: true}));
@@ -289,7 +333,9 @@ function head3d(look, p, kind, r) {
     if (look.glasses) nodes.push({type: 'torus', radius: r * .27, tube: r * .035, x, y, z: z + .03, color: '#2b2b33'});
   }
   if (look.beard) nodes.push(mass(0, -r * .82, front * .72, w * .82, w * .5, r * .75, look.beard));
-  if (look.cut !== 'mask' && !look.robot) {
+  if (look.skull) nodes.push(mass(0, -r * .3, front, w * .09, w * .12, r * .14, '#17151f', {unlit: true}), mass(0, -r * .72, front - r * .1, w * .42, p.mouth === 'open' ? mul(w * .2, max(.35, p.open)) : w * .06, r * .16, '#17151f', {unlit: true}));
+  if (look.scar) nodes.push(mass(r * .55, r * .55, front - r * .18, w * .2, w * .04, .05, look.scar, {unlit: true, rz: -.8}));
+  if (look.cut !== 'mask' && !look.robot && !look.skull) {
     const y = -r * (look.muzzle ? .56 : .42), mz = look.muzzle ? front + r * .2 : z + (look.beard ? r * .12 : 0);
     if (p.mouth === 'open') nodes.push(mass(0, y, mz, w * .17, mul(w * .17, num(p.open) ? p.open : max(.12, p.open)), .05, '#7a2331', {unlit: true}));
     else if (p.mouth === 'flat') nodes.push(mass(0, y, mz, w * .17, w * .035, .04, ink, {unlit: true}));
@@ -330,12 +376,49 @@ function head3d(look, p, kind, r) {
   if (look.hat) nodes.push(...hats[look.hat]());
   return nodes;
 }
+function garnish(look, r, top, form, mass, block) {
+  const leaf = look.hair, w = r * form.w;
+  const crown = (n, long, tilt) => Array.from({length: n}, (_, i) => ({type: 'group', y: top - r * .08, ry: i * tau / n, children: [mass(0, long * .34, r * .2, r * .24, long, r * .1, leaf, {rx: tilt})]}));
+  const speck = (color, size) => Array.from({length: 14}, (_, i) => { const a = i * 2.4, y = -.55 + (i / 13) * 1.35, k = Math.sqrt(Math.max(0, 1 - y * y)); return mass(Math.sin(a) * k * w * .99, top - r * form.h + y * r * form.h, Math.cos(a) * k * r * .97, size, size * 1.4, size, color); })
+    // Keep markings off the face.
+    .filter(n => !(n.z > r * .45 && Math.abs(n.x) < r * .75 && n.y < r * .5));
+  switch (look.fruit) {
+    case 'strawberry': return [...speck('#ffe08a', r * .1), ...crown(6, r * .7, 1.15)];
+    case 'tomato': return crown(5, r * .62, 1.2);
+    case 'eggplant': return [...crown(6, r * .75, 1.05), mass(0, top + r * .18, 0, r * .18, r * .45, r * .18, leaf)];
+    case 'chili': return [mass(0, top - r * .12, 0, w * 1.2, r * .34, r * 1.2, leaf), mass(r * .1, top + r * .2, 0, r * .17, r * .5, r * .17, leaf, {rz: -.4})];
+    case 'pineapple': return [...speck('#a8641a', r * .13), ...crown(6, r * 1.1, .35), mass(0, top + r * .5, 0, r * .24, r * 1.1, r * .2, leaf)];
+    case 'banana': return [mass(0, top + r * .06, 0, r * .3, r * .42, r * .3, leaf)];
+    case 'avocado': return [mass(0, top - r * form.h, r * .3, w * 1.7, r * form.h * 1.68, r * 1.5, '#dfe89a'), mass(0, top - r * .5, r * .72, r * .5, r * .5, r * .36, leaf)];
+    case 'orange': return [mass(r * .28, top + r * .02, 0, r * .62, r * .12, r * .32, leaf, {rz: .35}), mass(0, top + r * .06, 0, r * .12, r * .26, r * .12, '#7a5236')];
+    case 'watermelon': return [...Array.from({length: 7}, (_, i) => { const a = .75 + i * .8; return mass(Math.sin(a) * w * .5, top - r * form.h, Math.cos(a) * r * .5, r * .3, r * form.h * 1.75, r * 1.06, leaf, {ry: a}); }), mass(0, top + r * .1, 0, r * .12, r * .34, r * .12, '#7a5236', {rz: .4})];
+    case 'durian': return Array.from({length: 40}, (_, i) => { const y = 1 - (i + .5) / 20, k = Math.sqrt(1 - y * y), a = i * 2.4, x = Math.sin(a) * k, z = Math.cos(a) * k;
+      return {type: 'group', x: x * w * .96, y: top - r * form.h + y * r * form.h * .96, z: z * r * .96, ry: a, rx: Math.acos(y), children: [block ? mass(0, r * .1, 0, r * .16, r * .26, r * .16, leaf) : {type: 'cone', y: r * .1, radius: r * .13, height: r * .36, color: leaf, roughness: .8}]}; })
+      .filter(n => !(n.z > r * .4 && Math.abs(n.x) < r * .75 && n.y < r * .55));
+    default: return [];
+  }
+}
+// Bones under clear skin. Any character can be shown this way.
+const bone = '#f4efdf';
+function xray(nodes) {
+  return nodes.map(n => n.children ? {...n, children: xray(n.children)} : {...n, color: blend(n.color, '#63c8ff', .72), opacity: .2, unlit: false, roughness: .3});
+}
+function bonesOf(p, r, hip, shoulder, mass) {
+  const spine = Array.from({length: 7}, (_, i) => mass(0, hip + .03 + i * (shoulder - hip) / 7, -.03, .1, .062, .1, bone));
+  const ribs = [0, 1, 2, 3].map(i => ({type: 'torus', y: shoulder - .1 - i * .095, radius: .19 - Math.abs(i - 1) * .015, tube: .018, rx: Math.PI / 2 - .12, sy: .74, color: bone, roughness: .6}));
+  const heart = {type: 'group', x: .06, y: shoulder - .17, z: .06, sx: add(1, mul(.16, sin(mul('beat', 7)))), sy: add(1, mul(.16, sin(mul('beat', 7)))), children: [mass(0, 0, 0, .15, .17, .13, '#ff3b4e', {emissive: '#b3122a'})]};
+  const skull = [mass(0, r * .12, 0, r * 1.55, r * 1.5, r * 1.6, bone), mass(0, p.mouth === 'open' ? add(-r * .62, mul(-r * .14, p.open)) : -r * .62, r * .16, r * .95, r * .55, r * 1, bone),
+    ...[-1, 1].map(s => mass(s * r * .32, r * .08, r * .68, r * .42, r * .46, r * .3, '#0c1420', {unlit: true})), ...[-1, 1].map(s => mass(s * r * .32, r * .08, r * .84, r * .1, mul(r * .1, p.blink), .03, '#8fe6ff', {unlit: true})),
+    mass(0, -r * .22, r * .76, r * .14, r * .2, r * .14, '#0c1420', {unlit: true}), mass(0, -r * .47, r * .66, r * .6, r * .05, r * .1, '#0c1420', {unlit: true})];
+  return {trunk: [...spine, ...ribs, heart, mass(0, hip + .02, 0, .34, .15, .2, bone)], skull};
+}
 export function perform3d(actor, {style, x, scale, dir, phase, alone}) {
-  const look = lookOf(actor), p = pose(actor.action, phase), kind = style.figure, {block, mass, segment} = tools(kind);
+  const look = lookOf(actor), p = pose(actor.action, phase), {block, mass, segment} = tools(style), clear = style.bones;
   const hip = .74, shoulder = 1.26, r = block ? .33 : .38, wide = block ? .24 : .2;
   const joint = (limbPose, left, x0, y0, lengths, width, colors, end, bendSign) => {
     const [swing, out, bend, wideBend = 0] = limbPose, s = left ? -1 : 1;
-    return group([...segment(lengths[0], width, colors[0]), group([...segment(lengths[1], width * .96, colors[1]), ...end], {y: -lengths[0], rx: mul(bendSign, bend), rz: mul(s, wideBend)})],
+    const part = (length, size, color, extra = []) => clear ? [...xray([...segment(length, size, color), ...extra]), {type: 'cylinder', y: -length / 2, height: length * .9, radius: .03, top: .03, color: bone, roughness: .6}, mass(0, 0, 0, .1, .09, .1, bone), mass(0, -length, 0, .1, .09, .1, bone)] : [...segment(length, size, color), ...extra];
+    return group([...part(lengths[0], width, colors[0]), group(part(lengths[1], width * .96, colors[1], end), {y: -lengths[0], rx: mul(bendSign, bend), rz: mul(s, wideBend)})],
       {x: s * x0, y: y0, rx: neg(swing), rz: mul(s, out)});
   };
   const shoe = blend(look.bottom, '#000000', .45);
@@ -353,7 +436,13 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone}) {
   if (look.badge) trunk.push(mass(0, 1.06, block ? .175 : .22, .2, .2, .05, look.badge));
   if (look.tail) trunk.push(group([look.tail === 'puff' ? mass(0, 0, -.05, .22, .22, .2, blend(look.skin, '#ffffff', .4)) : mass(0, .2, -.16, look.tail === 'bushy' ? .24 : .12, .6, look.tail === 'bushy' ? .24 : .12, look.skin, {rx: -.6})], {y: hip + .04, z: -.2, rz: mul(.3, sin(mul('beat', 4)))}));
   const held = p.prop === 'book' ? [mass(0, .98, .52, .42, .04, .3, '#d8553f', {rx: .5}), mass(0, 1.005, .52, .37, .04, .26, '#fdf8ea', {rx: .5})] : [];
-  const upper = group([group([...trunk, ...arms, ...held, group(head3d(look, p, kind, r), {y: shoulder + r * .98, rx: p.nod})], {y: -hip})], {y: hip, rx: p.lean, sy: add(1, p.breath)});
+  if (p.prop === 'cup') held.push(mass(.2, 1.2, .42, .15, .19, .15, '#ffffff'), mass(.2, 1.25, .42, .155, .05, .155, '#d8553f'));
+  if (look.ribs) trunk.push(...[0, 1, 2].map(i => mass(0, shoulder - .1 - i * .12, block ? .175 : .19, .34, .045, .08, look.ribs)), mass(0, 1.02, block ? .175 : .21, .05, .42, .06, look.ribs));
+  const inside = clear && bonesOf(p, r, hip, shoulder, mass);
+  if (inside) trunk.splice(0, trunk.length, ...xray(trunk), ...inside.trunk);
+  const face3d = head3d(look, inside ? {...p, eyes: 'open'} : p, style, r);
+  const crown3d = inside ? [...xray(face3d.filter(n => !n.unlit)), ...inside.skull] : face3d;
+  const upper = group([group([...trunk, ...arms, ...held, group(crown3d, {y: shoulder + r * .98, rx: p.nod})], {y: -hip})], {y: hip, rx: p.lean, sy: add(1, p.breath)});
   let nodes = [...legs, upper];
   if (p.lying) nodes = [group(nodes, {rz: Math.PI / 2, x: .95, y: .24})];
   else if (p.tumble) nodes = [group(nodes, {rz: topple(-1.5), x: topple(-.95), y: topple(.26)})];
@@ -368,7 +457,7 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone}) {
 export function mark2d(actor, {style, x, floor, scale, dir}) {
   const p = pose(actor.action), k = scale * lookOf(actor).size;
   if (!p.emote || p.emote === 'tear') return [];
-  return [group([emote(p.emote, dark, style.bright ?? '#5a63d8')], {x: x + k * dir * (p.lying ? -84 : 62), y: floor + k * (p.lying ? -90 : -238), sx: k, sy: k, opacity: min(1, mul(9, 'u'))})];
+  return [group(style.finish([emote(p.emote, dark, style.bright ?? '#5a63d8')], 'mark'), {x: x + k * dir * (p.lying ? -84 : 62), y: floor + k * (p.lying ? -90 : -238), sx: k, sy: k, opacity: min(1, mul(9, 'u'))})];
 }
 
 // Places ------------------------------------------------------------------------
@@ -398,6 +487,12 @@ const views = {
   city: (s, h) => ({far: every(82, (x, i) => { const t = 120 + (Math.abs(i * 53) % 90); return [rect(x - 36, h + 6 - t, 70, t, blend(s.far, '#26325c', .18 + (Math.abs(i) % 3) * .16), {corner: 3}), rect(x - 25, 0, 11, 13, '#ffe08a', {repeat: Math.floor(t / 32), y: ['+', h + 20 - t, ['*', 'i', 27]], opacity: .85}), rect(x + 9, 0, 11, 13, '#ffe08a', {repeat: Math.floor(t / 32), y: ['+', h + 20 - t, ['*', 'i', 27]], opacity: .5})]; }, -8, 8), floor: '#8f94a8', near: every(120, x => rect(x - 30, h + 92, 62, 8, '#f3f1e6', {corner: 3}), -6, 6)}),
   beach: (s, h) => ({far: [rect(0, h - 52, 1280, 80, s.sea), ...every(150, (x, i) => line([[-34, 0], [-17, -9, 17, 9, 34, 0]], '#ffffff', 4, {x: add(x + (i & 1) * 50, mul(9, sin(add(mul('t', 1.3), i)))), y: h - 26 + (Math.abs(i) % 2) * 20, opacity: .7}))], floor: '#f2d79a', near: [group([line([[0, 0], [8, -56, 2, -100, -20, -136]], '#a8764a', 13), ...[-2.6, -1.9, -1.1, -.3, .4].map(a => line([[-20, -136], [-20 + Math.cos(a) * 34, -136 + Math.sin(a) * 38, -20 + Math.cos(a) * 66, -132 + Math.sin(a) * 30, -20 + Math.cos(a) * 74, -110 + Math.sin(a) * 26]], s.leaf, 11))], {x: 812, y: h + 34})]}),
   house: (s, h, f) => ({room: s.night ? '#5b4d77' : '#f4d9b0', floor: '#b98458', near: [...window2(462, h - 178, 92, 88, s.night ? '#25306a' : '#a9dcf5', '#ffffff'), rect(716, h - 164, 76, 58, '#d9785b', {corner: 4}), circle(754, h - 135, 17, '#ffe08a'), rect(724, h - 52, 104, 60, '#8d6bb0', {corner: 14}), rect(714, h - 24, 124, 36, '#7b5aa0', {corner: 12}), ...[210, 1010].map(x => rect(x, h - 130, 90, 138, '#a86c40', {corner: 5}))]}),
+  kitchen: (s, h) => ({room: s.night ? '#5a4a55' : '#fbe6c8', floor: '#c98f62', near: [rect(456, h - 156, 74, 164, '#dfeaf0', {corner: 8}), rect(456, h - 92, 74, 4, '#a9bcc8'), rect(517, h - 130, 6, 26, '#8fa3b0', {corner: 3}), rect(517, h - 76, 6, 30, '#8fa3b0', {corner: 3}),
+    rect(716, h - 52, 130, 62, '#e07a5f', {corner: 4}), rect(710, h - 60, 142, 12, '#fff4e2', {corner: 4}), rect(742, h - 84, 46, 25, '#5a6472', {corner: 5}), rect(784, h - 79, 26, 6, '#5a6472', {corner: 3}), rect(700, h - 178, 150, 48, '#e8967a', {corner: 5}), ...[210, 1010].map(x => rect(x, h - 60, 170, 68, '#e07a5f', {corner: 4}))]}),
+  villa: (s, h) => ({sky: s.night ? s.sky : ['#ff7f6b', '#ffd9a0'], floor: '#f1d3ae', far: [rect(436, h - 128, 176, 136, '#fff3e4'), rect(426, h - 140, 196, 15, '#e9b48c', {corner: 3}), ...[458, 520].map(x => rect(x, h - 88, 40, 92, '#ffb86b', {corner: 20})), ...[120, 960].flatMap(x => [rect(x, h - 128, 200, 136, '#fff3e4'), rect(x - 10, h - 140, 220, 15, '#e9b48c', {corner: 3})])],
+    near: [oval(760, h + 30, 150, 26, '#fff7ea'), oval(760, h + 30, 136, 20, '#45c4dd'), line([[690, h + 28], [715, h + 22, 740, h + 34, 765, h + 27]], '#d8f7ff', 3, {x: mul(7, sin(mul('t', 1.5)))}), group([line([[0, 0], [8, -50, 2, -90, -14, -124]], '#a8764a', 12), ...[-2.6, -1.9, -1.1, -.3, .4].map(q => line([[-14, -124], [-14 + Math.cos(q) * 32, -124 + Math.sin(q) * 36, -14 + Math.cos(q) * 60, -120 + Math.sin(q) * 28, -14 + Math.cos(q) * 68, -100 + Math.sin(q) * 24]], s.leaf, 10))], {x: 838, y: h + 8})]}),
+  egypt: (s, h) => ({sky: s.night ? s.sky : ['#f0a558', '#ffe8b8'], floor: '#e6bd78', far: [[330, 150], [560, 178], [800, 130], [1040, 165]].flatMap(([x, k]) => [shape([[x - k, h + 6], [x, h - k * .92], [x + k, h + 6]], '#d9a55c'), shape([[x + k * .22, h + 6], [x, h - k * .92], [x + k, h + 6]], '#b98243')]), near: [oval(500, h + 40, 90, 9, '#d3a45e'), oval(800, h + 66, 110, 10, '#d3a45e'), group([rect(-10, -92, 20, 96, '#5f9a5b', {corner: 10}), rect(-34, -62, 26, 12, '#5f9a5b', {corner: 6}), rect(-36, -84, 13, 34, '#5f9a5b', {corner: 6}), rect(10, -48, 24, 12, '#5f9a5b', {corner: 6}), rect(24, -72, 13, 34, '#5f9a5b', {corner: 6})], {x: 815, y: h + 16})]}),
+  ruins: (s, h) => ({sky: s.night ? s.sky : ['#6f7684', '#c9b79f'], floor: '#8a8378', far: every(96, (x, i) => { const k = 110 + (Math.abs(i * 47) % 80); return [shape([[x - 42, h + 6], [x - 42, h - k], [x - 22, h - k + 26], [x - 6, h - k - 8], [x + 12, h - k + 34], [x + 40, h - k + 14], [x + 40, h + 6]], blend('#5d606c', '#8a8378', (Math.abs(i) % 3) * .3)), rect(x - 26, h - k * .6, 14, 18, '#2f323b'), rect(x + 8, h - k * .42, 14, 18, '#2f323b')]; }, -7, 7), near: [shape([[452, h + 22], [470, h - 12], [500, h - 2], [528, h + 22]], '#6f6a62'), shape([[770, h + 26], [796, h - 6], [832, h + 4], [852, h + 26]], '#6f6a62'), line([[812, h + 6], [822, h - 52]], '#4a4038', 6), rect(790, h - 78, 62, 30, '#d9b44a', {corner: 3, rz: .12})]}),
   school: (s, h) => ({room: s.night ? '#3f5a66' : '#e9efd8', floor: '#c69a68', near: [rect(486, h - 196, 308, 128, '#a87a4d', {corner: 6}), rect(495, h - 187, 290, 110, '#2f6b55', {corner: 3}), label('A B C', 566, h - 128, 40, '#f2f7ee'), label('1+2=3', 712, h - 128, 36, '#f7e08a'), ...[230, 1050].map(x => rect(x - 70, h - 150, 140, 158, '#b98a5c', {corner: 5}))]}),
   office: (s, h) => ({room: s.night ? '#3a4568' : '#dfe7f0', floor: '#8c97ad', near: [...[452, 596, 740].flatMap(x => window2(x, h - 190, 100, 104, s.night ? '#1f2c5f' : '#9fd3f2', '#f8fbff')), rect(792, h - 30, 24, 40, '#d9785b', {corner: 4}), circle(804, h - 48, 24, s.leaf), ...[250, 1020].map(x => rect(x - 60, h - 120, 120, 128, '#b4bfd2', {corner: 4}))]}),
   castle: (s, h) => ({far: [rect(500, h - 142, 280, 150, '#b7aecb'), ...[484, 604, 724].map((x, i) => rect(x, h - 190 - (i === 1 ? 46 : 0), 72, 200 + (i === 1 ? 46 : 0), '#a59bc0', {corner: 3})), ...[484, 604, 724].map((x, i) => shape([[x - 9, h - 188 - (i === 1 ? 46 : 0)], [x + 36, h - 252 - (i === 1 ? 46 : 0)], [x + 81, h - 188 - (i === 1 ? 46 : 0)]], '#c4506a')), shape([[608, h + 8], [608, h - 74, 672, h - 74, 672, h + 8]], '#6a4a3a'), ...every(230, x => pine(x, h + 8, 1.1, s.leaf)).filter(n => Math.abs(n.x - 640) > 200)], near: []}),
@@ -413,19 +508,23 @@ export function backdrop(place, {look, night, style, floor}) {
   if (theme?.paper) nodes.push(...theme.paper());
   const lit = [];
   if (!room && place !== 'space' && !(theme?.empty)) {
-    (style.id === 'siluet' ? nodes : lit).push(circle(night ? 552 : 742, 92, 32, style.id === 'siluet' ? '#fff3c4' : s.sun));
-    if (!night) lit.push(cloud(500, 96, .8, '#ffffff'), cloud(890, 70, 1, '#ffffff'), cloud(250, 110, 1, '#ffffff'));
+    if (style.grid) nodes.push(circle(640, h - 40, 128, theme.sun), ...[0, 1, 2, 3, 4].map(i => rect(500, h - 98 + i * 25, 280, 4 + i * 2.4, '#b9428f')));
+    else (style.id === 'siluet' ? nodes : lit).push(circle(night ? 552 : 742, 92, 32, style.id === 'siluet' ? '#fff3c4' : s.sun));
+    if (!night && !style.grid) lit.push(cloud(500, 96, .8, '#ffffff'), cloud(890, 70, 1, '#ffffff'), cloud(250, 110, 1, '#ffffff'));
   }
   if (stars) lit.push(...Array.from({length: 34}, (_, i) => circle(180 + (i * 197) % 930, 18 + (i * 83) % Math.max(60, h - 60), 1.6 + i % 3, '#ffffff', {opacity: add(.6, mul(.35, sin(add(mul('t', 2), i))))})));
   if (room) lit.push(rect(0, 0, 1280, h + 12, room));
   const ground = view.floor ?? s.ground;
   const base = [rect(-20, h, 1320, 740 - h, s.night && !room && view.floor ? blend(ground, '#0f1436', .55) : ground), ...(room ? [rect(-20, h - 8, 1320, 12, blend(room, '#5a3b26', .45))] : [])];
+  // A neon floor grid that rolls toward the viewer.
+  const grid = style.grid ? [...Array.from({length: 23}, (_, i) => line([[640 + (i - 11) * 34, h], [640 + (i - 11) * 230, 720]], '#ff5fd2', 2, {opacity: .7})),
+    {type: 'rect', repeat: 9, x: 0, y: add(h, mul(320, ['pow', ['/', add('i', ['mod', mul('t', .8), 1]), 9], 2.1])), w: 1280, h: 2, color: '#ff5fd2', opacity: .7}] : [];
   // Each scenery piece keeps its own finish so outlines overlap like cut shapes.
-  return [...nodes, ...style.finish([...lit, ...(view.far ?? []), ...base, ...(view.near ?? [])], 'scenery')];
+  return [...nodes, ...style.finish([...lit, ...(view.far ?? []), ...base], 'scenery'), ...grid, ...style.finish(view.near ?? [], 'scenery')];
 }
 
 export function backdrop3d(place, {look, night, style, floor}) {
-  const s = scenery(look, night), {mass, block} = tools(style.figure), view = views[place](s, 300, floor), sky = view.sky ?? s.sky, room = view.room;
+  const s = scenery(look, night), {mass, block} = tools(style), view = views[place](s, 300, floor), tint = style.tint ?? (c => c), sky = (style.theme?.sky ?? view.sky ?? s.sky).map(tint), room = view.room;
   const flat = [rect(0, 0, 1280, 720, sky[0], {gradient: {line: [0, 0, 0, 330], stops: [[0, sky[0]], [1, sky[1]]]}})];
   if (night || view.stars) flat.push({type: 'particles', x: 160, y: 0, w: 960, h: 360, count: 120, radius: 2.2, speed: 0, color: '#ffffff', opacity: .85});
   if (!room && place !== 'space') {
@@ -448,13 +547,18 @@ export function backdrop3d(place, {look, night, style, floor}) {
     space: () => [mass(-2.6, 4.6, -11, 1.5, 1.5, 1.5, '#f2b872'), {type: 'torus', x: -2.6, y: 4.6, z: -11, radius: 1.3, tube: .1, rx: 1.3, color: '#ffe2b0'}, mass(2.6, 5.2, -12, .8, .8, .8, '#7fd0e8'), ...[[-2, -2.4, 1], [2.2, -3, 1.3], [-4.6, -4, 1.7], [5, -5, 1.6]].map(([x, z, k]) => mass(x, .02, z, k, .16, k * .7, '#8d87a3'))],
     shop: () => [-2.2, 2.2].flatMap((x, i) => [box(x, .35, -2.6, 1.6, .7, .8, '#b98458'), box(x - .7, 1, -2.6, .08, 1.4, .08, '#8a5a3b'), box(x + .7, 1, -2.6, .08, 1.4, .08, '#8a5a3b'), ...[0, 1, 2, 3].map(k => box(x - .66 + k * .44, 1.75, -2.5, .44, .12, 1.2, k % 2 ? '#ffffff' : i ? '#3f9d8a' : '#e8503f', {rx: .2})), ...[0, 1, 2].map(k => mass(x - .45 + k * .45, .82, -2.45, .28, .28, .28, ['#e8503f', '#f4b63f', '#7cc46b'][k]))]).concat([plant(-5, -6, 1.3), plant(5, -6, 1.3), plant(0, -7, 1.2)]),
     house: () => [box(-2, 2.5, -2.92, 1.15, 1.15, .08, '#ffffff'), box(-2, 2.5, -2.88, .95, .95, .08, s.night ? '#25306a' : '#a9dcf5', {unlit: true}), box(1.7, 2.7, -2.9, .9, .7, .08, '#d9785b'), mass(2, .4, -2.2, 1.7, .5, .9, '#7b5aa0'), mass(2, .85, -2.55, 1.7, .9, .3, '#8d6bb0')],
+    kitchen: () => [box(-2.1, 1.35, -2.5, 1, 2.7, .8, '#dfeaf0', {roughness: .35}), box(-2.1, 1.5, -2.08, 1.02, .04, .02, '#a9bcc8'), box(-1.72, 1.9, -2.05, .07, .45, .06, '#8fa3b0'), box(1.9, .5, -2.4, 2.2, 1, .9, '#e07a5f'), box(1.9, 1.04, -2.4, 2.35, .1, 1, '#fff4e2'), mass(1.7, 1.24, -2.35, .55, .3, .5, '#5a6472'), box(1.9, 2.9, -2.75, 2.2, .75, .4, '#e8967a')],
+    villa: () => [box(-2.9, 1.5, -6, 3.6, 3, 1.6, '#fff3e4'), box(-2.9, 3.1, -6, 4, .22, 2, '#e9b48c'), ...[-3.6, -2.3].map(x => box(x, 1.1, -5.17, .75, 1.9, .06, '#ffb86b', {unlit: true})), box(2.3, .02, -3.2, 4, .06, 2.6, '#fff7ea'), box(2.3, .05, -3.2, 3.6, .06, 2.2, '#45c4dd', {roughness: .12}), group([mass(0, .8, 0, .2, 1.7, .2, '#a8764a', {rz: .12}), ...[0, 1, 2, 3, 4].map(i => mass(Math.cos(i * tau / 5) * .5, 1.72, Math.sin(i * tau / 5) * .5, 1.1, .1, .3, s.leaf, {ry: -i * tau / 5, rz: -.3}))], {x: 2.5, z: -5.2, sx: 1.5, sy: 1.5, sz: 1.5}), mass(1.6, .18, -2.6, .7, .22, .7, '#ff6f91')],
+    egypt: () => [[-4.2, -13, 5], [2.6, -14, 6.4], [8.6, -17, 6]].map(([x, z, k]) => ({type: 'cylinder', x, z, y: k * .42, height: k * .84, radius: k * .72, top: .01, ry: .5, color: '#d9a55c', roughness: 1})).concat([mass(2.3, .55, -2.6, .3, 1.2, .3, '#5f9a5b'), mass(2, .72, -2.6, .42, .16, .16, '#5f9a5b'), mass(2.6, .52, -2.6, .42, .16, .16, '#5f9a5b'), mass(-2.4, .02, -2.6, 2, .22, 1, '#d3a45e')]),
+    ruins: () => [-7.5, -5, -2.8, -.6, 1.7, 3.9, 6.4].flatMap((x, i) => { const k = 2 + (i * 47 % 7) * .3, q = blend('#5d606c', '#8a8378', (i % 3) * .3); return [box(x, k / 2, -7 - (i % 2), 1.7, k, 1.3, q), box(x - .4, k + .3, -7 - (i % 2), .7, .8, 1.2, q, {rz: .12}), box(x - .3, k * .6, -6.3 - (i % 2), .3, .4, .05, '#2f323b'), box(x + .4, k * .4, -6.3 - (i % 2), .3, .4, .05, '#2f323b')]; }).concat([mass(-2.1, .15, -2.4, 1.1, .5, .7, '#6f6a62', {rz: .2}), mass(2.2, .15, -2.6, 1.2, .55, .8, '#6f6a62', {rz: -.2}), box(2.1, .9, -2.7, .08, 1.5, .08, '#4a4038', {rz: -.12}), box(2.2, 1.55, -2.66, .95, .5, .06, '#d9b44a', {rz: -.12})]),
     school: () => [box(0, 2.6, -2.92, 4, 1.6, .08, '#a87a4d'), box(0, 2.6, -2.87, 3.75, 1.4, .08, '#2f6b55'), ...[-1.2, -.3, .7].map((x, i) => box(x, 2.7 - (i & 1) * .2, -2.81, .6, .06, .02, '#f2f7ee', {unlit: true})), box(1.9, .45, -2.3, .9, .9, .6, '#b98a5c')],
     office: () => [...[-2.4, 0, 2.4].flatMap(x => [box(x, 2.5, -2.92, 1.7, 1.5, .08, '#f8fbff'), box(x, 2.5, -2.88, 1.5, 1.3, .08, s.night ? '#1f2c5f' : '#9fd3f2', {unlit: true})]), mass(2.2, .3, -2.3, .45, .6, .45, '#d9785b'), mass(2.2, .95, -2.3, .9, .9, .9, s.leaf)],
     plain: () => [],
   };
   if (room) nodes.push(box(0, 4, -3.2, 40, 9, .4, room, {roughness: 1}));
   nodes.push(...add3[place]());
-  return {flat, nodes, night: !!s.night};
+  // A tinted style colours its whole world, not only the sky.
+  return {flat: style.tint ? walk(flat, tinted(tint)) : flat, nodes: style.tint ? walk(nodes, tinted(tint)) : nodes, night: !!s.night};
 }
 
 // Finishes --------------------------------------------------------------------
@@ -483,7 +587,8 @@ const green = c => four[Math.min(3, Math.floor(luma(c) * 4.2))];
 const chalk = c => blend(vivid(c), '#ffffff', .55);
 const tone = c => blend('#1a0d12', '#5e2a1f', Math.max(0, luma(c) - .3) * .55);
 
-const keep = nodes => nodes;
+// Everything pales except reds.
+const dread = c => { const [r, g, b] = channels(c); return r > 150 && r > g * 1.7 && r > b * 1.7 ? blend(c, '#5a0a10', .25) : blend(gray(c), '#141c2b', .5); };
 const cut = nodes => {
   const bare = walk(nodes, n => drawable(n) && !n.repeat && !(n.radius < 6) && !(n.opacity !== undefined && n.opacity < .5) && (n.lineWidth === undefined || n.lineWidth >= 8) ? [n] : []);
   const trim = list => list.filter(n => !n.children || trimmed(n)), trimmed = n => { n.children = trim(n.children); return n.children.length > 0; };
@@ -501,7 +606,7 @@ const white = {color: '#ffffff', shade: '#05040f'};
 export const styles = [
   {id: 'kosmik', name: 'Kosmik', about: 'Gaya bawaan TARANOXA dengan langit bintang.', figure: 'solid', look: 'twilight', words: white},
   {id: 'kartun', name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},
-  {id: 'stickman', name: 'Stickman', about: 'Orang garis di kertas buku tulis.', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#26262e', boil: true, shadow: '#26262e',
+  {id: 'stickman', sketch: true, name: 'Stickman', about: 'Orang garis di kertas buku tulis.', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#26262e', boil: true, shadow: '#26262e',
     theme: {sky: ['#fffdf5', '#fbf6e6'], paper: ruled, empty: true}, scenery: hollow('#fffdf5', c => blend(c, '#5b6070', .55)), words: {color: '#26262e', accent: '#e0452f', shade: '#fffdf5'}},
   {id: 'balok', name: 'Balok', about: 'Tokoh dan dunia dari balok 3D.', figure: 'box', look: 'jade', words: white},
   {id: 'piksel', name: 'Piksel', about: 'Permainan retro dengan kotak piksel.', figure: 'solid', look: 'jade', pixel: 4, step: 10, all: inked('#1d1a2b', 4), words: {...white, family: 'mono'}},
@@ -514,12 +619,19 @@ export const styles = [
   {id: 'siluet', name: 'Siluet wayang', about: 'Bayangan gelap di depan layar keemasan.', figure: 'solid', look: 'ochre', shadow: false, bright: '#ffd589', scenery: tinted(tone), all: n => n.type === 'text' ? [n] : !drawable(n) ? [n] : n.color === 'none' ? n.lineWidth >= 8 ? [{...n, stroke: '#ffb45a', lineWidth: n.lineWidth + 2.6}, {...n, stroke: '#1a0d12'}] : [{...n, stroke: '#ffb45a'}] : [{...n, color: '#1a0d12', stroke: '#ffb45a', lineWidth: 1.6}],
     theme: {sky: ['#b4431f', '#ffcf6e']}, words: {...white, accent: '#ffcf6e', shade: '#1a0d12'}},
   {id: 'tanahliat', name: 'Tanah liat', about: 'Tokoh 3D bulat, gerak ala stop motion.', figure: 'soft', look: 'ochre', step: 12, words: white},
+  {id: 'kartun3d', name: 'Kartun 3D', about: 'Tokoh 3D mengilap dengan cahaya lembut, cocok untuk drama buah.', figure: 'soft', look: 'jade', rough: .42, render: 'cinematic', words: white},
+  {id: 'rontgen', name: 'Rontgen 3D', about: 'Tubuh bening dengan tulang dan jantung berdetak, untuk konten "apa yang terjadi pada tubuhmu".', figure: 'soft', look: 'polar', bones: true, tint: c => blend(c, '#08243c', .76), bright: '#8fe6ff', theme: {sky: ['#0a3a63', '#2b86b8']}, words: {...white, accent: '#8fe6ff', shade: '#03101f'}},
+  {id: 'polos', name: 'Stickman polos', about: 'Garis sederhana di latar putih, untuk cerita bersambung "Hari 1".', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#1b1b20', boil: true, sketch: true, shadow: '#1b1b20',
+    theme: {sky: ['#ffffff', '#ffffff'], empty: true}, scenery: hollow('#ffffff', c => blend(c, '#a9adb8', .72)), words: {color: '#1b1b20', accent: '#d8352a', shade: '#ffffff'}},
+  {id: 'cctv', name: 'Kamera CCTV', about: 'Rekaman malam hitam putih dengan jam dan bintik.', figure: 'soft', look: 'polar', dark: true, overlay: 'cctv', bright: '#dfeee2', tint: c => { const v = luma(c); return hex([46 + v * 150, 54 + v * 164, 48 + v * 152]); }, light: 1.9, lens: {grain: .5, saturation: 0, vignette: .5}, all: tinted(gray), words: {...white, accent: '#c9f7d2', shade: '#060a07', family: 'mono'}},
+  {id: 'kaset', name: 'Kaset 80-an', about: 'Senja neon, lantai kisi, dan garis pita video.', figure: 'solid', look: 'twilight', overlay: 'vhs', grid: true, bright: '#5ff0ff', scenery: tinted(c => blend(c, '#4a1a86', .62)), theme: {sky: ['#2b1055', '#ff5fa2'], sun: '#ffd45e'}, words: {...white, accent: '#5ff0ff', shade: '#14062e'}},
+  {id: 'horor', name: 'Horor', about: 'Gelap dan pucat, hanya merah yang menyala.', figure: 'solid', look: 'polar', dark: true, bright: '#e03a3a', all: n => inked('#07080c', 3.4)(n).flatMap(tinted(dread)), tint: dread, theme: {sky: ['#0a0e18', '#4a5466']}, words: {...white, accent: '#ff4a3d', shade: '#05060a', family: 'serif'}},
 ].map(style => {
   const paint = style.all ?? (n => [n]);
   return {...style, spatial: ['box', 'soft'].includes(style.figure), finish: (nodes, part) => {
     if (part === 'scenery') return style.wrap ? nodes.flatMap(n => n.w >= 1200 ? [n] : cut([n])) : walk(nodes, style.scenery ?? paint);
-    if (part === 'art') return style.wrap ? cut(nodes) : walk(nodes, style.id === 'stickman' ? inked('#26262e', 4) : paint);
-    if (style.id === 'stickman') return nodes;
+    if (part === 'art') return style.wrap ? cut(nodes) : walk(nodes, style.sketch ? inked(style.ink, 4) : paint);
+    if (style.sketch) return nodes;
     return style.wrap ? cut(nodes) : walk(nodes, paint);
   }};
 });
@@ -528,6 +640,32 @@ export const styleOf = id => {
   if (!style) throw Error('Pilih gaya yang tersedia.');
   return style;
 };
+
+// Formats that short videos repeat: a day counter, a life bar, POV or a series.
+export const formats = [{id: 'none', name: 'Biasa'}, {id: 'day', name: 'Hari 1, 2, 3'}, {id: 'survive', name: 'Bertahan hidup'}, {id: 'pov', name: 'POV'}, {id: 'episode', name: 'Bersambung'}];
+export function badge({format, step, steps, day}, style) {
+  if (format === 'none') return [];
+  const plate = (w, h, y = 82) => rect(640 - w / 2, y, w, h, '#d8352a', {corner: 9}), say = (text, y, size) => label(text, 640, y, size, '#ffffff');
+  const parts = {
+    day: () => [plate(150, 44), say('HARI ' + day, 114, 30)],
+    survive: () => {
+      const left = k => steps < 2 ? 1 : 1 - .86 * Math.max(0, k) / (steps - 1), now = left(step - 1);
+      return [rect(530, 80, 220, 58, '#15161f', {corner: 10}), say('HARI ' + day, 105, 21), rect(546, 115, 188, 13, '#3b3f4d', {corner: 6}), rect(546, 115, 188, 13, now > .6 ? '#4fcf6a' : now > .3 ? '#ffc83d' : '#ff4a3d', {corner: 6, w: ['mix', 188 * left(step - 2), 188 * now, 'late']})];
+    },
+    pov: () => [plate(96, 42), say('POV', 113, 28)],
+    episode: () => step === steps && steps > 1 ? [plate(204, 40), say('BERSAMBUNG…', 110, 23)] : [plate(148, 40), say('BAGIAN 1', 110, 24)],
+  };
+  return style.finish([group(parts[format](), {opacity: min(1, mul(9, 'u'))})], 'mark');
+}
+// Camera marks belong to a look, so a recorded style never reads as real footage of an event.
+export function recording(style, step) {
+  if (!style.overlay) return [];
+  const scan = rect(0, 0, 1280, 1.5, '#000000', {repeat: 180, y: mul('i', 4), opacity: style.overlay === 'vhs' ? .2 : .26});
+  const clock = (text, x, y, more = {}) => label(text, x, y, 19, '#f2fff4', {family: 'mono', align: 'left', ...more});
+  return style.overlay === 'cctv'
+    ? [scan, circle(474, 100, 6, '#f2fff4', {opacity: ['mod', ['floor', mul('t', 2)], 2]}), clock('REC', 486, 106), clock('KAM 02', 690, 106), clock('02:' + String(13 + step).padStart(2, '0') + ':{detik}', 466, 132)]
+    : [scan, {type: 'rect', x: 0, y: ['mod', mul('t', 190), 760], w: 1280, h: 16, color: '#ffffff', opacity: .08}, shape([[466, 90], [466, 108], [481, 99]], '#ffffff'), clock('PLAY', 490, 106), clock('SP 0:' + String(step).padStart(2, '0') + ':{detik}', 466, 132)];
+}
 
 // Flat versions of the topics that the cosmic style shows as solids.
 export const flatArt = {

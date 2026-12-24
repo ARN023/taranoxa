@@ -1,9 +1,21 @@
 // Ready-made stories. Each one is ordinary narration with a cast and a style, so
 // every line, character and look can be changed before or after it becomes scenes.
-const story = (id, name, group, style, look, cast, text) => ({id, name, group, style, look,
+const story = (id, name, group, style, look, cast, text, format = 'none') => ({id, name, group, style, look, format,
   cast: cast.map(entry => typeof entry === 'string' ? {base: entry} : {base: entry[0], name: entry[1]}), text});
 
 export const stories = [
+  story('drama-buah', 'Drama buah di vila', 'Lagi viral', 'kartun3d', 'ochre', ['strawberry', 'banana', 'avocado'], 'Sore pertama di vila, Berry dan Nana menari berdua. Avo melihat dari tepi kolam. Avo sedih karena diam-diam menyukai Berry. Nana marah besar! Lalu Berry memutuskan pergi dari vila.', 'episode'),
+  story('sayur-marah', 'Makanan mengomel', 'Lagi viral', 'kartun3d', 'jade', ['tomato', 'chili'], 'Tomi si tomat marah di dapur. Jangan simpan aku di kulkas terlalu lama! Rasaku jadi hambar kalau kedinginan. Rawi si cabai tertawa. Simpan kami di tempat sejuk, ya.'),
+  story('tubuh-kopi', 'Kopi di dalam tubuh', 'Lagi viral', 'rontgen', 'polar', [['man', 'Andi']], 'Andi minum kopi di pagi hari. Kurang dari satu jam, kadar kafeinnya paling tinggi. Jantung bisa berdebar lebih cepat. Sekitar lima jam kemudian, separuhnya masih tersisa. Makanya kopi sore bisa membuat Andi susah tidur.'),
+  story('zombi-hari', 'Zombi, hari 1', 'Lagi viral', 'polos', 'jade', [['teen', 'Raka'], 'zombie'], 'Hari 1, Raka terjebak di mal. Zomi berjalan di luar. Hari 2, Raka kelaparan dan ketakutan. Raka berlari ke atap. Hari 3, ternyata Zomi cuma ingin berteman.', 'day'),
+  story('bertahan', 'Terdampar di pulau', 'Lagi viral', 'kartun3d', 'jade', [['man', 'Andi']], 'Hari 1, Andi terdampar di pantai. Hari 2, Andi mencari air di hutan. Hari 4, Andi sedih karena lapar. Hari 6, Andi terjatuh kelelahan. Hari 7, Andi melihat kapal penyelamat!', 'survive'),
+  story('pov-mesir', 'POV di Mesir kuno', 'Lagi viral', 'kertas', 'ochre', [['boy', 'Budi']], 'Kamu bangun di Mesir kuno, 4.500 tahun lalu. Budi kaget melihat piramida belum selesai. Ribuan pekerja bekerja menarik batu. Budi berlari mencari jalan pulang. Apa yang akan kamu lakukan?', 'pov'),
+  story('cctv', 'Terekam CCTV', 'Lagi viral', 'cctv', 'polar', ['cat', 'ghost'], 'Pukul dua malam, Oyen berjalan di dapur. Bubu melayang di belakangnya. Oyen kaget setengah mati. Ternyata mereka menari sampai subuh.'),
+  story('aturan-kota', 'Aturan aneh kota ini', 'Lagi viral', 'balok', 'jade', [['teen', 'Raka'], 'police'], 'Di kota ini semua orang wajib menari. Raka berdiri diam. Pak Bagas marah dan menunjuk Raka. Raka menari ketakutan. Ternyata Pak Bagas juga lupa menari!'),
+  story('horor-pintu', 'Jangan buka pintu', 'Lagi viral', 'horor', 'polar', [['girl', 'Sari'], ['skeleton', 'Tengko']], 'Malam itu Sari sendirian di rumah. Ada yang mengetuk pintu tiga kali. Sari berjalan pelan ke pintu. Tengko berdiri di sana. Sari ketakutan dan berteriak!', 'episode'),
+  story('jika-bulan', 'Bagaimana jika bulan hilang?', 'Lagi viral', 'kartun3d', 'twilight', ['scientist'], 'Profesor Gani bertanya, bagaimana jika bulan hilang? Pasang laut akan jauh lebih kecil. Malam menjadi sangat gelap. Dalam waktu sangat lama, poros bumi bisa goyah. Untung bulan masih di sana.'),
+  story('disko', 'Pesta kaset 80-an', 'Lagi viral', 'kaset', 'twilight', ['singer', 'skeleton'], 'Tahun 1987, Nada menyalakan kaset lama. Tengko menari sampai pagi. Nada bernyanyi paling keras. Mereka menari bersama!'),
+
   story('hook', 'Hook 3 detik', 'Konten cepat', 'kosmik', 'twilight', [], 'Kamu pasti belum tahu ini! Bulan pelan-pelan menjauh dari bumi. Setiap tahun jaraknya bertambah beberapa sentimeter. Ikuti untuk fakta berikutnya.'),
   story('fakta', 'Fakta cepat', 'Konten cepat', 'komik', 'jade', ['scientist'], 'Profesor Gani punya tiga fakta tentang Saturnus. Cincinnya tersusun dari es dan batu. Satu tahun di sana hampir 29 tahun bumi. Massa jenis Saturnus lebih ringan daripada air.'),
   story('konsep', 'Jelaskan konsep', 'Konten cepat', 'kapur', 'jade', ['teacher'], 'Bu Rina bertanya, bagaimana internet bekerja? Data dipecah menjadi paket kecil. Paket melewati jaringan komputer di seluruh dunia. Lalu semuanya disusun lagi di layar kamu.'),

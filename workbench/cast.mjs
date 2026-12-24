@@ -44,19 +44,35 @@ const list = [
   ['rabbit', 'Kelinci', 'Cici', 'Hewan', 'cici kelinci rabbit bunny', {size: .8, skin: '#f4ece6', hair: '#f4ece6', cut: 'none', top: '#7cc36a', bottom: '#f4ece6', ears: 'rabbit', tail: 'puff', muzzle: '#ffffff'}],
   ['bear', 'Beruang', 'Bruno', 'Hewan', 'bruno beruang panda bear', {size: 1, skin: '#8a5a3b', hair: '#8a5a3b', cut: 'none', top: '#f0b43c', bottom: '#8a5a3b', ears: 'bear', tail: 'puff', muzzle: '#e7c7a2'}],
   ['fox', 'Rubah', 'Rubi', 'Hewan', 'rubi rubah serigala fox wolf', {size: .84, skin: '#e8703a', hair: '#e8703a', cut: 'none', top: '#2f7f79', bottom: '#5c3426', ears: 'cat', tail: 'bushy', muzzle: '#fff4e6'}],
+  ['zombie', 'Zombi', 'Zomi', 'Fantasi', 'zomi zombie zombi mayat-hidup', {skin: '#8fbf7a', hair: '#3b4a35', cut: 'spiky', top: '#6b5b73', bottom: '#4a4238', scar: '#4f7a45'}],
+  ['skeleton', 'Tengkorak', 'Tengko', 'Fantasi', 'tengko tengkorak kerangka tulang skeleton', {skin: '#f3efe2', hair: '#f3efe2', cut: 'none', top: '#2b2d3a', bottom: '#2b2d3a', skull: true, ribs: '#f3efe2'}],
+  ['strawberry', 'Stroberi', 'Berry', 'Buah dan sayur', 'berry stroberi strawberry', {size: .9, skin: '#ee3f55', hair: '#4fae52', cut: 'none', top: '#ffd1dc', bottom: '#c23a63', skirt: true, fruit: 'strawberry'}],
+  ['banana', 'Pisang', 'Nana', 'Buah dan sayur', 'nana pisang banana', {skin: '#ffd84a', hair: '#8a6a2b', cut: 'none', top: '#3d7dca', bottom: '#2c3e63', fruit: 'banana'}],
+  ['avocado', 'Alpukat', 'Avo', 'Buah dan sayur', 'avo alpukat avocado', {skin: '#5f8f3e', hair: '#6b4526', cut: 'none', top: '#f4f1e6', bottom: '#7a5a3a', fruit: 'avocado'}],
+  ['tomato', 'Tomat', 'Tomi', 'Buah dan sayur', 'tomi tomat tomato', {size: .92, skin: '#e8432f', hair: '#3f9d4a', cut: 'none', top: '#f7f2e6', bottom: '#3f6f4a', fruit: 'tomato'}],
+  ['orange', 'Jeruk', 'Jeje', 'Buah dan sayur', 'jeje jeruk lemon', {size: .9, skin: '#ff9a2e', hair: '#3f9d4a', cut: 'none', top: '#2fa58c', bottom: '#2c4a55', fruit: 'orange'}],
+  ['watermelon', 'Semangka', 'Mela', 'Buah dan sayur', 'mela semangka melon watermelon', {skin: '#3f9d58', hair: '#1f6b3a', cut: 'none', top: '#ff6f7d', bottom: '#a33a4a', fruit: 'watermelon'}],
+  ['eggplant', 'Terong', 'Teo', 'Buah dan sayur', 'teo terong terung eggplant', {skin: '#7a4aa8', hair: '#4fae52', cut: 'none', top: '#f0b43c', bottom: '#4a3a68', fruit: 'eggplant'}],
+  ['chili', 'Cabai', 'Rawi', 'Buah dan sayur', 'rawi cabai cabe chili', {size: .95, skin: '#d9281f', hair: '#3f9d4a', cut: 'none', top: '#2b2d3a', bottom: '#2b2d3a', fruit: 'chili'}],
+  ['durian', 'Durian', 'Dudu', 'Buah dan sayur', 'dudu durian duren', {size: 1.05, skin: '#b9b04a', hair: '#8a7a35', cut: 'none', top: '#7a56c9', bottom: '#4c3a94', fruit: 'durian'}],
+  ['pineapple', 'Nanas', 'Nino', 'Buah dan sayur', 'nino nanas pineapple', {skin: '#f2b632', hair: '#3f9d4a', cut: 'none', top: '#e8503f', bottom: '#8a3a2a', fruit: 'pineapple'}],
 ];
 export const characters = list.map(([id, label, name, group, words, look]) => ({id, label, name, group, words: words.split(' '), look: {size: 1, ...look}}));
 const byId = new Map(characters.map(c => [c.id, c]));
 
 // Actions, with the words that call them. Order settles ties.
 const verbs = [
+  ['scold', 'Marah', 'marah mengomel ngomel kesal protes membentak memarahi angry mad scold'],
+  ['stagger', 'Berjalan zombi', 'terinfeksi menghantui infected'],
+  ['flex', 'Pamer otot', 'otot pamer kuat berotot nge-gym flex strong muscle'],
+  ['eat', 'Makan atau minum', 'makan memakan minum meminum mengunyah jajan eat eating drink drinking'],
   ['sleep', 'Tidur', 'tidur tertidur mengantuk ngantuk lelap sleep sleeping asleep'],
   ['run', 'Berlari', 'lari berlari kabur mengejar dikejar bergegas buru-buru run running ran chase'],
   ['jump', 'Melompat', 'lompat melompat meloncat loncat jump jumping'],
   ['fly', 'Terbang', 'terbang melayang fly flying'],
   ['dance', 'Menari', 'menari joget berjoget menyanyi bernyanyi dance dancing sing'],
   ['fall', 'Terjatuh', 'jatuh terjatuh terpeleset tersandung fall fell slip'],
-  ['fight', 'Bertarung', 'bertarung melawan lawan pukul memukul berkelahi perang fight attack battle'],
+  ['fight', 'Bertarung', 'bertarung melawan lawan memukul berkelahi perang fight attack battle'],
   ['scared', 'Ketakutan', 'takut ketakutan seram kaget terkejut panik scared afraid shocked'],
   ['sad', 'Sedih', 'sedih menangis nangis kecewa gagal kehilangan kesepian sakit lapar miskin sad cry crying failed lost'],
   ['cheer', 'Bersorak', 'senang bahagia gembira berhasil sukses menang bersorak hore juara bebas tertawa happy win won success'],
@@ -65,7 +81,7 @@ const verbs = [
   ['read', 'Membaca', 'membaca baca buku belajar surat read reading book study'],
   ['work', 'Bekerja', 'bekerja kerja mengetik laptop komputer membuat menulis merancang memperbaiki work working typing build'],
   ['sit', 'Duduk', 'duduk beristirahat istirahat menunggu sit sitting wait rest'],
-  ['point', 'Menunjuk', 'lihat melihat menunjuk menemukan ternyata perhatikan look found point see'],
+  ['point', 'Menunjuk', 'lihat melihat menunjuk menemukan perhatikan look found point see'],
   ['walk', 'Berjalan', 'berjalan jalan pergi melangkah berangkat pulang menuju berpetualang tiba datang walk walking went go journey'],
   ['wave', 'Melambai', 'halo hai selamat perkenalkan melambai jumpa hello hi welcome bye'],
   ['talk', 'Berbicara', 'berkata bilang berbicara bercerita berbisik berteriak menjawab ujar mengatakan menjelaskan said says tell talk'],
@@ -73,11 +89,15 @@ const verbs = [
 ].map(([id, label, words]) => ({id, label, words: words.split(' ')}));
 export const actions = verbs.map(({id, label}) => ({id, label}));
 // Everyone in the scene joins these. For the others, companions watch.
-const shared = new Set(['run', 'jump', 'dance', 'walk', 'cheer', 'sleep', 'fly', 'scared', 'wave', 'sit']);
+const shared = new Set(['run', 'jump', 'dance', 'walk', 'cheer', 'sleep', 'fly', 'scared', 'wave', 'sit', 'stagger', 'flex', 'eat']);
 
 const settings = [
   ['park', 'Taman', 'taman lapangan bermain park garden'],
-  ['house', 'Rumah', 'rumah kamar dapur home house room'],
+  ['house', 'Rumah', 'rumah kamar pintu home house room door'],
+  ['kitchen', 'Dapur', 'dapur kulkas kompor kitchen fridge'],
+  ['villa', 'Vila tepi kolam', 'vila villa kolam resor pool resort'],
+  ['egypt', 'Mesir kuno', 'mesir piramida firaun gurun egypt pyramid desert'],
+  ['ruins', 'Kota hancur', 'reruntuhan hancur kiamat wabah mal mall ruins apocalypse'],
   ['school', 'Sekolah', 'sekolah kelas kampus school class'],
   ['office', 'Kantor', 'kantor rapat office meeting perusahaan startup'],
   ['city', 'Kota', 'kota jalanan jakarta gedung city street'],
@@ -180,6 +200,6 @@ export function direct(parts, cast = []) {
     const said = /["“”]/.test(part);
     const action = first(verbs, find)?.id ?? (said ? 'talk' : index === 0 ? 'wave' : index % 2 ? 'talk' : 'point');
     return {place, night, actors: people.map((person, i) => ({...person,
-      action: !i || shared.has(action) ? action : action === 'fight' ? 'scared' : action === 'love' ? 'love' : 'idle'}))};
+      action: person.base === 'zombie' && ['idle', 'talk', 'wave', 'point', 'walk', 'run'].includes(action) ? 'stagger' : !i || shared.has(action) ? action : action === 'fight' ? 'scared' : action === 'love' ? 'love' : 'idle'}))};
   });
 }

@@ -22,7 +22,7 @@ const sizes = {light: {'9:16': [405, 720], '1:1': [540, 540], '16:9': [854, 480]
 
 const S = {view: 'home', home: null, health: null, pid: '', data: null, selected: 0, frame: 0, playing: false, loop: 0,
   zoom: 1, quality: 'light', safe: true, left: 'script', right: 'clip', undo: [], redo: [], ratio: '9:16', look: 'twilight', idea: '',
-  kit: null, style: 'kosmik', cast: [], group: '', people: [], casting: null};
+  kit: null, style: 'kosmik', format: 'none', cast: [], group: '', people: [], casting: null};
 const scenes = new Map();
 const scratch = document.createElement('canvas');
 const pictures = new Map();
@@ -110,6 +110,7 @@ function drawHome() {
     (S.cast.length < 6 ? '<button data-act="castDialog">+ Tambah pemeran</button>' : '') + (S.cast.length ? '' : '<span class="muted">Opsional. Sebut namanya di cerita, lalu tokohnya muncul dan beraksi.</span>') + '</div>' +
     '<div class="row"><div class="seg" role="group" aria-label="Rasio">' + ['9:16', '1:1', '16:9'].map(r => '<button data-act="pickRatio" data-arg="' + r + '" class="' + (r === S.ratio ? 'on' : '') + '">' + r + '</button>').join('') + '</div>' +
     '<div class="chips" role="group" aria-label="Nuansa">' + looks.map(l => '<button data-act="pickLook" data-arg="' + l + '" class="' + (l === S.look ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
+    '<select id="format" aria-label="Format">' + S.kit.formats.map(f => '<option value="' + f.id + '"' + (f.id === S.format ? ' selected' : '') + '>Format: ' + esc(f.name) + '</option>').join('') + '</select>' +
     '<span class="spacer"></span><button class="primary" data-act="create">Jadikan video ✦</button></div></div>' +
     '<div class="row helpers"><button class="quiet" data-act="copyPrompt">Salin prompt untuk ChatGPT / Claude</button><button class="quiet" data-act="localAI">Tulis dengan AI lokal</button><button class="quiet" data-act="blank">Proyek kosong</button></div>' +
     '<h3>Template cerita</h3>' + groupChips() + '<div class="grid">' + storyCards('template') + '</div>' +
@@ -295,6 +296,7 @@ function stageForm(made) {
     '<label class="field" style="margin-top:12px"><span>Tempat</span><select data-stage="place">' + options(S.kit.places, made.place) + '</select></label>' +
     '<label class="check"><input type="checkbox" data-stage="night"' + (made.night ? ' checked' : '') + '>Malam hari</label>' +
     '<label class="field"><span>Gaya adegan ini</span><select data-stage="style">' + options(S.kit.styles, made.style) + '</select></label>' +
+    '<label class="field"><span>Format</span><select data-stage="format">' + options(S.kit.formats, made.format ?? 'none') + '</select></label>' +
     '<label class="field"><span>Nuansa</span><select data-stage="look">' + looks.map(l => '<option' + (l === made.look ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
     '<p class="muted">Mengubah ini menggambar ulang adegan. Teks, durasi, lensa, dan gerak masuk tetap. Perubahan di Semua properti kembali ke awal.</p>';
 }
@@ -472,8 +474,8 @@ const narrate = (text, more = {}) => mutate(() => call('narrate', {text, ratio: 
 async function create(text) {
   await run(async () => {
     notify('Menyusun adegan…');
-    const {id} = await call('narrate', {text, ratio: S.ratio, look: S.look, style: S.style, cast: S.cast.map(({base, name, colors}) => ({base, name, colors}))});
-    S.idea = ''; S.cast = []; S.selected = 0;
+    const {id} = await call('narrate', {text, ratio: S.ratio, look: S.look, style: S.style, format: S.format, cast: S.cast.map(({base, name, colors}) => ({base, name, colors}))});
+    S.idea = ''; S.cast = []; S.format = 'none'; S.selected = 0;
     await openProject(id);
     notify('Storyboard siap. Semua bisa diubah.');
   });
@@ -554,7 +556,7 @@ const actions = {
   create: () => create($('#idea').value),
   template: id => run(async () => {
     const story = S.kit.stories.find(x => x.id === id);
-    S.style = story.style; S.look = story.look; S.cast = story.cast.map(named);
+    S.style = story.style; S.look = story.look; S.format = story.format; S.cast = story.cast.map(named);
     await loadFaces(S.style, S.cast);
     $('#idea').value = S.idea = story.text; drawHome();
     $('.home').scrollTop = 0; $('#styles .on')?.scrollIntoView({block: 'nearest', inline: 'center'});
@@ -582,7 +584,7 @@ const actions = {
   left: k => { S.left = k; document.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.arg === k)); drawLeft(); },
   right: k => { S.right = k; drawRight(); },
   append: () => { const text = $('#more').value; narrate(text); },
-  appendTemplate: id => { const story = S.kit.stories.find(x => x.id === id), cast = [...S.data.cast]; for (const p of story.cast.map(named)) if (cast.length < 6 && !cast.some(q => q.name === p.name)) cast.push(p); narrate(story.text, {style: story.style, look: story.look, cast}); },
+  appendTemplate: id => { const story = S.kit.stories.find(x => x.id === id), cast = [...S.data.cast]; for (const p of story.cast.map(named)) if (cast.length < 6 && !cast.some(q => q.name === p.name)) cast.push(p); narrate(story.text, {style: story.style, look: story.look, format: story.format, cast}); },
   starter: name => mutate(() => call('starter', {name})),
   upload: () => $('#upload').click(),
   ratio: ratio => run(async () => { if (ratio === S.data.ratio) return; stop(); await compose(plain(), {ratio}); await reload(); }),
@@ -622,6 +624,7 @@ document.addEventListener('change', event => {
     else restage({[key]: key === 'night' ? t.checked : t.value});
   }
   else if (t.dataset.field !== undefined) field(Number(t.dataset.field), t.value);
+  else if (t.id === 'format') S.format = t.value;
   else if (t.id === 'caption') edit(list => { list[S.selected].caption = t.value; });
   else if (t.id === 'dissolve') toggleJoin(S.selected);
   else if (t.dataset.lens !== undefined || t.id === 'smooth') {

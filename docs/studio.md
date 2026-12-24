@@ -14,19 +14,23 @@ The studio picks a picture by matching Indonesian and English keywords. It does 
 
 ## Styles
 
-Thirteen styles draw the same story: Kosmik, Kartun, Stickman, Balok (3D blocks), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang and Tanah liat (3D clay). The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+Nineteen styles draw the same story: Kosmik, Kartun, Stickman, Balok (3D blocks), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
 
 All shapes are drawn for this project from graph primitives. Balok is an original block design. It is not affiliated with Roblox, Minecraft or any other game.
 
+The **Lagi viral** templates follow story formats that were common in AI short videos in 2026: fruit drama, scolding food, "what happens to your body", numbered zombie days, survival with a life bar, historical POV, night camera, town rules and "what if". They reuse the format only. The characters, names and scripts are original.
+
+**Format** adds a repeating element: a day counter, a life bar that drains, a POV tag, or a part number that ends on "Bersambung". Writing "Hari 3" in a sentence sets the counter. CCTV scenes are drawings. Do not present them as real footage.
+
 ## Characters
 
-There are 36 ready-made characters. Add up to six to a story, rename them and change four colors. **Simpan ke Karakter saya** keeps one on this computer for any project.
+There are 48 ready-made characters, including ten fruits and vegetables, a zombie and a skeleton. Add up to six to a story, rename them and change four colors. **Simpan ke Karakter saya** keeps one on this computer for any project.
 
 Write the name in a sentence and the character appears. Role words such as guru, raja or kucing also work. *Dia* keeps the previous character on stage, and *mereka* brings in two. The first action and place words choose what happens and where:
 
 > Mochi berlari ke sekolah. Dia terjatuh! Raja Surya tertawa di istana.
 
-There are 20 actions, from walking and sleeping to fighting and falling in love, and 13 places, by day or night. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place and the style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
+There are 24 actions, from walking and sleeping to scolding and falling in love, and 17 places, by day or night. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place and the style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
 
 ## Timeline
 

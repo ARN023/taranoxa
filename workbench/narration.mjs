@@ -5,7 +5,7 @@ import {artDirection, looks} from '../src/graph/direction.js';
 import {createCompiler} from '../src/graph/compiler.js';
 import {validateScene} from '../src/scene/spec.js';
 import {characters, direct, isPlace, persona, readActors} from './cast.mjs';
-import {backdrop, backdrop3d, blend, flatArt, mark2d, perform2d, perform3d, scenery, styleOf} from './styles.mjs';
+import {backdrop, backdrop3d, badge, blend, formats, flatArt, mark2d, perform2d, perform3d, recording, scenery, styleOf} from './styles.mjs';
 
 // Plane units. drawPlane covers the surface, so a tall frame shows only the middle.
 export const layouts = {
@@ -252,11 +252,13 @@ const stages = {
 const cosmic = new Set(['saturn', 'blackhole', 'system', 'galaxy', 'moon', 'sun', 'earth', 'rocket']);
 const scenic = new Set(['character', 'forest', 'city', 'mountain', 'ocean', 'question', 'nova']);
 
-function staged(part, {concept, figure, keyword}, {ratio, look, style, actors, place, night, seconds, seed, base}) {
+function staged(part, {concept, figure, keyword}, {ratio, look, style, actors, place, night, seconds, seed, base, framing}) {
   const c = artDirection({look}), stage = stages[ratio], count = actors.length;
-  const scale = count ? stage.size[count - 1] : 0, floor = stage.floor;
+  const scale = count ? stage.size[count - 1] * (framing.format === 'none' ? 1 : .86) : 0, floor = stage.floor;
   const named = actors.some(a => characters.find(ch => ch.id === a.base).words.includes(stem(keyword)));
-  const topic = count ? (named || scenic.has(concept) || concept === 'heart' && actors.some(a => a.action === 'love') || concept === 'rocket' && actors.some(a => a.action === 'fly') ? null : concept)
+  // "Setiap hari" is not about clocks. Hours and time itself are.
+  const idle = concept === 'clock' && !/^(waktu|jam|detik|menit|time|sejarah|history)/.test(stem(keyword));
+  const topic = count ? (named || idle || scenic.has(concept) || concept === 'heart' && actors.some(a => a.action === 'love') || concept === 'rocket' && actors.some(a => a.action === 'fly') ? null : concept)
     : ['forest', 'city', 'mountain', 'ocean', 'character'].includes(concept) ? null : concept;
   const group = (children, more) => ({type: 'group', children, ...more});
   const picture = [];
@@ -275,8 +277,8 @@ function staged(part, {concept, figure, keyword}, {ratio, look, style, actors, p
   const layers = [], light = [];
   if (style.spatial) {
     const world = backdrop3d(place, {look, night, style, floor}), level = (floor - 360) / 100;
-    light.push({type: 'ambient', color: night ? '#8f9be0' : '#ffffff', intensity: night ? 1.6 : 1.5},
-      {type: 'directional', color: night ? '#bcc8ff' : '#fff1d6', x: -4, y: 7, z: 6, intensity: night ? 1.7 : 2.7, shadow: true},
+    light.push({type: 'ambient', color: night ? '#8f9be0' : '#ffffff', intensity: (night ? 1.6 : 1.5) * (style.light ?? 1)},
+      {type: 'directional', color: night ? '#bcc8ff' : '#fff1d6', x: -4, y: 7, z: 6, intensity: (night ? 1.7 : 2.7) * (style.light ?? 1), shadow: true},
       {type: 'directional', color: '#cfe0ff', x: 5, y: 3, z: 3, intensity: .7});
     layers.push({space: '2d', nodes: [...world.flat, ...picture]},
       {space: '3d', camera: {type: 'perspective', fov: 2 * Math.atan(.3) * 180 / Math.PI, x: 0, y: level + 1.25, z: 12, tx: 0, ty: level, tz: 0},
@@ -288,18 +290,22 @@ function staged(part, {concept, figure, keyword}, {ratio, look, style, actors, p
     const figures = actors.flatMap((actor, i) => perform2d(actor, {style, ...spots[i], x: 640 + spots[i].x, floor}));
     if (picture.length || figures.length) layers.push({space: '2d', ...pixel, nodes: [...picture, ...figures]});
   }
+  const marks = [...recording(style, framing.step), ...badge(framing, style)];
+  if (marks.length) layers.push({space: '2d', nodes: marks});
   return {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#070617',
-    bindings: [...base, ['beat', style.step ? ['/', ['floor', mul('t', style.step)], style.step] : 't']],
-    direction: artDirection({look, quality: 'draft', haze: 0}), layers}};
+    bindings: [...base, ...(style.overlay ? [['detik', add(10, ['floor', 't'])]] : []), ['beat', style.step ? ['/', ['floor', mul('t', style.step)], style.step] : 't']],
+    direction: artDirection({look, quality: 'draft', haze: 0, ...(style.lens && style.spatial ? {lens: style.lens} : {}), ...(style.render ? {finish: style.render} : {})}), layers}};
 }
 
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false} = {}) {
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, format = 'none', step = 1, steps = 1, day = step} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
   const style = styleOf(styleId);
   actors = readActors(actors);
   if (!isPlace(place)) throw Error('Pilih tempat yang tersedia.');
+  if (!formats.some(f => f.id === format)) throw Error('Pilih format yang tersedia.');
+  const framing = {format, step, steps, day};
   const {concept, keyword, figure} = understand(part);
   const c = artDirection({look});
   const hook = index === 0;
@@ -319,10 +325,10 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
       reveal: fade(Math.min(.2, .15 / seconds), Math.min(.85, Math.max(.3, part.split(/\s+/).length / 3.2 / seconds)))},
   ]};
   const veil = {space: '2d', nodes: [rect(0, 0, 1280, 720, '#05040f', {opacity: ['max', 0, ['-', 1, mul(9, 'u')]]})]};
-  if (styleId !== 'kosmik' || actors.length) {
-    const scene = staged(part, {concept, figure, keyword}, {ratio, look, style, actors, place, night: night || styleId === 'kosmik', seconds, seed, base: bindings});
+  if (styleId !== 'kosmik' || actors.length || format !== 'none') {
+    const scene = staged(part, {concept, figure, keyword}, {ratio, look, style, actors, place, night: night || styleId === 'kosmik' || !!style.dark, seconds, seed, base: bindings, framing});
     scene.graph.layers.push(words);
-    return {concept, keyword, scene: validateScene(scene), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, night}};
+    return {concept, keyword, scene: validateScene(scene), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, night, ...framing}};
   }
   const record = {ratio, look, index, seconds, seed, style: styleId, actors, place, night};
   if (concept === 'forest' || concept === 'character') {
@@ -352,10 +358,15 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   return {concept, keyword, scene: validateScene(scene), made: record};
 }
 
-export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = []} = {}) {
+export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0} = {}) {
   const parts = split(text), seconds = durations(parts);
+  // "Hari 3" in the narration sets the counter. Without any, each scene is a day.
+  const ordinal = ['', 'pertama', 'kedua', 'ketiga', 'keempat', 'kelima', 'keenam', 'ketujuh'];
+  const told = parts.map(p => { const found = p.toLowerCase().match(/\b(?:hari(?: ke)?|day)[ -](\d{1,4}|pertama|kedua|ketiga|keempat|kelima|keenam|ketujuh)\b/)?.[1]; return found && (Number(found) || ordinal.indexOf(found)); });
+  let today = 1;
+  const days = parts.map((_, i) => told.some(Boolean) ? today = told[i] || today : from + i + 1);
   // The cosmic style without a cast keeps its own pictures for every topic.
-  const plan = style === 'kosmik' && !cast.length ? parts.map(() => ({})) : direct(parts, cast);
+  const plan = style === 'kosmik' && !cast.length && format === 'none' ? parts.map(() => ({})) : direct(parts, cast);
   for (const [i, step] of plan.entries()) {
     if (style === 'kosmik' && step.place === 'park') step.place = 'space';
     if (step.actors && !step.actors.length && understand(parts[i]).concept === 'character') step.actors = [{...persona('boy'), action: 'wave'}];
@@ -366,7 +377,8 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
     }
   }
   const scenes = parts.map((part, index) => ({caption: part, seconds: seconds[index],
-    ...compose(part, {ratio, look, style, index, seconds: seconds[index], seed: 101 + index, ...plan[index]})}));
+    ...compose(part, {ratio, look, style, index, seconds: seconds[index], seed: 101 + index, ...plan[index],
+      ...(format === 'none' ? {} : {format, day: days[index]}), step: from + index + 1, steps: from + parts.length})}));
   const title = parts[0].replace(/[.!?…]+$/, '').slice(0, 56);
-  return {title, ratio, look, style, scenes};
+  return {title, ratio, look, style, format, scenes};
 }

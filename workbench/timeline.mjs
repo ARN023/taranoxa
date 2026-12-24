@@ -6,6 +6,7 @@ import {artDirection} from '../src/graph/direction.js';
 import {validEase} from '../src/graph/expression.js';
 import {sampleGraph} from '../src/graph/sample.js';
 import {compose} from './narration.mjs';
+import {styleOf} from './styles.mjs';
 
 export const ratios = ['9:16', '1:1', '16:9'];
 
@@ -76,7 +77,9 @@ export function recast(item, made, change) {
   const scene = structuredClone(next.scene), old = graph.bindings?.find(([name]) => name === 'enter')?.[1];
   const lens = graph.direction?.lens, enter = scene.graph.bindings.find(([name]) => name === 'enter')?.[1];
   if (old?.ease && enter) enter.ease = old.ease;
-  if (lens && scene.graph.direction && (made.style !== 'kosmik' || made.actors.length)) scene.graph.direction.lens = lens;
+  // A lens that came with the old style leaves with it. One the user chose stays.
+  const own = made.style === 'kosmik' && !made.actors.length && !made.format || JSON.stringify(lens) === JSON.stringify(styleOf(made.style).lens);
+  if (lens && scene.graph.direction && !own) scene.graph.direction.lens = lens;
   scene.parent = item.revision;
   return {scene: validateScene(scene), made: next.made};
 }

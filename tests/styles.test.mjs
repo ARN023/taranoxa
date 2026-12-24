@@ -5,7 +5,7 @@ import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {compose, layouts, storyboard} from '../workbench/narration.mjs';
 import {actions, characters, direct, persona, places, readCast} from '../workbench/cast.mjs';
-import {styles} from '../workbench/styles.mjs';
+import {formats, styles} from '../workbench/styles.mjs';
 import {stories} from '../workbench/stories.mjs';
 import {catalog} from '../workbench/catalog.mjs';
 import {describeGraph, validateGraph} from '../src/graph/schema.js';
@@ -48,6 +48,19 @@ test('names, pronouns, actions and places are read from the story', () => {
   assert.match(brief[3][2], /:dance .*:dance/);
   assert.match(brief[4][2], /^Mochi:\w+$/);
   assert.equal(direct(['Andi jatuh cinta.'])[0].actors[0].action, 'love');
+});
+
+const spoken = scene => scene.graph.layers.flatMap(l => l.nodes.flatMap(n => n.children ?? [n])).filter(n => n.type === 'text').map(n => n.text);
+
+test('every format fits every style and counts through the story', () => {
+  for (const {id: style} of styles) for (const {id: format} of formats) sample(play(style, ['strawberry', 'zombie'].map(base => ({base, action: 'scold'})), {format, step: 2, steps: 3}));
+  const days = (text, more = {}) => storyboard(text, {style: 'polos', format: 'day', cast: ['teen'], ...more}).scenes.map(x => spoken(x.scene).find(t => t.startsWith('HARI')));
+  assert.deepEqual(days('Raka bangun. Raka lapar. Raka lari.'), ['HARI 1', 'HARI 2', 'HARI 3']);
+  assert.deepEqual(days('Raka bangun. Raka lapar.', {from: 3}), ['HARI 4', 'HARI 5']);
+  assert.deepEqual(days('Hari 1, Raka bangun. Raka lapar. Hari ketiga, Raka lari.'), ['HARI 1', 'HARI 1', 'HARI 3']);
+  const parts = storyboard('Sari takut. Sari lari.', {style: 'horor', format: 'episode', cast: ['girl']}).scenes.map(x => spoken(x.scene));
+  assert.ok(parts[0].includes('BAGIAN 1') && parts[1].includes('BERSAMBUNG…'));
+  assert.throws(() => play('kartun', [], {format: 'loop'}), /format/);
 });
 
 test('characters are validated and keep only real changes', () => {
@@ -111,6 +124,17 @@ test('projects keep their cast, scenes can be restaged and characters reused', a
     // Restoring the old list brings back how it was staged too.
     await call('compose', {pid, rev: moved.rev, clips: plain(first.clips)});
     assert.equal((await call('clips', {pid})).clips[1].made.place, 'house');
+
+    // A style's own lens leaves with it, and a lens the user picked stays.
+    const lensOf = async i => { const {clips} = await call('clips', {pid}); return (await call('scene', {pid, ref: clips[i].ref})).scene.graph.direction.lens; };
+    const rev = async () => (await call('clips', {pid})).rev;
+    await call('restage', {pid, rev: await rev(), index: 0, set: {style: 'cctv'}});
+    assert.equal((await lensOf(0)).saturation, 0);
+    await call('restage', {pid, rev: await rev(), index: 0, set: {style: 'kartun3d'}});
+    assert.equal(await lensOf(0), undefined);
+    await call('style', {pid, rev: await rev(), index: 0, ref: (await call('clips', {pid})).clips[0].ref, lens: 'soft'});
+    await call('restage', {pid, rev: await rev(), index: 0, set: {style: 'cctv'}});
+    assert.equal((await lensOf(0)).bloom, .35);
 
     // Later narration knows the project's cast without being told again.
     await call('narrate', {pid, text: 'Mochi tidur.', ratio: '9:16'});
