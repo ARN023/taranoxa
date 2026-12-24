@@ -37,9 +37,9 @@ test('Three.js projects graph primitives into transparent Canvas layers', {timeo
       mesh.geometry.addEventListener('dispose',() => window.released++);
     },asset);
 
-    async function sample(nodes, view = camera, frame = 0) {
+    async function sample(nodes, view = camera, frame = 0, art) {
       const scene = validateGraph({version:1,kind:'graph',params:{seconds:1},
-        graph:{version:1,seed:1,background:'#000000',layers:[{space:'3d',camera:view,nodes}]}});
+        graph:{version:1,seed:1,background:'#000000',...(art?{direction:art}:{}),layers:[{space:'3d',camera:view,nodes}]}});
       const [world] = sampleGraph(scene,frame);
       const {png,...result} = await page.evaluate(world => {
         const canvas = document.querySelector('canvas');
@@ -47,10 +47,13 @@ test('Three.js projects graph primitives into transparent Canvas layers', {timeo
         ctx.clearRect(0,0,canvas.width,canvas.height);
         window.Backend.drawWorld(canvas,world,window.models);
         const data = ctx.getImageData(0,0,canvas.width,canvas.height).data;
-        let visible = 0;
-        for (let i = 3; i < data.length; i += 4) if (data[i]) visible++;
+        let visible = 0, soft = 0;
+        for (let i = 3; i < data.length; i += 4) {
+          if (data[i]) visible++;
+          if (data[i] && data[i] < 255) soft++;
+        }
         const center = [...ctx.getImageData(160,90,1,1).data];
-        return {visible,center,png:canvas.toDataURL()};
+        return {visible,soft,corner:data[3],center,png:canvas.toDataURL()};
       },world);
       return {...result,hash:createHash('sha256').update(png).digest('hex')};
     }
@@ -99,6 +102,30 @@ test('Three.js projects graph primitives into transparent Canvas layers', {timeo
       await sample(lights);
       assert.equal(await page.evaluate(() => window.released),1);
       assert.deepEqual(await sample([model]),ref);
+    });
+    await t.test('lens effects are opt-in, repeatable and keep the background transparent', async () => {
+      const view = {type:'perspective',z:6,fov:45};
+      // Light grey, not white: clipped white would hide the grain.
+      const ball = {type:'sphere',radius:.8,unlit:true,color:'#cccccc'};
+      const nodes = [ball,{...ball,x:3,z:-6}];
+      const lensed = (lens, at = view, frame = 0) => sample(nodes,at,frame,{haze:0,...(lens?{lens}:{})});
+      const plain = await lensed();
+      const focus = await lensed({focus:1});
+      assert.ok(focus.soft > plain.soft + 20, 'far sphere should blur: ' + focus.soft + ' vs ' + plain.soft);
+      assert.deepEqual(focus.center,plain.center);
+      assert.equal(focus.corner,0);
+      const bloom = await lensed({bloom:1});
+      assert.ok(bloom.visible > plain.visible);
+      assert.equal(bloom.corner,0);
+      assert.ok((await lensed({vignette:1})).corner > 0);
+      assert.notEqual((await lensed({saturation:0,warmth:1})).hash,plain.hash);
+      const film = await lensed('film');
+      assert.notEqual((await lensed('film',view,15)).hash,film.hash);
+      assert.deepEqual(await lensed('film'),film);
+      assert.ok((await lensed('film',camera)).visible > 0);
+      assert.deepEqual(await lensed(),plain);
+      await page.evaluate(() => window.Backend.disposeWorld());
+      assert.deepEqual(await lensed('film'),film);
     });
     await page.evaluate(() => window.Backend.disposeWorld());
     assert.deepEqual(errors,[]);

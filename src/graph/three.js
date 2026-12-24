@@ -8,6 +8,7 @@ import {modelPlayer} from './load-model.js';
 
 import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {habitat} from './habitat.js';
+import {disposeLens,renderLens} from './lens.js';
 import {lightProbe,crown,ridge} from './fidelity.js';
 let renderer,finish;
 const stage = new THREE.Scene();
@@ -57,6 +58,7 @@ function releaseBefore(threshold) {
 
 export function disposeWorld() {
   releaseBefore(Infinity);
+  disposeLens();
   renderer?.dispose();
   renderer = undefined;
 }
@@ -386,7 +388,9 @@ export function drawWorld(canvas, world, models) {
     });
     const camera=view(world.camera,width / height);
     reflect?.(gl,stage,camera);
-    gl.render(stage,camera);
+    const {tx,ty,tz}=world.camera;
+    if(style?.lens)renderLens(gl,stage,camera,style.lens,{focus:[tx,ty,tz],time:world.time});
+    else gl.render(stage,camera);
     canvas.getContext('2d').drawImage(gl.domElement,0,0);
   } finally {
     stage.environment=null;

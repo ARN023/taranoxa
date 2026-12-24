@@ -335,6 +335,7 @@ export function describeGraph(scene) {
   if (scene.graph?.recipes) caps.add('recipe');
   if (scene.graph?.simulation) caps.add('simulation');
   if (scene.graph?.direction) caps.add('direction');
+  if (scene.graph?.direction?.lens) caps.add('lens');
   if (scene.graph?.direction?.world) {caps.add('world');caps.add(scene.graph.direction.world.biome)}
   const world=scene.graph?.direction?.world;
   if (world?.channels||world?.bend!==undefined) caps.add('watercourse');

@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- Add optional art.lens effects for 3D worlds: supersampling, depth of field, bloom, grade, vignette and grain, with clean, soft and film presets. Scenes without a lens render as before.
 - Add backIn, backOut, backInOut, elasticOut, bounceOut, spring and cubic bezier keyframe easing, and accept it on the grow action.
 - Document the first offline render in English and Indonesian, with a feedback form for setup and rendering problems.
 - Verify playback across a shot boundary with a controlled browser clock. Exercise guided 3D export and art-direction revisions with the fast-draft preset on software-rendered CI runners.

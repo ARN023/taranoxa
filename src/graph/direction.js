@@ -8,8 +8,26 @@ const palettes={
   ochre:['#752e49','#f6ac65','#ffd28c','#ae5944','#6d463d','#563955','#ffe7b7','#ff9675','#f3cb6c','#ffedcd']
 };
 export const looks=Object.keys(palettes);
+const lensPresets={
+  clean:{smooth:true},
+  soft:{bloom:.35,smooth:true,vignette:.2},
+  film:{bloom:.45,contrast:1.06,focus:.5,grain:.18,saturation:1.08,smooth:true,vignette:.35},
+};
+const lensRanges={bloom:[0,1],focus:[0,1],vignette:[0,1],grain:[0,1],saturation:[0,2],contrast:[.5,1.5],warmth:[-1,1]};
+// A preset name or explicit values. Stored expanded so later preset edits never restyle a saved scene.
+function lensSettings(input){
+  const value=typeof input==='string'?Object.hasOwn(lensPresets,input)&&lensPresets[input]:input;
+  if(!value||Object.getPrototypeOf(value)!==Object.prototype||!Object.keys(value).length)throw Error('Invalid lens');
+  for(const [k,v] of Object.entries(value)){
+    const range=Object.hasOwn(lensRanges,k)&&lensRanges[k];
+    if(k==='smooth'?typeof v!=='boolean':!range||!Number.isFinite(v)||v<range[0]||v>range[1])throw Error('Invalid lens '+k);
+  }
+  return Object.fromEntries(Object.entries(value).sort(([a],[b])=>a<b?-1:1));
+}
 export const artGuide={world:worldGuide,looks,finish:['standard','cinematic'],quality:['draft','film'],colors,
   example:{look:'jade',quality:'film',haze:.7,side:-1},
+  lens:{presets:Object.keys(lensPresets),ranges:lensRanges,flags:['smooth'],
+    note:'Optional lens effects on 3D worlds. focus blurs away from the camera target.'},
   notes:'Optional art object. Override individual palette colors with #rrggbb. haze 0..1, side -1 or 1. tint on subjects selects a palette role.',
   landscape:{kind:'landscape',id:'valley',options:{relief:5,water:true,trees:26,grove:'pine',gap:6}},
   shots:'camera.shot establishing, medium, close, shoulder, track or reveal. focus is an earlier 3D subject. third left, center or right. target is a local offset.',
@@ -18,7 +36,7 @@ export const artGuide={world:worldGuide,looks,finish:['standard','cinematic'],qu
 
 export function artDirection(input={}) {
   if (!input||Object.getPrototypeOf(input)!==Object.prototype||
-    Object.keys(input).some(k=>![...colors,'look','quality','haze','side','finish','exposure','light','world'].includes(k))) throw new Error('Invalid art fields');
+    Object.keys(input).some(k=>![...colors,'look','quality','haze','side','finish','exposure','light','world','lens'].includes(k))) throw new Error('Invalid art fields');
   if(input.light!==undefined&&!worldGuide.light.includes(input.light))throw Error('Unknown lighting');
   if(input.world!==undefined)input={...input,world:climate(input.world)};
   if(input.light||input.world)input={...lightingFor(input),...input};
@@ -28,6 +46,7 @@ export function artDirection(input={}) {
   const style={look,quality,haze,side};
   if(input.light)style.light=input.light;
   if(input.world)style.world=input.world;
+  if(input.lens!==undefined)style.lens=lensSettings(input.lens);
   if(input.finish!==undefined){
     const {finish,exposure=1.08}=input;
     if(!artGuide.finish.includes(finish)||!Number.isFinite(exposure)||exposure<.4||exposure>2)throw Error('Invalid finish or exposure');
