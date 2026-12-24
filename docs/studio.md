@@ -1,0 +1,44 @@
+# Studio
+
+The launcher opens the studio. It turns narration into an editable timeline and exports it as MP4. The interface is in Indonesian. The classic Workshop and guided films stay available under **Studio klasik**.
+
+## From narration to video
+
+1. Type one to a few sentences, pick **9:16**, **1:1** or **16:9** and one of the four looks, then choose **Jadikan video**.
+2. Each sentence becomes one scene with its words on screen. A sentence longer than 16 words is split at commas and similar breaks.
+3. Change what you want, then choose **Ekspor MP4**.
+
+The studio picks a picture by matching Indonesian and English keywords. It does not understand the sentence. It knows orbiting planets, Saturn, black holes, galaxies, Earth, the Moon, the Sun, DNA, the ocean, rain, mountains, cities, forests, a character, growth charts, clocks, networks, ideas, hearts and rockets. A number or a question gets its own picture, and anything else gets an abstract shape. Name the thing concretely to get a matching picture. Narration is limited to 1500 characters and about 60 seconds.
+
+**Salin prompt untuk ChatGPT / Claude** copies instructions that ask for narration in this style. Paste the answer back into the box. **Tulis dengan AI lokal** sends the topic to the local model endpoint used by Integrated AI and fills the box with its reply. Check the text before you use it. Nothing is sent anywhere unless you choose one of these.
+
+## Timeline
+
+| Action | Mouse | Keyboard |
+| --- | --- | --- |
+| Play or pause | Play button | Space |
+| Move the playhead | Drag the ruler | Left and Right, with Shift for one second |
+| Trim | Drag either edge of a clip | |
+| Split at the playhead | **Potong** | S |
+| Delete | **Hapus** | Delete |
+| Reorder | Drag a clip | Alt with Left or Right |
+| Dissolve between clips | Diamond on the join | |
+| Undo and redo | Header arrows | Ctrl+Z, Ctrl+Y |
+
+Trimming and splitting never change the saved scene. Undo history lasts while the project stays open in the tab. A timeline holds up to 32 clips and 60 seconds.
+
+## Inspector
+
+- **Klip** edits the on-screen text, the scene duration and every other property. The clip title is a separate note shown on the timeline.
+- **Lensa** applies the [lens effects](art.md) to 3D scenes.
+- **Gerak** changes how a narrated scene enters. The curve appears on the **Jalur gerak** track.
+
+Each change saves a new scene revision. **Ringan** preview skips supersampling and depth of field to stay responsive. **Penuh** draws the stored settings, and export always does.
+
+## Export
+
+**Ekspor MP4** renders 30 fps H.264 at 1080 × 1920, 1080 × 1080 or 1920 × 1080, with an optional soft background tone. Full size takes noticeably longer than the classic 720p default. Changing the ratio of an existing project keeps its layout, so captions composed for one shape may be cut off in another. The banner under the preview offers a new project composed from the original narration.
+
+## Not included yet
+
+Importing video or music, separate text and sticker tracks, and editing keyframes on the timeline are not available. PNG cards can be placed on the timeline but are exported from the classic studio. Guided films open in the classic studio.

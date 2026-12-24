@@ -21,6 +21,8 @@ npm start
 
 On Windows you can also double-click **Start TARANOXA.cmd**. Keep the terminal running while you work and stop it with Ctrl+C when finished.
 
+The launcher opens the [studio](docs/studio.md), where a few sentences become an editable vertical video. For the walkthrough below, choose **Studio klasik** at the top right.
+
 1. Open **The Workshop** and choose **Meridian**. The [example source](examples/meridian.json) is included.
 2. Play the two-second scene. Change a setting in **Inspector**, then choose **Save version** to keep the edit as a new revision.
 3. Choose **Render**, set **Generated audio** to **silent**, and select **Start render**. When **Queue** shows **done**, choose **Save MP4**. A default Meridian render is 1280 × 720 at 30 fps.

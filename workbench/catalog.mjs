@@ -17,7 +17,10 @@ import {context} from '../src/scene/bridge.js';
 import {dependencies} from '../src/graph/schema.js';
 import {editor,change} from './editor.mjs';
 import * as Director from './directed.mjs';
+import {planProject,ratios,readClips,restyle} from './timeline.mjs';
+import {storyboard} from './narration.mjs';
 import * as Film from './film.mjs';
+import {fullHD} from './film.mjs';
 import {review,interpret} from './artistry.mjs';
 import {queue} from './jobs.mjs';
 
@@ -89,11 +92,36 @@ export function catalog(root,register,launch,config){
   async function timeline(p,lib,refs,book=journal(p)){
     if(!book.film&&refs.length>32)throw Error('Up to 32 scenes per timeline');
     if(book.film)await Film.reels(lib,refs,book);
-    else if(refs.length)await compileProject(lib,createProject(lib,refs));
+    else if(refs.length)await compileProject(lib,planProject(lib,refs,book));
     if(refs.length>book.shots.length)book.shots.push({});
     return commit(p,refs,book);
   }
+  async function narrate(q){
+    const board=storyboard(q.text,{ratio:q.ratio,look:q.look});
+    const p=q.pid?projects().find(x=>x.id===q.pid):undefined;
+    if(q.pid&&!p)throw Error('Select an existing Workbench project.');
+    const id=p?.id??randomUUID(),dir=p?locate(id):folder(join(root,id));
+    const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look}};
+    if(book.film)throw Error('Film terpandu memakai waktu tetap. Buat proyek baru.');
+    const refs=p?p.refs.slice():[];
+    if(refs.length+board.scenes.length>32)throw Error('Lini masa maksimal 32 klip.');
+    const lib=new SceneLibrary(dir,{create:!p});
+    try{
+      for(const {scene,caption,seconds} of board.scenes){
+        const saved=await lib.generate(key(),scene);
+        book.shots.push({caption:caption.slice(0,64),cut:{in:0,out:seconds*30,dissolve:refs.length?6:0}});
+        refs.push(saved.ref);
+      }
+      await compileProject(lib,planProject(lib,refs,book));
+    }finally{lib.close()}
+    if(!p)db.prepare('INSERT INTO projects VALUES(?,?,?,0)').run(id,board.title,'[]');
+    // Earlier scenes are already listed, and some have no caption to bind.
+    refs.slice(p?.refs.length??0).forEach((ref,i)=>remember(id,ref,board.scenes[i].caption.slice(0,64)));
+    commit(p??{id,title:board.title,refs:[],rev:0},refs,book);
+    return {id};
+  }
   async function action(q,upload){
+    if(q.op==='narrate')return narrate(q);
     if(q.op==='planNote'){
       const labels={acting:'Reaksi tokoh',lens:'Gerak kamera',world:'Detail dan angin',warm:'Cahaya hangat',pace:'Tempo kamera',mood:'Emosi',form:'Tujuan',language:'Bahasa visual'};
       const plan=interpret(q.instructions);
@@ -371,6 +399,49 @@ export function catalog(root,register,launch,config){
           }
           return commit(p,p.refs,book);
         }
+        case 'clips':{
+          const book=journal(p),spec=p.refs.length?planProject(lib,p.refs,book):{shots:[]};
+          return {rev:p.rev,title:p.title,film:!!book.film,narration:book.concept??'',
+            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',
+            clips:spec.shots.map((shot,i)=>{
+              const {scene}=get(shot.ref),{caption='',purpose='',notes=''}=book.shots[i];
+              return {ref:shot.ref,in:shot.in,out:shot.out,dissolve:shot.dissolve??0,caption,purpose,notes,
+                frames:scene.params.seconds*30,thumb:meta(pid,shot.ref)?.thumb??null,title:meta(pid,shot.ref)?.title??''};
+            })};
+        }
+        case 'compose':{
+          const book=journal(p);
+          if(book.film)throw Error('Film terpandu memakai waktu tetap.');
+          if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
+          const next=readClips(q.clips);
+          next.refs.forEach(get);
+          if(next.refs.length)await compileProject(lib,next.spec);
+          if(q.ratio!==undefined){
+            if(!ratios.includes(q.ratio))throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
+            book.studio={...book.studio,ratio:book.studio?.ratio??q.ratio};
+            book.studio.output=q.ratio;
+          }
+          next.refs.forEach((ref,i)=>remember(pid,ref,next.shots[i].caption));
+          return commit(p,next.refs,{...book,shots:next.shots});
+        }
+        case 'style':{
+          if(q.rev!==p.rev||p.refs[q.index]!==q.ref)throw Error('Timeline changed. Reopen the project.');
+          if(journal(p).film)throw Error('Film terpandu memakai waktu tetap.');
+          const item=get(q.ref),scene=restyle(item,q);
+          const saved=await lib.generate(item.id,scene,await lib.asset(q.ref));
+          return await append(saved,meta(pid,q.ref)?.title??item.id,true);
+        }
+        case 'studioRender':{
+          const book=journal(p);
+          if(!p.refs.length||p.rev!==q.rev)throw Error('Open the latest non-empty project before rendering.');
+          if(book.film)throw Error('Film terpandu dirender dari Studio klasik.');
+          const surface=fullHD[book.studio?.output??book.studio?.ratio??'16:9'];
+          const plan=planProject(lib,p.refs,book);
+          const compiled=await compileProject(lib,plan);
+          if(compiled.shots.some(s=>!s.scene.graph))throw Error('Kartu PNG belum bisa diekspor di sini. Pakai Studio klasik.');
+          return jobs.submit(pid,dir,output(pid),plan,compiled.total,{height:720,fps:30,quality:'Balanced',
+            sound:q.sound?'pad':'silent',volume:18,surface:{width:surface[0],height:surface[1]}},undefined,p.rev);
+        }
         case 'project':return {...p,book:journal(p),shots:p.refs.map(ref=>{
           const {id,scene}=get(ref);
           return {ref,title:id,variant:!!scene.parent,seconds:scene.params.seconds,...meta(pid,ref)};
@@ -513,7 +584,7 @@ export function catalog(root,register,launch,config){
             return jobs.submit(pid,dir,output(pid),plans,book.film.seconds*30,
               {height:720,fps:30,quality:'Balanced',essay:book.film.provider==='Essay',documentary:['Documentary','Essay'].includes(book.film.provider),sound:q.sound?'pad':'silent',volume:18},Film.filmSize(book.film.ratio,q.definition),p.rev,book.shots.map(s=>s.audio),voice);
           }
-          const plan=createProject(lib,q.single?[p.refs[q.index]]:p.refs);
+          const plan=planProject(lib,q.single?[p.refs[q.index]]:p.refs,q.single?{shots:[book.shots[q.index]]}:book);
           const {total}=await compileProject(lib,plan);
           return jobs.submit(pid,dir,output(pid),plan,total,q.settings);
         }

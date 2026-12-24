@@ -81,10 +81,10 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
   const secret=randomBytes(32).toString('base64url');
   const bearer=Buffer.from('Bearer '+secret);
   const staticFiles=new Map([['/player.js',['text/javascript',await bundleCanvas(false,true)]]]);
-  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css']]){
-    staticFiles.set(path==='index.html'?'/':'/'+path,[type,await readFile(new URL(path,import.meta.url))]);
+  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript']]){
+    staticFiles.set(path==='index.html'?'/':path==='app.html'?'/studio':'/'+path,[type,await readFile(new URL(path,import.meta.url))]);
   }
-  for(const face of ['cormorant-garamond','caveat','ibm-plex-mono','source-sans-3']){
+  for(const face of ['cormorant-garamond','caveat','ibm-plex-mono','source-sans-3','space-grotesk','plus-jakarta-sans']){
     const path='/press/'+face+'.woff2';
     staticFiles.set(path,['font/woff2',await readFile(new URL('.'+path,import.meta.url))]);
   }
@@ -156,9 +156,10 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   origin='http://127.0.0.1:'+server.address().port;
-  const url=origin+'/#'+secret;
-  if(openWindow)launch(url);
-  return {url,async close(){server.close();server.closeAllConnections();await app.close()}};
+  // The launcher opens the studio. The classic Workshop stays at the root.
+  const url=origin+'/#'+secret,studio=origin+'/studio#'+secret;
+  if(openWindow)launch(studio);
+  return {url,studio,async close(){server.close();server.closeAllConnections();await app.close()}};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const app=await startWorkbench({openWindow:true});
@@ -166,7 +167,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.stdin.isTTY){
     console.log('Press Enter to reopen the browser.');
     process.stdin.setEncoding('utf8');
-    process.stdin.on('data',chunk=>{if(chunk.includes('\n'))launch(app.url)});
+    process.stdin.on('data',chunk=>{if(chunk.includes('\n'))launch(app.studio)});
   }
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{
     process.stdin.pause();

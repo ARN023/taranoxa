@@ -112,7 +112,7 @@ async function archive(){
   const recent=home.projects.length?'<div class="section-head"><h2>Recent projects</h2>'+btn('projects','All projects','arrow','quiet')+'</div><div class="projects">'+
     home.projects.slice(0,3).map(p=>tile(p,'open',p.id,p.refs.length+(p.refs.length===1?' scene':' scenes'))).join('')+'</div>':'';
   app.innerHTML='<div class="home"><aside><div class="mast"><img src="/press/camera.svg" alt=""><b>TARANOXA</b><span>Community Workbench</span></div>'+
-    '<nav aria-label="Workspace">'+btn('home','My journal','home','active')+btn('all','Scene library','library')+btn('openImport','Import ScenePack','up')+
+    '<nav aria-label="Workspace">'+btn('home','My journal','home','active')+btn('newStudio','Studio baru','star')+btn('all','Scene library','library')+btn('openImport','Import ScenePack','up')+
     btn('toolbox','Tools','queue','compact')+'<div class="eyebrow">Studio tools</div>'+btn('create','Manual studio','edit')+btn('openChat','Chat bridge','chat')+btn('openAI','Integrated AI','star')+btn('dev','Developer','code')+'</nav>'+
     '<div class="bottom">'+btn('settings',ok()?'System ready':'Setup required','settings',ok()?'mint':'warning')+'</div>'+rings+'</aside>'+
     '<section class="content"><div class="folio"><span>Vol. 01 &nbsp; / &nbsp; Film production</span><span>'+dateMark()+'</span></div>'+
@@ -533,6 +533,7 @@ async function command(op,arg,button){
     case 'apply':await changed(await call('edit',{...selectedRef(),edits:[...changes]}));notify('New version saved. The original is in your library.');return;
     case 'revert':return openProject(pid,clip);
     case 'assets':show(op,'Project assets','<p>Import a local PNG as an image card. Bring embedded model dependencies in a ScenePack.</p><div class="row">'+btn('png','Import PNG','image','outline')+btn('pack','Import ScenePack','up','outline')+'</div><p>Selected scene dependencies</p><pre>'+esc(item?.files.map(([hash,k])=>k+' · '+hash.slice(0,16)).join('\n')||(item?.image?'PNG image':'No external assets'))+'</pre><small>PNG limit 2 MiB. Use RGB or RGBA without metadata.</small>');return;
+    case 'newStudio':return location.assign('/studio');
     case 'openImport':return createDialog('pack');
     case 'pack':case 'png':$('#upload').accept=op==='png'?'.png':'.tscene';$('#upload').click();return;
     case 'export':if(!item)throw Error('Select a scene first.');

@@ -32,5 +32,7 @@ The following Latin WOFF2 files were copied unmodified from the indicated Fontso
 | Caveat 600 | @fontsource/caveat 5.3.1 | Handwritten captions | [Copyright and OFL](notices/caveat/OFL.txt) |
 | IBM Plex Mono 500 | @fontsource/ibm-plex-mono 5.3.2 | Shot numbers, typewritten labels | [Copyright and OFL](notices/ibm-plex-mono/OFL.txt) |
 | Source Sans 3 500 | @fontsource/source-sans-3 5.3.2 | Control labels and reading | [Adobe copyright and OFL](notices/source-sans-3/OFL.txt) |
+| Space Grotesk variable | @fontsource-variable/space-grotesk 5.3.1 | Studio headings and timecodes | [Copyright and OFL](notices/space-grotesk/LICENSE) |
+| Plus Jakarta Sans variable | @fontsource-variable/plus-jakarta-sans 5.3.1 | Studio text and controls | [Copyright and OFL](notices/plus-jakarta-sans/LICENSE) |
 
 Source Sans 3's package LICENSE has a generic attribution. The accompanying upstream OFL.txt identifies Adobe and the reserved name. The font files retain their SIL OFL 1.1 terms.

@@ -1,5 +1,11 @@
 # Mulai memakai TARANOXA
 
+## Dari narasi ke video
+
+Peluncur membuka studio. Tulis beberapa kalimat, pilih rasio, lalu klik **Jadikan video**. Tiap kalimat menjadi satu adegan yang bisa diubah, dipotong, digeser, dan diberi dissolve. Klik **Ekspor MP4** untuk hasil ukuran penuh. Gambar dipilih dari kata kunci, jadi sebut bendanya secara jelas. Rinciannya ada di [panduan studio](studio.md) (bahasa Inggris).
+
+Panduan lain di halaman ini memakai studio lama. Klik **Studio klasik** di kanan atas terlebih dahulu.
+
 ## Render pertama tanpa akun atau API key
 
 1. Pasang Node.js 24 dengan npm, Chrome, Edge atau Chromium, serta FFmpeg dengan libx264 dan FFprobe. Lihat [panduan instalasi](workbench.md#setup) jika alat belum terdeteksi.

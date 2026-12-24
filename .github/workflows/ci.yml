@@ -40,6 +40,7 @@ jobs:
       - run: npm run test:motion
       - run: npm run test:project
       - run: npm run test:workbench
+      - run: npm run test:studio
       - run: npm run test:cinema
       - run: npm run test:atelier
       - run: node --test tests/fidelity.mjs

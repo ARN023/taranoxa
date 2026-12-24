@@ -7,10 +7,10 @@ import {execFile} from 'node:child_process';
 import {unlink} from 'node:fs/promises';
 import {publicError} from '../src/graph/session.js';
 
-function transcode(src,dst,frames,{height,fps,sound,volume,quality},signal){
+function transcode(src,dst,frames,{height,fps,sound,volume,quality,surface},signal){
   const args=['-nostdin','-v','error','-n','-i',src];
   if(sound!=='silent')args.push('-f','s16le','-ar','48000','-ac','2','-i','pipe:0','-c:a','aac');
-  if(height===720&&fps===30)args.push('-c:v','copy');
+  if(surface||height===720&&fps===30)args.push('-c:v','copy');
   else args.push('-vf','scale=-2:'+height+',fps='+fps,'-c:v','libx264','-preset','veryfast','-crf',String({Draft:26,Balanced:20,Film:15}[quality]),'-pix_fmt','yuv420p');
   args.push('-movflags','+faststart',dst);
   const pcm=sound==='silent'?null:mixScore({version:1,frames,events:[{type:sound,at:0,length:frames,gain:volume/300,pitch:196,fadeIn:5,fadeOut:12}]});
@@ -48,7 +48,7 @@ export function queue(register){
         return;
       }
       const {report}=await renderProject(dir,j.timeline,src,{signal,crf:{Draft:26,Balanced:18,Film:15}[data.quality],cacheMiB:768,
-        onProgress:({hit})=>{j.framesDone++;if(hit)j.cached++}});
+        surface:data.surface,onProgress:({hit})=>{timer.refresh();j.framesDone++;if(hit)j.cached++}});
       signal.throwIfAborted();
       if(convert){
         j.state='encoding';

@@ -1,0 +1,68 @@
+// Timeline rules shared by the studio and the classic Workshop. Trim and transitions
+// are stored beside each shot's notes, so they follow a shot when it moves.
+import {createProject} from '../src/scene/project.js';
+import {validateScene, video, fields} from '../src/scene/spec.js';
+import {artDirection} from '../src/graph/direction.js';
+import {validEase} from '../src/graph/expression.js';
+import {sampleGraph} from '../src/graph/sample.js';
+
+export const ratios = ['9:16', '1:1', '16:9'];
+
+// Saved cuts are clamped, so a shortened scene or a moved shot stays renderable.
+export function planProject(lib, refs, book) {
+  const spec = createProject(lib, refs);
+  spec.shots.forEach((shot, i) => {
+    const cut = book?.shots[i]?.cut;
+    if (!cut) return;
+    shot.out = Math.max(1, Math.min(cut.out, shot.out));
+    shot.in = Math.max(0, Math.min(cut.in, shot.out - 1));
+    const before = spec.shots[i - 1];
+    if (!before || !cut.dissolve) return;
+    const room = Math.min(cut.dissolve, shot.out - shot.in, before.out - before.in - (before.dissolve ?? 0));
+    if (room > 0) shot.dissolve = room;
+  });
+  return spec;
+}
+
+const note = (value, max) => {
+  if (value === undefined) return '';
+  if (typeof value !== 'string' || value.length > max) throw Error('Teks klip terlalu panjang.');
+  return value.trim();
+};
+
+// The whole timeline as the studio sends it. Invalid cuts are refused, not repaired.
+export function readClips(value) {
+  if (!Array.isArray(value) || value.length > 32) throw Error('Lini masa maksimal 32 klip.');
+  const refs = [], shots = [], spec = {version: 1, shots: []};
+  for (const clip of value) {
+    fields(clip, ['ref', 'in', 'out', 'dissolve', 'caption', 'purpose', 'notes'], 'clip');
+    const cut = {in: clip.in, out: clip.out, dissolve: clip.dissolve ?? 0};
+    if (![cut.in, cut.out, cut.dissolve].every(Number.isInteger)) throw Error('Potongan klip tidak valid.');
+    refs.push(clip.ref);
+    shots.push({caption: note(clip.caption, 64), purpose: note(clip.purpose, 100), notes: note(clip.notes, 480), cut});
+    spec.shots.push({ref: clip.ref, in: cut.in, out: cut.out, overlap: 0, ...(cut.dissolve ? {dissolve: cut.dissolve} : {})});
+  }
+  return {refs, shots, spec};
+}
+
+// Lens and entrance easing are not ordinary inspector fields.
+export function restyle(item, {lens, ease}) {
+  const scene = structuredClone(item.scene);
+  if (!scene.graph) throw Error('Adegan ini tidak mendukung pengaturan tersebut.');
+  if (lens !== undefined) {
+    if (lens === null) delete scene.graph.direction?.lens;
+    else {
+      scene.graph.direction ??= artDirection({haze: 0, quality: 'draft'});
+      scene.graph.direction.lens = artDirection({lens}).lens;
+    }
+  }
+  if (ease !== undefined) {
+    const enter = scene.graph.bindings?.find(([name]) => name === 'enter');
+    if (!enter?.[1]?.keys || !validEase(ease)) throw Error('Adegan ini tidak punya gerak masuk yang bisa diubah.');
+    enter[1].ease = ease;
+  }
+  scene.parent = item.revision;
+  const next = validateScene(scene);
+  for (let i = 0; i < next.params.seconds * video.fps; i++) sampleGraph(next, i);
+  return next;
+}

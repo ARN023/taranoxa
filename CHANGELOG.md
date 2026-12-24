@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+- Add a studio that the launcher now opens: narration becomes editable scenes matched by Indonesian and English keywords, with a timeline for trim, split, reorder, dissolve and undo, lens and easing controls, templates, and full-size MP4 export. The classic Workshop remains at Studio klasik.
+- Bundle Space Grotesk and Plus Jakarta Sans under SIL OFL 1.1. The license audit now also accepts a package notice that names its copyright holder when no separate upstream OFL file is kept.
 - Add optional art.lens effects for 3D worlds: supersampling, depth of field, bloom, grade, vignette and grain, with clean, soft and film presets. Scenes without a lens render as before.
 - Add backIn, backOut, backInOut, elasticOut, bounceOut, spring and cubic bezier keyframe easing, and accept it on the grow action.
 - Document the first offline render in English and Indonesian, with a feedback form for setup and rendering problems.

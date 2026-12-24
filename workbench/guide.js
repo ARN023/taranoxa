@@ -6,7 +6,7 @@ function journalPage(step,content){
   stop();clearTimeout(filmPoll);modal.close();document.body.className='desk guided page'+step;
   document.documentElement.lang='id';
   app.innerHTML='<div class="home"><aside><div class="mast"><img src="/press/camera.svg" alt=""><b>TARANOXA</b><span>Jurnal produksi film</span></div>'+
-    '<nav aria-label="Jurnal">'+btn('home','Mulai cerita','edit',step===0?'active':'')+
+    '<nav aria-label="Jurnal">'+btn('home','Mulai cerita','edit',step===0?'active':'')+btn('newStudio','Studio baru','star')+
     (home.projects.length||step!==0?btn('catalogue','Buka proyek','folder'):'')+
     (step===0?btn('openArchive','Buka arsip','up'):'')+btn('archive','The Workshop','library')+'</nav><div class="bottom">'+btn('settings',ok()?'Studio siap':'Periksa instalasi','settings',ok()?'mint':'warning')+'</div>'+rings+'</aside>'+
     '<section class="content"><div class="folio"><span>Jurnal film &nbsp; / &nbsp; '+dateMark()+'</span><span>Vol. 07</span></div>'+

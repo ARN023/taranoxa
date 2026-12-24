@@ -74,14 +74,16 @@ for(const entry of readdirSync('docs/gallery',{withFileTypes:true})){
 }
 assert.deepEqual(checked,media);
 const fonts=read('docs/fonts.json');
-assert.equal(fonts.length,4);
+assert.equal(fonts.length,6);
 for(const {name,file,license,sha256:hash,licenseSha256,upstreamSha256} of fonts){
-  assert(/^@fontsource\/[a-z0-9-]+$/.test(name));
+  assert(/^@fontsource(-variable)?\/[a-z0-9-]+$/.test(name));
   assert.equal(file,'workbench/press/'+name.split('/')[1]+'.woff2');
   assert.equal(license,'notices/'+name.split('/')[1]+'/LICENSE');
   assert.equal(sha256(readFileSync(file)),hash);
   assert.equal(sha256(readFileSync(license)),licenseSha256);
-  assert.equal(sha256(readFileSync(join('notices',name.split('/')[1],'OFL.txt'))),upstreamSha256);
+  // Either the upstream OFL text is kept beside the notice, or the package notice names the holder itself.
+  if(upstreamSha256)assert.equal(sha256(readFileSync(join('notices',name.split('/')[1],'OFL.txt'))),upstreamSha256);
+  else assert.match(readFileSync(license,'utf8'),/^Copyright \d{4} The .+ Project Authors/);
   assert.match(readFileSync(license,'utf8'),/SIL Open Font License, Version 1\.1/);
 }
 assert.deepEqual(readdirSync('workbench/press').filter(s=>s.endsWith('.woff2')).sort(),
