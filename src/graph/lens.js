@@ -158,6 +158,9 @@ export function renderLens(gl, scene, camera, lens, {focus, time = 0}) {
   try {
     if (scale > 1) gl.setSize(width * scale, height * scale, false);
     gl.render(scene, camera);
+    // Three binds an uploaded texture without switching the active unit, so a
+    // second copy would land in whatever was left active. Select the unit first.
+    gl.state.activeTexture(gl.getContext().TEXTURE0);
     gl.copyFramebufferToTexture(kit.frame);
     if (scale > 1) gl.setSize(width, height, false);
     let image = kit.frame;

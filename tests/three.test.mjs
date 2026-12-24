@@ -124,6 +124,14 @@ test('Three.js projects graph primitives into transparent Canvas layers', {timeo
       assert.deepEqual(await lensed('film'),film);
       assert.ok((await lensed('film',camera)).visible > 0);
       assert.deepEqual(await lensed(),plain);
+      // A second image in the same session must not show the first one again.
+      for (const lens of ['clean','soft',{vignette:0},'film']) {
+        const look = list => sample(list,view,0,{haze:0,lens});
+        const before = await look([ball]), moved = await look([{...ball,x:2.4}]);
+        assert.equal(before.center[3],255,JSON.stringify(lens));
+        assert.equal(moved.center[3] < 200,true,'stale frame '+JSON.stringify(lens));
+        assert.deepEqual(await look([ball]),before);
+      }
       await page.evaluate(() => window.Backend.disposeWorld());
       assert.deepEqual(await lensed('film'),film);
     });
