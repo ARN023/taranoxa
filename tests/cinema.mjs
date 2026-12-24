@@ -12,6 +12,7 @@ console.log(dir);
 const app=await startWorkbench({root:out('data')});
 const browser=await chromium.launch({executablePath:browserPath(),args:canvasFlags});
 const page=await browser.newPage({viewport:{width:1440,height:970}});
+await page.clock.install();
 const errors=[];
 page.on('requestfailed',r=>{if(r.url().endsWith('/file'))console.log('File request failed',r.failure()?.errorText)});
 page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,130))});
@@ -61,14 +62,18 @@ try{
   await review([5,4,3]);
   assert.deepEqual(await page.evaluate(()=>guide.scenes.map(s=>s.graph.startFrame??0)),[0,150,270]);
   await snap('fox');
-  // Software WebGL can play slowly. Cross a shot boundary without timing a long stretch of preview.
+  // Advance just enough animation frames to cross the cut, then test Pause while the renderer is idle.
   const boundary=await page.evaluate(()=>guide.bounds[1]);
-  await seek(boundary-2);
+  await seek(boundary-1);
   assert.equal(await page.locator('#still0').getAttribute('aria-current'),'true');
-  await press('runFilm');
-  await page.waitForFunction(boundary=>viewFrame>boundary,boundary);
-  await press('runFilm');
-  assert.equal(await page.locator('#still1').getAttribute('aria-current'),'true');
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+  try{
+    await press('runFilm');
+    await page.clock.runFor(75);
+    assert.equal(await page.locator('#still1').getAttribute('aria-current'),'true');
+    await press('runFilm');
+    assert.equal(await page.locator('#runFilm').innerText(),'Putar');
+  }finally{await page.clock.resume()}
   await page.locator('#still2').click();
   await snap('reaction');
   await render('fox',12);
@@ -127,5 +132,9 @@ try{
   console.log('PASS visibility test, explicit repair and restore');
   assert.deepEqual(errors,[]);
   console.log('PASS 3D stage, variable clocks, recipe, chart, camera, guided MP4, restart and isolated revision');
-}catch(e){await snap('failed');console.log((await page.locator('body').innerText()).slice(-260));throw e}
+}catch(e){
+  console.error(e);
+  await page.screenshot({path:out('failed.png'),timeout:5000}).catch(error=>console.warn('Could not capture failure screenshot:',error.message));
+  throw e;
+}
 finally{await browser.close();await app.close()}
