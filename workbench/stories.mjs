@@ -4,7 +4,7 @@ const story = (id, name, group, style, look, cast, text, format = 'none') => ({i
   cast: cast.map(entry => typeof entry === 'string' ? {base: entry} : {base: entry[0], name: entry[1]}), text});
 
 export const stories = [
-  story('drama-buah', 'Drama buah di vila', 'Lagi viral', 'kartun3d', 'ochre', ['strawberry', 'banana', 'avocado'], 'Sore pertama di vila, Berry dan Nana menari berdua. Avo melihat dari tepi kolam. Avo sedih karena diam-diam menyukai Berry. Nana marah besar! Lalu Berry memutuskan pergi dari vila.', 'episode'),
+  story('drama-buah', 'Drama buah di vila', 'Lagi viral', 'kartun3d', 'ochre', ['strawberry', 'banana', 'avocado'], 'Sore pertama di vila, Berry dan Nana menari berdua. Avo melihat dari tepi kolam. Malam itu Avo sedih sendirian di pantai. Paginya Nana marah besar di dapur! Berry berlari pergi ke kota.', 'episode'),
   story('sayur-marah', 'Makanan mengomel', 'Lagi viral', 'kartun3d', 'jade', ['tomato', 'chili'], 'Tomi si tomat marah di dapur. Jangan simpan aku di kulkas terlalu lama! Rasaku jadi hambar kalau kedinginan. Rawi si cabai tertawa. Simpan kami di tempat sejuk, ya.'),
   story('tubuh-kopi', 'Kopi di dalam tubuh', 'Lagi viral', 'rontgen', 'polar', [['man', 'Andi']], 'Andi minum kopi di pagi hari. Kurang dari satu jam, kadar kafeinnya paling tinggi. Jantung bisa berdebar lebih cepat. Sekitar lima jam kemudian, separuhnya masih tersisa. Makanya kopi sore bisa membuat Andi susah tidur.'),
   story('zombi-hari', 'Zombi, hari 1', 'Lagi viral', 'polos', 'jade', [['teen', 'Raka'], 'zombie'], 'Hari 1, Raka terjebak di mal. Zomi berjalan di luar. Hari 2, Raka kelaparan dan ketakutan. Raka berlari ke atap. Hari 3, ternyata Zomi cuma ingin berteman.', 'day'),
@@ -24,7 +24,7 @@ export const stories = [
 
   story('stick-telat', 'Telat ke sekolah', 'Komedi', 'stickman', 'jade', ['boy', 'teacher'], 'Budi tidur terlalu lelap. Budi kaget melihat jam! Budi berlari ke sekolah. Budi terjatuh di jalan. Bu Rina bilang, ini hari Minggu.'),
   story('stick-diet', 'Janji diet', 'Komedi', 'stickman', 'jade', ['man'], 'Andi berjanji akan mulai diet. Andi berlari setiap pagi. Lalu Andi melihat warung gorengan. Andi jatuh cinta lagi. Dietnya mulai besok saja.'),
-  story('kucing-bos', 'Kucing jadi bos', 'Komedi', 'balok', 'jade', ['cat', 'worker'], 'Oyen si kucing punya kantor baru. Joko bekerja keras setiap hari. Oyen tidur di jam kerja. Joko bingung, siapa sebenarnya yang bekerja? Oyen tetap menang.'),
+  story('kucing-bos', 'Kucing jadi bos', 'Komedi', 'balok', 'jade', ['cat', 'worker'], 'Oyen si kucing punya kantor baru. Joko bekerja keras setiap hari. Oyen tidur di jam kerja. Joko pulang sambil berpikir di kota. Besoknya di kantor, Oyen tetap menang.'),
   story('hantu', 'Hantu penakut', 'Komedi', 'kartun', 'twilight', ['ghost', 'girl'], 'Malam itu Bubu si hantu pergi ke rumah tua. Bubu ingin menakuti Sari. Sari malah melambai sambil bilang hai. Bubu ketakutan dan berlari. Akhirnya mereka menari bersama.'),
 
   story('sahabat', 'Dua sahabat', 'Cerita', 'kertas', 'ochre', ['rabbit', 'bear'], 'Cici dan Bruno berjalan di hutan. Cici sedih karena kehilangan wortelnya. Bruno berpikir keras. Bruno menemukan wortel di balik pohon. Mereka bersorak gembira!'),

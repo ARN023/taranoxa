@@ -1,12 +1,12 @@
 // Timeline rules shared by the studio and the classic Workshop. Trim and transitions
 // are stored beside each shot's notes, so they follow a shot when it moves.
 import {createProject} from '../src/scene/project.js';
+import {transitions} from '../src/scene/transition.js';
 import {validateScene, video, fields} from '../src/scene/spec.js';
 import {artDirection} from '../src/graph/direction.js';
 import {validEase} from '../src/graph/expression.js';
 import {sampleGraph} from '../src/graph/sample.js';
 import {compose} from './narration.mjs';
-import {styleOf} from './styles.mjs';
 
 export const ratios = ['9:16', '1:1', '16:9'];
 
@@ -21,7 +21,7 @@ export function planProject(lib, refs, book) {
     const before = spec.shots[i - 1];
     if (!before || !cut.dissolve) return;
     const room = Math.min(cut.dissolve, shot.out - shot.in, before.out - before.in - (before.dissolve ?? 0));
-    if (room > 0) shot.dissolve = room;
+    if (room > 0) { shot.dissolve = room; if (cut.via) shot.via = cut.via; }
   });
   return spec;
 }
@@ -37,12 +37,13 @@ export function readClips(value) {
   if (!Array.isArray(value) || value.length > 32) throw Error('Lini masa maksimal 32 klip.');
   const refs = [], shots = [], spec = {version: 1, shots: []};
   for (const clip of value) {
-    fields(clip, ['ref', 'in', 'out', 'dissolve', 'caption', 'purpose', 'notes'], 'clip');
-    const cut = {in: clip.in, out: clip.out, dissolve: clip.dissolve ?? 0};
+    fields(clip, ['ref', 'in', 'out', 'dissolve', 'via', 'caption', 'purpose', 'notes'], 'clip');
+    if (clip.via !== undefined && clip.via !== null && !transitions.includes(clip.via)) throw Error('Pilih transisi yang tersedia.');
+    const cut = {in: clip.in, out: clip.out, dissolve: clip.dissolve ?? 0, ...(clip.dissolve && clip.via ? {via: clip.via} : {})};
     if (![cut.in, cut.out, cut.dissolve].every(Number.isInteger)) throw Error('Potongan klip tidak valid.');
     refs.push(clip.ref);
     shots.push({caption: note(clip.caption, 64), purpose: note(clip.purpose, 100), notes: note(clip.notes, 480), cut});
-    spec.shots.push({ref: clip.ref, in: cut.in, out: cut.out, overlap: 0, ...(cut.dissolve ? {dissolve: cut.dissolve} : {})});
+    spec.shots.push({ref: clip.ref, in: cut.in, out: cut.out, overlap: 0, ...(cut.dissolve ? {dissolve: cut.dissolve, ...(cut.via ? {via: cut.via} : {})} : {})});
   }
   return {refs, shots, spec};
 }
@@ -69,6 +70,7 @@ export function restyle(item, {lens, ease}) {
   return next;
 }
 
+const sorted = value => value && Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1);
 // Draw a narrated scene again. Its words, length, lens and entrance carry over.
 export function recast(item, made, change) {
   const {graph, params} = item.scene;
@@ -78,7 +80,7 @@ export function recast(item, made, change) {
   const lens = graph.direction?.lens, enter = scene.graph.bindings.find(([name]) => name === 'enter')?.[1];
   if (old?.ease && enter) enter.ease = old.ease;
   // A lens that came with the old style leaves with it. One the user chose stays.
-  const own = made.style === 'kosmik' && !made.actors.length && !made.format || JSON.stringify(lens) === JSON.stringify(styleOf(made.style).lens);
+  const own = made.style === 'kosmik' && !made.actors.length && !made.lens || JSON.stringify(sorted(lens)) === JSON.stringify(sorted(made.lens));
   if (lens && scene.graph.direction && !own) scene.graph.direction.lens = lens;
   scene.parent = item.revision;
   return {scene: validateScene(scene), made: next.made};

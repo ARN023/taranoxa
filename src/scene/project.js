@@ -1,4 +1,5 @@
 import {dissolveAt} from './dissolve.js';
+import {transitions} from './transition.js';
 import {fields, video} from './spec.js';
 import {inspectPNG, sha256} from './assets.js';
 import {parseJSON, readBounded} from './files.js';
@@ -25,7 +26,7 @@ export async function compileProject(library, input) {
   const shots = [], assets = new Map(), spec = {version: 1, shots: []};
   let total = 0, assetBytes = 0;
   for (const [index, shot] of input.shots.entries()) {
-    fields(shot, ['ref', 'in', 'out', 'overlap', 'dissolve'], 'shot');
+    fields(shot, ['ref', 'in', 'out', 'overlap', 'dissolve', 'via'], 'shot');
     const {ref, in: from, out, overlap} = shot;
     if (typeof ref !== 'string' || !/^[a-z][a-z0-9-]{0,47}@[a-f0-9]{64}$/.test(ref)) {
       throw new Error('Shot ' + index + ' requires id@revision');
@@ -44,6 +45,7 @@ export async function compileProject(library, input) {
     if(!Number.isInteger(dissolve)||dissolve<0||dissolve>12||dissolve&&(!previous||overlap||previous.overlap||
        dissolve+(previous.dissolve??0)>previous.out-previous.in||dissolve>out-from)||previous?.dissolve&&overlap)
       throw Error('Invalid dissolve');
+    if(shot.via!==undefined&&(!dissolve||!transitions.includes(shot.via)))throw Error('Invalid transition');
     const start = total - overlap;
     total = start + out - from;
     if (total > maxFrames) throw new Error('Project exceeds one minute');
@@ -63,7 +65,7 @@ export async function compileProject(library, input) {
         assets.set(info.sha256,{bytes:resources.get(info.sha256),info});
       }
     }
-    const placement = {ref, in: from, out, overlap,...dissolve?{dissolve}:{}};
+    const placement = {ref, in: from, out, overlap,...dissolve?{dissolve}:{},...shot.via?{via:shot.via}:{}};
     spec.shots.push(placement);
     shots.push({...placement, index, start, end: total, visual, review, scene});
   }
@@ -81,7 +83,7 @@ export function sourcesAt(plan, frame) {
     if(alpha===undefined)continue;
     const prev=plan.shots[s.index-1];
     return [prev,s].map(({index,scene,visual,start,in:from,out},j)=>({
-      index,scene,visual,frame:Math.min(out-1,Math.max(from,from+frame-start)),alpha:j?alpha:1
+      index,scene,visual,frame:Math.min(out-1,Math.max(from,from+frame-start)),alpha:j?alpha:1,...j&&s.via?{via:s.via}:{}
     }));
   }
   return plan.shots.filter(s => frame >= s.start && frame < s.end).map(s => {
@@ -92,5 +94,5 @@ export function sourcesAt(plan, frame) {
 }
 
 export function frameKey(renderer, sources) {
-  return sha256(JSON.stringify([renderer, sources.map(s => [s.visual, s.frame, s.alpha])]));
+  return sha256(JSON.stringify([renderer, sources.map(s => [s.visual, s.frame, s.alpha, ...(s.via ? [s.via] : [])])]));
 }

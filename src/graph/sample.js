@@ -108,7 +108,7 @@ export function sampleGraph(scene,frame,fps=30,offset=0) {
   }
   return graph.layers.map(layer=>{
     const nodes=expand(layer.nodes,global,layer.space);
-    const blocks=layer.pixel?{pixel:layer.pixel}:{};
+    const blocks={...layer.pixel?{pixel:layer.pixel}:{},...layer.blur?{blur:layer.blur}:{}};
     if (layer.space==='2d') return {space:'2d',nodes,...blocks};
     const camera=numbers(layer.camera,global,{x:0,y:0,z:10,tx:0,ty:0,tz:0,fov:45,span:10},wild);
     within(camera.fov,1,175,'fov'); within(camera.span,0.01,1e4,'span');

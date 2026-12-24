@@ -75,6 +75,9 @@ header{display:flex;align-items:center;gap:12px;padding:0 16px;height:58px;borde
 .person img,.person .blank{width:34px;height:34px;border-radius:50%;object-fit:cover;object-position:50% 34%;background:#241a55}
 .person button{padding:2px 5px}
 #format{width:auto;padding:6px 10px}
+.pair{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+aside.right .tabs{flex-wrap:wrap}
+aside.right .tabs button{flex:1 0 30%}
 .groups{margin-bottom:10px}
 .grid.faces{grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px}
 .card.face img,.card.face .blank{height:120px}

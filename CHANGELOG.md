@@ -3,7 +3,8 @@
 ## Unreleased
 
 - Add nineteen studio styles, 48 reusable characters with 24 actions and 17 places, 35 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
-- Add an optional pixel size on graph layers.
+- Film studio stories in shots: nine shot sizes, eight camera moves, ten kinds of cut, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
+- Add an optional pixel size or blur on graph layers, outlined text, and named transitions between project shots.
 - Add a studio that the launcher now opens: narration becomes editable scenes matched by Indonesian and English keywords, with a timeline for trim, split, reorder, dissolve and undo, lens and easing controls, templates, and full-size MP4 export. The classic Workshop remains at Studio klasik.
 - Bundle Space Grotesk and Plus Jakarta Sans under SIL OFL 1.1. The license audit now also accepts a package notice that names its copyright holder when no separate upstream OFL file is kept.
 - Add optional art.lens effects for 3D worlds: supersampling, depth of field, bloom, grade, vignette and grain, with clean, soft and film presets. Scenes without a lens render as before.

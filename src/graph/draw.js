@@ -33,7 +33,7 @@ export function createGraphRenderer(overrides=new Map()) {
     const layers=sampleGraph(scene,frame);
     for (const [index,layer] of layers.entries()) {
       const paint=renderers.get(layer.space);
-      const render=layer.pixel?(target,...args)=>blocks(target,layer.pixel,sheet=>paint(sheet,...args)):paint;
+      const render=layer.pixel?(target,...args)=>blocks(target,layer.pixel,sheet=>paint(sheet,...args)):layer.blur?(target,...args)=>soften(target,layer.blur,sheet=>paint(sheet,...args)):paint;
       const shutter=layer.camera?.shutter;
       if(!shutter){render(canvas,layer,resources);continue}
       // Integrate two exposure midpoints, premultiplied over transparent black.
@@ -71,6 +71,22 @@ function blocks(canvas,size,draw){
   ctx.save();
   ctx.imageSmoothingEnabled=false;
   ctx.drawImage(small,0,0,width,height);
+  ctx.restore();
+}
+
+// Defocus one layer. The image grows by the blur radius so its edges stay filled.
+let soft;
+function soften(canvas,size,draw){
+  soft??=document.createElement('canvas');
+  const {width,height}=canvas,radius=size*Math.max(width/1280,height/720),grow=radius*2;
+  if(soft.width!==width)soft.width=width;
+  if(soft.height!==height)soft.height=height;
+  soft.getContext('2d').reset();
+  draw(soft);
+  const ctx=canvas.getContext('2d');
+  ctx.save();
+  ctx.filter='blur('+radius.toFixed(2)+'px)';
+  ctx.drawImage(soft,-grow,-grow,width+grow*2,height+grow*2);
   ctx.restore();
 }
 

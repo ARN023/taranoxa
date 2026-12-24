@@ -12,7 +12,7 @@ const mesh='roughness metalness emissive unlit wireframe material';
 const patterns=['weave','timber','fleck','checker','bark','pitted','mottled','brush','mineral','ripple','plasma','celHair','dermis','filament','oceanic','crater','strata','frost','brushed','png'];
 const paint='stroke lineWidth gradient';
 const shapes={
-  nebula:'',rect:'w h corner '+paint, circle:'radius glow '+paint, text:'plate text size weight align family fit lines highlight accent reveal counter',
+  nebula:'',rect:'w h corner '+paint, circle:'radius glow '+paint, text:'plate text size weight align family fit lines highlight accent reveal counter stroke lineWidth',
   path:'points closed '+paint, particles:'count w h radius speed', image:'asset w h',
 };
 const solids={
@@ -42,6 +42,7 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
     grid:'a column and b row in [0,1]',example:['*',5,['sin','t']],keys:{keys:[[0,0],[1,10]],ease:'smooth'}},
   controls:'graph.controls maps each numeric parameter name to [minimum,maximum,sliderStep]',
   layerPixel:'optional integer 2..40 on a layer. Draws that layer as square blocks of this many plane units',
+  layerBlur:'optional integer 1..40 on a layer. Softens that layer by this many plane units, for depth',
   units:'2D pixels from top left, world Y up, XYZ radians, camera fov degrees',
   limits:{bytes:graphLimit,nodes:1000,assets:4,layers:8,lights:8,points:4096,repeat:256}};
 
@@ -311,9 +312,10 @@ export function validateGraph(input) {
   }
   expect(Array.isArray(graph.layers)&&graph.layers.length>=1&&graph.layers.length<=8,'layers');
   for (const layer of graph.layers) {
-    object(layer,layer.space==='3d'?['space','camera','nodes','pixel']:['space','nodes','pixel'],'layer');
+    object(layer,layer.space==='3d'?['space','camera','nodes','pixel','blur']:['space','nodes','pixel','blur'],'layer');
     expect(['2d','3d'].includes(layer.space),'coordinate space');
     if (layer.pixel!==undefined) integer(layer.pixel,2,40);
+    if (layer.blur!==undefined) {integer(layer.blur,1,40);expect(!layer.pixel,'choose pixel or blur');}
     if (layer.space==='3d') {
       object(layer.camera,camera.split(' '),'camera');
       expect(['perspective','orthographic'].includes(layer.camera.type),'camera type');
@@ -363,6 +365,7 @@ export function describeGraph(scene) {
   function walk(nodes,k) {
     for (const node of nodes) {
       caps.add(node.type);
+      if(node.type==='text'&&node.stroke)caps.add('text-outline');
       if(['annulus','shard'].includes(node.type))caps.add('studio-mesh');
       if(node.bake)caps.add('baked-motion');
       if(node.gradient?.stops.some(stop=>stop[1].length===9))caps.add('gradient-alpha');
@@ -388,6 +391,7 @@ export function describeGraph(scene) {
   for (const layer of scene.graph?.layers??[]) {
     caps.add(layer.space);
     if (layer.pixel) caps.add('pixel');
+    if (layer.blur) caps.add('blur');
     if (layer.camera) caps.add(layer.camera.type);
     if(layer.camera?.shutter)caps.add('motion-blur');
     walk(layer.nodes,1);

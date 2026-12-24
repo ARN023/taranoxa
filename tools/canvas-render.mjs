@@ -95,21 +95,15 @@ export async function installGraph(page, scene, visual, assets, loaded=new Set()
 export async function sampleFrame(page, sources) {
   const data = await page.evaluate(inputs => {
     const canvas = document.querySelector('canvas');
-    for (const [index, {scene:direct,visual,frame,alpha}] of inputs.entries()) {
+    for (const [index, {scene:direct,visual,frame,alpha,via}] of inputs.entries()) {
       const scene=direct??window.sceneGraphs.get(visual);
       const surface = index ? (window.secondary ??= canvas.cloneNode()) : canvas;
       surface.getContext('2d').reset();
       window.Taranoxa.drawFrame(surface, scene, frame, window.images?.get(scene.asset));
-      if (index) {
-        const g = canvas.getContext('2d');
-        g.save();
-        g.globalAlpha = alpha;
-        g.drawImage(surface, 0, 0);
-        g.restore();
-      }
+      if (index) window.Taranoxa.mixFrame(canvas, surface, alpha, via);
     }
     return canvas.toDataURL('image/png').split(',')[1];
-  }, sources.map(({scene,visual,frame,alpha})=>scene?.graph?{visual,frame,alpha}:{scene,frame,alpha}));
+  }, sources.map(({scene,visual,frame,alpha,via})=>scene?.graph?{visual,frame,alpha,via}:{scene,frame,alpha,via}));
   return Buffer.from(data, 'base64');
 }
 

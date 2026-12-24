@@ -9,6 +9,11 @@ function fill(g,v) {
     g.strokeStyle=v.stroke; g.stroke();
   }
 }
+function outline(g,v,text,x,y){
+  if(!v.stroke||!(v.lineWidth>0))return;
+  g.lineJoin='round';g.lineWidth=v.lineWidth;g.strokeStyle=v.stroke;
+  g.strokeText(text,x,y);
+}
 // Fit the complete phrase first so sequential reveals never move earlier words.
 function typeset(g,v){
   if(v.color==='none')return;
@@ -41,6 +46,7 @@ function typeset(g,v){
       index++;
       g.save();g.globalAlpha*=p;
       if(v.highlight&&word.toLowerCase()===v.highlight.toLowerCase())g.fillStyle=v.accent??'#ffbc58';
+      outline(g,v,word,x,j*size*1.14+(1-p)*size*.29);
       g.fillText(word,x,j*size*1.14+(1-p)*size*.29);
       x+=width(word+' ');g.restore();
     }
@@ -79,6 +85,7 @@ const brushes={
     if(v.fit||v.family||v.reveal!==undefined)return typeset(g,v);
     g.font=(v.weight??400)+' '+(v.size??24)+'px sans-serif';
     g.textAlign=v.align??'left';
+    outline(g,v,v.text,0,0);
     if (v.color!=='none') g.fillText(v.text,0,0);
   },
   image(g,v,images) {

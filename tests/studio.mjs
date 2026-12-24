@@ -35,10 +35,11 @@ try {
   await page.locator('#idea').fill('Saturnus punya cincin dari es dan batu. Internet menghubungkan jutaan komputer. Kamu pasti bisa memulainya.');
   await act('[data-act="create"]');
   await page.locator('#canvas').waitFor();
-  assert.equal(await clips().count(), 3);
+  const opening = await clips().count();
+  assert(opening > 3, 'sentences are divided into shots');
   assert.equal(await page.locator('.frame').getAttribute('data-ratio'), '9:16');
   assert.equal(await page.locator('.safe').count(), 1);
-  await page.locator('#scrub').fill('60');
+  await page.locator('#scrub').fill('20');
   const first = await pixels();
   await shot('editor');
 
@@ -48,7 +49,7 @@ try {
   await page.locator('#play').click();
 
   // Lens and easing create new scene revisions that can be undone.
-  await page.locator('#scrub').fill('60');
+  await page.locator('#scrub').fill('20');
   await act('.tabs [data-arg="lens"]');
   await act('[data-act="preset"][data-arg="film"]');
   assert.equal(await page.locator('[data-lens="grain"]').inputValue(), '0.18');
@@ -63,16 +64,16 @@ try {
 
   // Split, delete, undo, trim by dragging, reorder, dissolve.
   const before = await total();
-  await page.locator('#scrub').fill('40');
+  await page.locator('#scrub').fill('20');
   await act('[data-act="split"]');
-  assert.equal(await clips().count(), 4);
+  assert.equal(await clips().count(), opening + 1);
   assert.equal((await total()).split('·')[1], before.split('·')[1], 'splitting keeps the length');
   await act('[data-act="remove"]');
-  assert.equal(await clips().count(), 3);
+  assert.equal(await clips().count(), opening);
   await act('[data-act="undo"]');
-  assert.equal(await clips().count(), 4);
+  assert.equal(await clips().count(), opening + 1);
   await act('[data-act="undo"]');
-  assert.equal(await clips().count(), 3);
+  assert.equal(await clips().count(), opening);
 
   const drag = async (locator, dx) => {
     const box = await locator.boundingBox(), x = box.x + box.width / 2, y = box.y + 8;
@@ -86,11 +87,24 @@ try {
   const names = async () => clips().evaluateAll(list => list.map(el => el.getAttribute('aria-label').replace(/^Klip \d+: /, '')));
   const order = await names();
   await drag(clips().nth(0).locator('span'), (await width(0) + await width(1)) / 2 + 12);
-  assert.deepEqual(await names(), [order[1], order[0], order[2]]);
+  assert.deepEqual((await names()).slice(0, 3), [order[1], order[0], order[2]]);
   const join1 = page.locator('.join').first();
-  assert.equal(await join1.getAttribute('aria-pressed'), 'true');
+  const joined = await join1.getAttribute('aria-pressed');
   await join1.click(); await settle();
-  assert.equal(await page.locator('.join').first().getAttribute('aria-pressed'), 'false');
+  assert.notEqual(await page.locator('.join').first().getAttribute('aria-pressed'), joined);
+  await clips().nth(1).locator('span').click();
+  await act('.tabs [data-arg="clip"]');
+  await page.locator('#via').selectOption('whip');
+  await page.waitForTimeout(50); await settle();
+  assert.equal(await page.locator('#via').inputValue(), 'whip');
+
+  // Every transition starts on the outgoing picture and ends on the incoming one.
+  const ends = await page.evaluate(() => {
+    const make = color => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 90, 160); return c; };
+    const at = (via, p) => { const c = make('#ff0000'); window.Taranoxa.mixFrame(c, make('#0000ff'), p, via); const [r,, b] = c.getContext('2d').getImageData(45, 70, 1, 1).data; return [r, b]; };
+    return ['whip', 'slide', 'wipe', 'zoom', 'flash', 'black', 'iris', 'glitch', undefined].map(via => [via, at(via, .004), at(via, .996)]);
+  });
+  for (const [via, [r0, b0], [r1, b1]] of ends) assert(r0 > 200 && b0 < 60 && b1 > 200 && r1 < 60, via + ' ' + [r0, b0, r1, b1]);
 
   // Text and duration go through the ordinary inspector fields.
   await clips().nth(0).locator('span').click();
@@ -104,11 +118,12 @@ try {
   // Templates and examples append to the same timeline.
   await act('nav [data-arg="sample"]');
   await act('[data-act="starter"][data-arg="meridian"]');
-  assert.equal(await clips().count(), 4);
+  assert.equal(await clips().count(), opening + 1);
   await act('nav [data-arg="script"]');
   await page.locator('#more').fill('Laut menyimpan banyak rahasia.');
   await act('[data-act="append"]');
-  assert.equal(await clips().count(), 5);
+  const all = await clips().count();
+  assert(all > opening + 1);
   await shot('timeline');
 
   // A PNG card joins the timeline, draws in the preview and refuses 3D-only controls.
@@ -119,9 +134,9 @@ try {
   });
   await act('nav [data-arg="media"]');
   await page.locator('#upload').setInputFiles({name: 'card.png', mimeType: 'image/png', buffer: Buffer.from(card, 'base64')});
-  await page.waitForFunction(() => document.querySelectorAll('[data-clip]').length === 6, null, {timeout: 30000});
+  await page.waitForFunction(n => document.querySelectorAll('[data-clip]').length === n, all + 1, {timeout: 30000});
   await settle();
-  await clips().nth(5).locator('span').click();
+  await clips().nth(all).locator('span').click();
   const middle = await page.locator('#canvas').evaluate(c => [...c.getContext('2d').getImageData(c.width / 2, c.height / 2, 1, 1).data]);
   assert(middle[1] > 100 && middle[0] < 100, 'card is drawn: ' + middle);
   await act('.tabs [data-arg="lens"]');
@@ -192,6 +207,14 @@ try {
   assert.equal(await page.locator('[data-stage="format"]').inputValue(), 'survive');
   await page.locator('#scrub').fill('100');
   const drawn = await pixels();
+  await act('.tabs [data-arg="camera"]');
+  await act('[data-act="camera"][data-arg="shot:close"]');
+  assert.notEqual(await pixels(), drawn, 'a new shot size redraws the scene');
+  assert.equal(await page.locator('[data-arg="shot:close"]').getAttribute('aria-pressed'), 'true');
+  await shot('camera');
+  await act('[data-act="undo"]');
+  assert.equal(await pixels(), drawn);
+  await act('.tabs [data-arg="actor"]');
   await act('nav [data-arg="cast"]');
   await act('[data-act="restyleAll"][data-arg="piksel"]');
   assert.notEqual(await pixels(), drawn);

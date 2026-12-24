@@ -11,14 +11,14 @@ async function workspace(run) {
   try { await run((op, values = {}) => app.action({op, ...values})); }
   finally { await app.close(); await rm(root, {recursive: true, force: true}); }
 }
-const plain = clips => clips.map(({ref, in: from, out, dissolve, caption, purpose, notes}) => ({ref, in: from, out, dissolve, caption, purpose, notes}));
+const plain = clips => clips.map(({ref, in: from, out, dissolve, via, caption, purpose, notes}) => ({ref, in: from, out, dissolve, via, caption, purpose, notes}));
 
 test('narration becomes a saved timeline that can be trimmed, split and restored', () => workspace(async call => {
   const {id: pid} = await call('narrate', {text: 'Bulan menjauh dari bumi. Laut ikut merasakannya.', ratio: '9:16', look: 'jade'});
   const first = await call('clips', {pid});
   assert.equal(first.ratio, '9:16');
   assert.equal(first.look, 'jade');
-  assert.deepEqual(first.clips.map(c => [c.in, c.out === c.frames, c.dissolve]), [[0, true, 0], [0, true, 6]]);
+  assert.deepEqual(first.clips.map(c => [c.in, c.out === c.frames, c.dissolve]), [[0, true, 0], [0, true, 0]]);
 
   const [a, b] = plain(first.clips);
   const cut = [a, {...b, out: 30}, {...b, in: 30, dissolve: 0}];
@@ -30,6 +30,11 @@ test('narration becomes a saved timeline that can be trimmed, split and restored
   await assert.rejects(call('compose', {pid, rev: split.rev, clips: [{...a, out: a.out + 1}]}));
   await assert.rejects(call('compose', {pid, rev: split.rev, clips: [a, {...b, dissolve: 30}]}));
   await assert.rejects(call('compose', {pid, rev: split.rev, clips: [{...a, extra: 1}]}));
+  await assert.rejects(call('compose', {pid, rev: split.rev, clips: [a, {...b, dissolve: 5, via: 'spiral'}]}), /transisi/);
+  await call('compose', {pid, rev: split.rev, clips: [a, {...b, dissolve: 5, via: 'whip'}]});
+  const whipped = await call('clips', {pid});
+  assert.equal(whipped.clips[1].via, 'whip');
+  split.rev = whipped.rev;
   await assert.rejects(call('compose', {pid, rev: split.rev, clips: [{...a, ref: 'missing@1'}]}));
 
   await call('compose', {pid, rev: split.rev, clips: plain(first.clips)});
@@ -41,8 +46,8 @@ test('narration can follow scenes that have no caption', () => workspace(async c
   await call('starter', {pid, name: 'meridian'});
   await call('narrate', {pid, text: 'Kota ini tidak pernah tidur.', ratio: '1:1'});
   const {clips} = await call('clips', {pid});
-  assert.equal(clips.length, 2);
-  assert.equal(clips[1].caption, 'Kota ini tidak pernah tidur.');
+  assert.ok(clips.length > 1);
+  assert.equal(clips.slice(1).map(c => c.caption).join(' '), 'Kota ini tidak pernah tidur.');
 }));
 
 test('lens and easing save new revisions and leave the old clip intact', () => workspace(async call => {

@@ -2,7 +2,7 @@
 
 ## Dari narasi ke video
 
-Peluncur membuka studio. Tulis beberapa kalimat, pilih rasio, lalu klik **Jadikan video**. Tiap kalimat menjadi satu adegan yang bisa diubah, dipotong, digeser, dan diberi dissolve. Klik **Ekspor MP4** untuk hasil ukuran penuh. Pilih salah satu dari 19 gaya, misalnya Stickman, Balok, atau Kartun 3D, lalu tambahkan karakter siap pakai dan sebut namanya di cerita. Gambar dan aksi dipilih dari kata kunci, jadi tulis dengan jelas, misalnya "Budi berlari ke sekolah". Rinciannya ada di [panduan studio](studio.md) (bahasa Inggris).
+Peluncur membuka studio. Tulis beberapa kalimat, pilih rasio, lalu klik **Jadikan video**. Tiap kalimat menjadi satu sampai tiga shot dengan kamera dan transisi sendiri, dan semuanya bisa diubah, dipotong, atau digeser. Klik **Ekspor MP4** untuk hasil ukuran penuh. Pilih salah satu dari 19 gaya, misalnya Stickman, Balok, atau Kartun 3D, lalu tambahkan karakter siap pakai dan sebut namanya di cerita. Gambar dan aksi dipilih dari kata kunci, jadi tulis dengan jelas, misalnya "Budi berlari ke sekolah". Rinciannya ada di [panduan studio](studio.md) (bahasa Inggris).
 
 Panduan lain di halaman ini memakai studio lama. Klik **Studio klasik** di kanan atas terlebih dahulu.
 

@@ -5,7 +5,7 @@ The launcher opens the studio. It turns narration into an editable timeline and 
 ## From narration to video
 
 1. Type one to a few sentences, or start from a story template. Pick a style, add characters if you want them, pick **9:16**, **1:1** or **16:9** and one of the four looks, then choose **Jadikan video**.
-2. Each sentence becomes one scene with its words on screen. A sentence longer than 16 words is split at commas and similar breaks.
+2. Each sentence becomes one to three shots, with its words divided between them.
 3. Change what you want, then choose **Ekspor MP4**.
 
 The studio picks a picture by matching Indonesian and English keywords. It does not understand the sentence. It knows orbiting planets, Saturn, black holes, galaxies, Earth, the Moon, the Sun, DNA, the ocean, rain, mountains, cities, forests, a character, growth charts, clocks, networks, ideas, hearts and rockets. A number or a question gets its own picture, and anything else gets an abstract shape. Name the thing concretely to get a matching picture. Narration is limited to 1500 characters and about 60 seconds.
@@ -22,6 +22,14 @@ The **Lagi viral** templates follow story formats that were common in AI short v
 
 **Format** adds a repeating element: a day counter, a life bar that drains, a POV tag, or a part number that ends on "Bersambung". Writing "Hari 3" in a sentence sets the counter. CCTV scenes are drawings. Do not present them as real footage.
 
+## Shots, camera and transitions
+
+The studio films a story instead of placing it on a stage. It opens a new place with a wide shot, moves closer for feelings, follows people who walk or run, crosses between two speakers and cuts to an object when a sentence names one. Most cuts are direct. A new place or a jump in time gets a transition.
+
+The **Kamera** tab changes the shot size, the camera move and which side of the place is in view. **Klip → Transisi** chooses between a direct cut, a dissolve, whip, slide, wipe, zoom, flash, dip to black, iris and glitch.
+
+Each place has distant, middle and near scenery that slides at different speeds. Flat styles with soft light blur the background in close shots, and 3D styles use a real camera with depth of field. **Tokoh** also sets the hour (pagi, siang, sore, malam) and the weather. Words such as sore, malam, hujan and salju set them automatically.
+
 ## Characters
 
 There are 48 ready-made characters, including ten fruits and vegetables, a zombie and a skeleton. Add up to six to a story, rename them and change four colors. **Simpan ke Karakter saya** keeps one on this computer for any project.
@@ -30,7 +38,7 @@ Write the name in a sentence and the character appears. Role words such as guru,
 
 > Mochi berlari ke sekolah. Dia terjatuh! Raja Surya tertawa di istana.
 
-There are 24 actions, from walking and sleeping to scolding and falling in love, and 17 places, by day or night. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place and the style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
+There are 24 actions, from walking and sleeping to scolding and falling in love, and 17 places. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
 
 ## Timeline
 
@@ -42,7 +50,7 @@ There are 24 actions, from walking and sleeping to scolding and falling in love,
 | Split at the playhead | **Potong** | S |
 | Delete | **Hapus** | Delete |
 | Reorder | Drag a clip | Alt with Left or Right |
-| Dissolve between clips | Diamond on the join | |
+| Add or remove a transition | Diamond on the join | |
 | Undo and redo | Header arrows | Ctrl+Z, Ctrl+Y |
 
 Trimming and splitting never change the saved scene. Undo history lasts while the project stays open in the tab. A timeline holds up to 32 clips and 60 seconds.

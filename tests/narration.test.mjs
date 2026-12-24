@@ -48,7 +48,8 @@ test('a storyboard is deterministic and keeps the words of the narration', () =>
   const text='Saturnus punya cincin yang indah. Cincinnya terbuat dari es. Jadi, sampai jumpa!';
   const first=storyboard(text),again=storyboard(text);
   assert.deepEqual(first,again);
-  assert.equal(first.scenes.length,3);
+  assert.ok(first.scenes.length>3);
+  assert.equal(first.scenes.map(s=>s.caption).join(' '),text);
   assert.equal(first.title,'Saturnus punya cincin yang indah');
   for (const {scene,caption,seconds} of first.scenes) {
     assert.equal(scene.params.seconds,seconds);

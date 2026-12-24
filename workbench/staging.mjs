@@ -1,0 +1,246 @@
+// The camera crew. Given a shot, it frames the cast inside a place and returns layers:
+// a background that falls out of focus, the performers, and shapes near the lens.
+import {lookOf} from './cast.mjs';
+import {frameOf, motion} from './shots.mjs';
+import {blend, cloud, isRoom, locate, weatherOf} from './locations.mjs';
+import {mark2d, perform2d, perform3d, pose, shoulder2d, tinted, tools, walk} from './styles.mjs';
+
+const num = Number.isFinite, tau = Math.PI * 2;
+const add = (a, b) => num(a) && num(b) ? a + b : a === 0 ? b : b === 0 ? a : ['+', a, b];
+const sub = (a, b) => num(a) && num(b) ? a - b : b === 0 ? a : ['-', a, b];
+const mul = (a, b) => num(a) && num(b) ? a * b : a === 0 || b === 0 ? 0 : a === 1 ? b : b === 1 ? a : ['*', a, b];
+const rect = (x, y, w, h, color, more = {}) => ({type: 'rect', x, y, w, h, color, ...more});
+const circle = (x, y, radius, color, more = {}) => ({type: 'circle', x, y, radius, color, ...more});
+const group = (children, more = {}) => ({type: 'group', children, ...more});
+const count = list => list.reduce((n, x) => n + (x.repeat ?? 1) * (1 + (x.children ? count(x.children) : 0)), 0);
+
+const speeds = {run: 330, walk: 120, stagger: 66, fly: 260};
+// Where along the street a shot looks, so a second angle shows another corner.
+const corners = [0, 460, -520, 980, -900, 240];
+const softness = {wide: 0, full: 2, low: 3, high: 1, track: 2, ots: 6, medium: 5, close: 8, insert: 9};
+const moods = {sad: ['#1d3a7a', .17], scared: ['#14122e', .24], love: ['#ff6fa0', .1], scold: ['#ff3a1a', .08], sleep: ['#1a2350', .12]};
+const halves = {'9:16': 203, '1:1': 360, '16:9': 640};
+
+// Left and right are kept for the whole story, whoever is speaking.
+export function blocking(actors) {
+  const order = actors.map(a => a.name).sort((a, b) => a < b ? -1 : 1);
+  const across = actors.length === 1 ? [0] : actors.length === 2 ? [-1, 1] : [-1, 0, 1];
+  return actors.map(a => across[order.indexOf(a.name)]);
+}
+const clampFocus = (actor, frame, room) => {
+  const p = pose(actor.action), size = lookOf(actor).size;
+  if (p.lying) return {zoom: Math.min(frame.zoom, frame.zoom > 3 ? 2.3 : 1.5), eye: frame.eye ? room ? -92 : -34 : 0, x: frame.zoom > 3 ? -60 : 0, at: frame.eye ? 320 : frame.at};
+  if (p.tumble) return {zoom: Math.min(frame.zoom, 1.42), eye: frame.eye ? -70 : 0, x: 20, at: frame.eye ? 330 : frame.at};
+  if (p.hover) return {zoom: Math.min(frame.zoom, 1.5), eye: -160, x: 0, at: 290};
+  // Tall heads and hats need headroom in tight shots.
+  const look = lookOf(actor), tall = ['banana', 'eggplant', 'chili'].includes(look.fruit) || ['wizard', 'chef'].includes(look.hat) || look.ears === 'rabbit';
+  return {zoom: frame.zoom / (frame.eye ? Math.max(.9, size) * (tall ? 1.22 : 1) : 1), eye: frame.eye * size + (p.seat ? 34 : 0), x: 0, at: frame.at + (tall && frame.eye ? 34 : 0)};
+};
+
+export function film2d({place, look, time, weather, style, shot, move, angle, actors, picture, ratio, span, seconds, framing, reserve = 0}) {
+  const L = locate(place, {look, time}), base = frameOf(shot), half = halves[ratio], sideways = blocking(actors);
+  const lead = actors[0], wide = ratio === '16:9', solo = actors.length === 1, low = framing.format === 'none' ? 0 : 30;
+  const reach = shot === 'ots' ? 0 : actors.length > 2 ? 146 : 92;
+  const spots = actors.map((_, i) => sideways[i] * reach * (wide ? 1.5 : 1));
+  const f = lead ? clampFocus(lead, base, L.room) : {zoom: base.zoom, eye: 0, x: 0, at: base.eye ? 440 : base.at};
+  // Everyone who shares a full shot has to fit in it.
+  if (['full', 'low', 'track'].includes(shot) && actors.length > 1) f.zoom = Math.min(f.zoom, half / (reach * (wide ? 1.5 : 1) + 62));
+  const single = ['medium', 'close', 'ots'].includes(shot), facing = i => sideways[i] > 0 ? -1 : 1;
+  const focus = (single && lead ? spots[0] : 0) + f.x;
+  const third = wide && solo && shot !== 'insert' ? -150 : shot === 'ots' ? -facing(0) * 34 : solo && single ? -14 : 0;
+  const M = motion(move, shot, span), zoom = mul(mul(f.zoom, M.zoom), ['+', .975, ['*', .025, 'enter']]);
+  const flows = shot === 'track' && speeds[lead?.action] || 0, corner = corners[angle % corners.length] + (angle > 5 ? 300 : 0);
+  const at = {x: 640 + third, y: f.at + (base.eye ? low : 0)};
+  // depth 0 never moves, 1 is where the cast stands.
+  const plane = (children, depth, {offset = corner, flow = true, lift = 0} = {}) => {
+    const z = add(1 - depth, mul(depth, zoom)), slide = sub(mul(depth, M.dx), mul(z, focus * depth));
+    return group([group([group(children, {x: flow && flows ? sub(-offset, mul(flows, 't')) : -offset, y: lift})], {x: slide, y: sub(mul(depth, M.dy), mul(z, f.eye)), sx: z, sy: z})], {...at, ...(M.roll ? {rz: M.roll} : {})});
+  };
+  const trim = (list, depth) => {
+    const least = 1 - depth + depth * f.zoom * .96, view = (half + Math.abs(third) + 70) / least, from = corner + focus * depth, to = from + flows * seconds;
+    return list.filter(p => p.x + p.half > from - view && p.x - p.half < to + view);
+  };
+  const soft = style.depth ? softness[shot] ?? 0 : 0, horizon = L.low && base.horizon < 100 ? base.horizon : base.horizon;
+  const paper = style.theme?.empty, sky = (style.theme?.sky ?? L.sky).map(style.tint ?? (c => c));
+  const heaven = [rect(0, 0, 1280, 720, sky[0], {gradient: {line: [0, 0, 0, 500], stops: [[0, sky[0]], [1, sky[1]]]}}), ...(style.theme?.paper?.(half) ?? [])];
+  const sun = L.s.night ? circle(552, 118, 36, L.s.sun) : circle(740, 118, 42, L.s.sun), aloft = [];
+  if (!L.room && !paper) {
+    if (style.grid) heaven.push(circle(640, 330, 150, style.theme.sun), ...[0, 1, 2, 3, 4].map(i => rect(480, 262 + i * 30, 320, 5 + i * 2.6, '#b9428f')));
+    else if (!L.starry || L.s.night) {
+      if (style.depth && style.id !== 'siluet') heaven.push(circle(sun.x, sun.y, 190, L.s.sun, {glow: true, opacity: .5}));
+      (style.id === 'siluet' ? heaven : aloft).push(style.id === 'siluet' ? {...sun, color: '#fff3c4', radius: 58} : sun);
+      if (!L.s.night) aloft.push(cloud(470, 150, .8, '#ffffff', 1), cloud(860, 92, 1, '#ffffff', 2), cloud(240, 110, 1.1, '#ffffff', 3), cloud(1110, 160, .9, '#ffffff', 1));
+    }
+    if (L.starry) aloft.push(...Array.from({length: 38}, (_, i) => circle(60 + (i * 197) % 1160, 16 + (i * 83) % 330, 1.7 + i % 3, '#ffffff', {opacity: add(.6, mul(.35, ['sin', add(mul('t', 2), i)]))})));
+  }
+  if (L.room) heaven.push(...(style.screen ? [] : style.finish([rect(0, 0, 1280, 720, L.room)], 'scenery')));
+  const floorOf = (from, more) => rect(-6000, from, 12000, 1600, L.floor, more);
+  const haze = !L.room && !paper && !style.theme ? [rect(-6000, -190, 12000, 200, sky[1], {gradient: {line: [0, 0, 0, 200], stops: [[0, sky[1] + '00'], [1, sky[1] + '99']]}})] : [];
+  // Shadow figures need a bright screen, so their scenery pales with distance.
+  const faded = (nodes, depth) => style.screen ? walk(nodes, tinted(c => blend(c, style.screen, depth))) : nodes;
+  const finish = (list, depth = .1) => faded(style.finish(list.map(p => p.node), 'scenery'), depth);
+  let far = trim(L.far, .35), mid = trim(L.mid, .62), set = trim([...L.lamps, ...L.set], 1), ground = trim(L.ground, 1);
+  // Close shots only need what the blur leaves visible.
+  if (single || shot === 'insert') ground = [];
+  const build = () => {
+    const back = [...heaven, plane(style.finish(aloft, 'scenery'), .08, {offset: 0, flow: false}),
+      ...(far.length ? [plane([...finish(far, .74), ...haze, ...(L.room ? [] : faded(style.finish([floorOf(4)], 'scenery'), .6))], .35, {lift: -horizon})] : []),
+      ...(mid.length ? [plane([...finish(mid, .5), ...(L.room ? [] : faded(style.finish([floorOf(3)], 'scenery'), .4))], .62, {lift: -horizon})] : [])].filter(n => !n.children || n.children[0].children[0].children.length);
+    const stage = [plane([...style.finish([floorOf(-horizon), ...(L.room ? [rect(-6000, -horizon - 9, 12000, 13, blend(L.room, '#5a3b26', .5))] : [])], 'scenery'), ...(style.grid ? lattice(horizon) : [])], 1, {flow: false, offset: 0}),
+      ...(ground.length ? [plane(finish(ground), 1, {lift: horizon > 200 ? -150 : 0})] : []), ...(set.length ? [plane(finish(set), 1, {lift: -Math.min(26, horizon * .4)})] : [])];
+    return [...back, ...stage];
+  };
+  const thinned = () => {
+  const limit = 970 - reserve - count(weatherOf(weather)) - count(cast) - count(near) - count(front) - count(rays);
+  let scene = build();
+  // Busy places in styles that outline everything are thinned evenly, never cut off.
+  for (const thin of [() => { ground = ground.filter((_, i) => i % 2 === 0); }, () => { far = far.filter((_, i) => i % 2 === 0); }, () => { ground = []; }, () => { mid = mid.filter((p, i) => i % 2 === 0 || p.half > 1000); }, () => { set = set.filter((p, i) => i % 2 === 0 || p.half > 1000); }, () => { far = []; }, () => { set = []; }]) {
+    if (count(scene) <= limit) break;
+    thin(); scene = build();
+  }
+  return scene;
+  };
+  const cool = kind => ['birds', 'meteors'].includes(kind);
+  const calm = !paper && !style.pixel, near = [];
+  const airKind = L.air, behind = calm && airKind.length && airKind[0].type === 'path';
+  const rays = [];
+  if (behind && !single && !L.room) rays.push(...style.finish(airKind, 'scenery'));
+  if (L.beams && calm && !single) rays.push(...[0, 1, 2].map(i => ({type: 'path', closed: true, points: [[430 + i * 120, -10], [490 + i * 120, -10], [400 + i * 120, 620], [270 + i * 120, 620]], color: '#fff3c0', opacity: add(.1, mul(.05, ['sin', add(mul('t', .7), i * 2)]))})));
+
+  const cast = [];
+  if (picture) {
+    if (style.depth) cast.push(circle(640, 268, 260, L.s.night ? '#6f86d8' : '#ffffff', {glow: true, opacity: .5}));
+    cast.push(group([picture], {x: add(640, M.dx), y: add(268, M.dy), sx: M.zoom, sy: M.zoom}));
+  } else {
+    // Whoever is further from the lens is drawn first.
+    const order = actors.map((_, i) => i).sort((a, b) => b - a), shown = shot === 'ots' ? [0] : order;
+    const figures = shown.flatMap(i => perform2d(actors[i], {style, x: spots[i], floor: i && !single ? -7 : 0, scale: 1, dir: flows ? 1 : actors.length > 1 ? facing(i) : 1, phase: i * 1.7, bed: !!L.room, alone: solo && ['wide', 'full', 'high'].includes(shot), mark: {size: Math.min(1, 1.75 / f.zoom), reach: (half - 62) / f.zoom}}));
+    if (figures.length) cast.push(plane(shot === 'high' ? [group(figures, {sy: .93})] : figures, 1, {offset: 0, flow: false}));
+  }
+  if (calm && !behind && !(style.theme && !style.depth)) near.push(...airKind);
+
+  const front = [];
+  if (shot === 'ots' && actors[1]) front.push(group(shoulder2d(actors[1], style), {x: add(640 - facing(0) * (half * .74), mul(1.5, M.dx)), y: add(500, mul(1.4, M.dy)), sx: -facing(0) * 1.32, sy: 1.32}));
+  else if (!paper && (['wide', 'full', 'track', 'low'].includes(shot) || shot === 'medium' && angle % 2)) {
+    const spread = half - 203, kept = L.front.filter(p => p.edge || Math.abs(p.x) < half + p.half + (flows ? flows * seconds * 1.4 : 0));
+    // Blurred shapes need no paper edge of their own.
+    front.push(...(style.wrap ? list => list : list => style.finish(list, 'scenery'))(kept.map(p => group([p.node], {x: add(640 + (p.edge ? Math.sign(p.x) * spread : 0), sub(mul(1.6, M.dx), flows && !p.edge ? mul(flows * 1.4, 't') : 0)), y: 726}))));
+  }
+  const pixel = style.pixel ? {pixel: style.pixel} : {}, layers = [];
+  layers.push({space: '2d', ...pixel, ...(soft ? {blur: soft} : {}), nodes: [...thinned(), ...rays]});
+  if (cast.length || near.length) layers.push({space: '2d', ...pixel, nodes: [...cast, ...near]});
+  if (front.length) layers.push({space: '2d', ...pixel, ...(style.depth ? {blur: shot === 'ots' ? 5 : 7} : {}), nodes: front});
+  layers.push({space: '2d', nodes: [...weatherOf(weather), ...grade(L, lead?.action, style)]});
+  return {layers: layers.filter(l => l.nodes.length)};
+}
+
+// A floor grid that rolls toward the viewer.
+const lattice = horizon => [...Array.from({length: 27}, (_, i) => ({type: 'path', points: [[(i - 13) * 60, -horizon], [(i - 13) * 330, 460]], color: 'none', stroke: '#ff5fd2', lineWidth: 2.4, opacity: .75})),
+  {type: 'rect', repeat: 9, x: -4000, y: add(-horizon, mul(horizon + 460, ['pow', ['/', add('i', ['mod', mul('t', .8), 1]), 9], 2.1])), w: 8000, h: 2.6, color: '#ff5fd2', opacity: .75}];
+
+// Light of the hour, colour of the feeling, and darker edges.
+function grade(L, action, style) {
+  if (style.theme?.empty) return [];
+  const list = [], mood = moods[action], fade = (line, box, strength = '52') => rect(...box, '#05040f', {gradient: {line, stops: [[0, '#05040f' + strength], [1, '#05040f00']]}});
+  if (L.s.wash && !L.room && !style.theme) list.push(rect(0, 0, 1280, 720, L.s.wash[0], {opacity: L.s.wash[1]}));
+  if (mood) list.push(rect(0, 0, 1280, 720, (style.tint ?? (c => c))(mood[0]), {opacity: mood[1]}));
+  if (!style.pixel) list.push(fade([0, 0, 0, 170], [0, 0, 1280, 170], '40'), fade([0, 300, 0, 0], [0, 420, 1280, 300], '8c'));
+  return list;
+}
+
+// Solid worlds ------------------------------------------------------------------
+const box = (x, y, z, w, h, d, color, more = {}) => ({type: 'box', x, y, z, w, h, d, color, ...more});
+function world(place, L, {mass, block}) {
+  const s = L.s, list = [], put = (x, z, r, ...nodes) => list.push({x, z, r, node: group(nodes, {x, z})}), k3 = (node, k) => group([node], {sx: k, sy: k, sz: k});
+  const roll = i => { const v = Math.sin(i * 91.7) * 43758.5453; return v - Math.floor(v); };
+  const ring = (n, near, far, make, r = 1) => { for (let i = 0; i < n; i++) { const a = i * tau / n + roll(i) * .3, d = near + roll(i + 40) * (far - near); put(Math.sin(a) * d, Math.cos(a) * d - 1, r, make(i)); } };
+  const cone = (y, radius, height, color, more = {}) => block ? group([0, 1, 2].map(i => box(0, y - height / 2 + height / 6 + i * height / 3, 0, radius * (2 - i * .6), height / 3 + .02, radius * (2 - i * .6), color)), more) : {type: 'cone', y, radius, height, color, roughness: .9, ...more};
+  const tree = (i, c = s.leaf) => k3(group([mass(0, .8, 0, .36, 1.7, .36, '#7a5238'), mass(0, 2.5, 0, 2.2, 1.9, 2.2, c), mass(.5, 3.2, .1, 1.3, 1.1, 1.3, blend(c, '#ffffff', .12)), mass(-.7, 2.2, .3, 1.2, 1, 1.2, blend(c, '#0b1020', .12))]), .85 + roll(i) * .5);
+  const fir = (i, c = s.leaf) => k3(group([mass(0, .3, 0, .3, .7, .3, '#6d4a32'), ...[0, 1, 2].map(j => cone(1.15 + j * .85, 1.05 - j * .26, 1.35, blend(c, '#ffffff', j * .08)))]), .9 + roll(i) * .6);
+  const palm = i => k3(group([mass(0, 1.6, 0, .28, 3.4, .28, '#a8764a', {rz: .1}), ...[0, 1, 2, 3, 4, 5].map(j => group([mass(.85, -.12, 0, 1.8, .12, .46, s.leaf, {rz: -.35})], {y: 3.25, x: -.16, ry: j * tau / 6}))]), .9 + roll(i) * .3);
+  const lampPost = group([box(0, 1.6, 0, .1, 3.2, .1, '#3b4256'), box(.25, 3.2, 0, .6, .08, .1, '#3b4256'), mass(.5, 3.1, 0, .32, .2, .32, s.night ? '#ffe7a0' : '#d8dee8', s.night ? {emissive: '#ffcf6a'} : {})]);
+  const house = i => { const wall = ['#f3dfbd', '#e8c7a4', '#dfe3d0'][i % 3], roof = ['#b5523b', '#8c5a3f', '#5d6b8c'][i % 3], lit = s.night ? {emissive: '#ffb84a'} : {}; return group([box(0, 1.5, 0, 3.6, 3, 3, wall), ...(block ? [0, 1, 2].map(j => box(0, 3.2 + j * .4, 0, 4.2 - j * 1.1, .42, 3.5 - j * .7, roof)) : [cone(3.8, 3, 1.7, roof, {ry: tau / 8})]), box(0, 1, 1.52, .8, 2, .08, '#7a4b32'), ...[-1.15, 1.15].map(x => box(x, 1.7, 1.52, .75, .8, .08, s.night ? '#ffd97a' : '#a9dcf5', lit)), box(1, 4.2, -.4, .4, 1.1, .4, blend(roof, '#0b1020', .2))]); };
+  const block3 = i => { const h = 5 + roll(i) * 7, c = blend(['#c98f72', '#b9a584', '#8fa3b8', '#a88fa8'][i % 4], '#26325c', s.night ? .55 : .12); return group([box(0, h / 2, 0, 3.1, h, 2.6, c), box(0, .75, 1.32, 2.4, 1.5, .1, s.night ? '#ffe08a' : '#bfe4f2', s.night ? {emissive: '#d99a30'} : {}), box(0, 1.8, 1.6, 2.8, .12, .8, ['#d8453a', '#2f8f86', '#e0a030', '#4a6fc0'][i % 4], {rx: .22}), ...[-.85, 0, .85].map(x => ({type: 'box', repeat: Math.floor((h - 2.8) / 1), x, y: add(2.8, mul('i', 1)), z: 1.31, w: .5, h: .56, d: .06, color: s.night ? '#ffdf8a' : '#dff0f8', ...(s.night ? {emissive: '#a87420'} : {})}))]); };
+  const rock = (i, c, k = 1) => k3(mass(0, .28, 0, 1.3, .9, 1, c, {ry: i, rz: .15}), k);
+  const fire = group([box(0, .5, 0, .6, 1, .6, '#4a4038'), {type: 'cone', y: 1.25, radius: add(.24, mul(.04, ['sin', mul('t', 13)])), height: .7, color: '#ff8a2a', unlit: true}, {type: 'cone', y: 1.18, radius: .13, height: .42, color: '#ffe27a', unlit: true}]);
+  const grass = (n, c) => { for (let i = 0; i < n; i++) { const a = i * 2.4, d = 1.2 + roll(i) * 6; put(Math.sin(a) * d, Math.cos(a) * d - .5, .1, cone(.14, .1, .3, blend(c, '#0b1020', .14)), ...(i % 4 ? [] : [mass(.22, .22, 0, .14, .14, .14, ['#ff8fb1', '#ffd84a', '#ffffff'][i % 3])])); } };
+  const build = {
+    plain: () => grass(16, L.floor),
+    park: () => { ring(11, 5.5, 8, tree, 1.3); ring(12, 13, 18, i => tree(i + 20, blend(s.far, s.leaf, .5)), 1.3); put(-1.9, -1.5, .9, box(0, .5, 0, 1.7, .1, .5, '#b9794a'), box(0, .85, -.24, 1.7, .4, .08, '#c98a57'), box(-.7, .25, 0, .1, .5, .4, '#4a4f5c'), box(.7, .25, 0, .1, .5, .4, '#4a4f5c')); put(2, -1.8, .4, lampPost); put(-3.8, 2.4, .4, lampPost); grass(20, s.ground); },
+    village: () => { ring(6, 8, 10, house, 2.6); ring(8, 6, 13, i => i % 2 ? palm(i) : tree(i), 1.2); for (let i = -5; i < 6; i++) if (Math.abs(i) > 1) put(i * 1.1, -2.7, .4, box(0, .4, 0, .1, .8, .1, '#a8744a'), box(0, .6, 0, 1.1, .1, .05, '#b98458'), box(0, .32, 0, 1.1, .1, .05, '#b98458')); grass(16, s.ground); },
+    forest: () => { ring(16, 3.6, 7, i => i % 3 ? fir(i) : tree(i), 1.1); ring(14, 9, 14, i => fir(i + 9, blend(s.far, s.leaf, .5)), 1.1); put(-1.7, -1.1, .7, mass(0, .24, 0, 1.6, .46, .46, '#7a5238')); put(1.6, -1.2, .3, mass(0, .2, 0, .14, .4, .14, '#f6ead2'), mass(0, .45, 0, .5, .3, .5, '#d8453a')); grass(18, s.leaf); },
+    mountain: () => { ring(8, 17, 21, i => group([cone(4.5, 5.6, 9, blend(s.far, '#3a4660', (i % 2) * .2)), cone(8, 1.35, 2.2, '#ffffff')]), 5); ring(12, 5, 9, fir, 1.1); ring(6, 2.4, 4, i => rock(i, '#8d93a3', 1 + roll(i) * .7), .7); grass(12, s.ground); },
+    city: () => { for (let i = -5; i < 6; i++) { put(i * 3.3, -6.4 - roll(i + 9), 1.9, block3(i + 6)); put(i * 3.3, 8.5, 1.9, group([block3(i + 13)], {ry: Math.PI})); } for (const [i, x] of [-11, 11].entries()) put(x, -1, 1.9, group([block3(i + 30)], {ry: i ? -tau / 4 : tau / 4})); put(0, -3.6, .2, box(0, .06, 0, 40, .14, 2.6, '#b9bccb')); for (const x of [-2.6, 3, 8, -8]) put(x, -2.6, .4, lampPost); for (let i = -6; i < 7; i++) put(i * 1.9, 1.7, .1, box(0, .02, 0, .9, .03, .14, '#f3f1e6')); put(-4.4, -2.1, 1, box(0, .5, 0, 2, .5, .9, '#e0503f'), box(0, .9, 0, 1.1, .45, .8, '#cfeaf5'), ...[-.6, .6].map(x => mass(x, .24, .42, .42, .42, .2, '#23242e'))); put(1.9, -2.4, .3, mass(0, .4, 0, .4, .8, .4, '#3f7a5f')); },
+    beach: () => { put(0, -15, .1, box(0, .02, 0, 80, .06, 20, s.sea, {roughness: .15})); ring(7, 4.6, 7.5, palm, .7); put(-2, -1.6, .8, box(0, 1.1, 0, .07, 2.2, .07, '#f4f1e6'), cone(2.2, 1.3, .55, '#ff6f61'), box(.2, .04, .3, 1, .05, 1.8, '#4fb3c8')); put(2, -1.4, .5, mass(0, .2, 0, .8, .45, .6, '#d9b06a'), cone(.55, .2, .4, '#d9b06a')); put(4, -11, 1.4, box(0, .3, 0, 2.4, .5, .9, '#8a4b3a'), cone(1.7, .9, 2.4, '#ffffff')); },
+    castle: () => { const stone = blend('#b7aecb', '#2a2648', s.night ? .5 : 0); for (const [x, z, ry] of [[0, -7, 0], [-9, 0, tau / 4], [9, 0, -tau / 4], [0, 9, Math.PI]]) put(x, z, .2, group([box(0, 2.2, 0, 18, 4.4, .8, stone), {type: 'box', repeat: 15, x: add(-8.4, mul('i', 1.2)), y: 4.7, w: .6, h: .6, d: .8, color: stone}, box(0, 1.4, .44, 1.9, 2.8, .1, '#5a3c2c'), ...[-3.4, 3.4].flatMap(q => [box(q, 2.6, .45, .9, 2, .05, q < 0 ? '#b03a56' : '#3f5fae'), box(q, 2.7, .5, .3, .3, .04, '#ffd75e')])], {ry})); for (const [x, z] of [[-9, -7], [9, -7], [-9, 9], [9, 9]]) put(x, z, 1.4, block ? box(0, 3.4, 0, 2.6, 6.8, 2.6, stone) : {type: 'cylinder', y: 3.4, radius: 1.4, top: 1.4, height: 6.8, color: stone, roughness: .95}, cone(7.7, 1.9, 2.2, '#c4506a')); for (const x of [-2.2, 2.2]) put(x, -2.2, .5, fire); put(0, -1, .1, box(0, .02, 0, 2.2, .03, 14, '#a3283d')); },
+    space: () => { ring(14, 3, 9, i => rock(i, '#8d87a3', .8 + roll(i) * 1.4), 1); put(-7, -15, 1, mass(0, 7, 0, 3, 3, 3, '#f2b872'), {type: 'torus', y: 7, radius: 2.5, tube: .16, rx: 1.3, color: '#ffe2b0'}); put(7, -17, 1, mass(0, 8.5, 0, 1.7, 1.7, 1.7, '#7fd0e8')); put(2.6, -3, 1.2, mass(0, 1.5, 0, 1.5, 1.1, 1.3, '#dfe4ec'), ...[-1, 1].flatMap(x => [-1, 1].map(z => box(x * .6, .5, z * .5, .1, 1.1, .1, '#aab4c4', {rz: x * .3}))), mass(0, 1.6, .62, .5, .5, .12, '#7fd0ff')); put(-2.1, -1.6, .3, box(0, .9, 0, .06, 1.8, .06, '#dfe4ec'), box(.5, 1.5, 0, .9, .55, .04, '#ff6f61')); },
+    shop: () => { const stand = i => { const a = ['#e8503f', '#3f9d8a', '#e0a030', '#5a6fc0'][i % 4]; return group([box(0, .5, 0, 2.6, 1, 1, '#b98458'), ...[-1.2, 1.2].map(x => box(x, 1.4, -.3, .1, 2.8, .1, '#8a5a3b')), ...[0, 1, 2, 3, 4, 5].map(k => box(-1.25 + k * .5, 2.75, .15, .5, .1, 1.7, k % 2 ? '#fff6e6' : a, {rx: .22})), ...[0, 1, 2, 3, 4, 5].map(k => mass(-1 + k * .4, 1.12, .15 + (k % 2) * .2, .34, .34, .34, ['#e8432f', '#ffb02e', '#7cc46b', '#ffd84a'][(i + k) % 4]))]); }; for (let i = -3; i < 4; i++) { put(i * 3, -3.4, 1.5, stand(i + 3)); put(i * 3, 5.8, 1.5, group([stand(i + 7)], {ry: Math.PI})); } for (let i = -4; i < 5; i++) put(i * 3.6, -9, 1.8, block3(i + 5)); for (const x of [-1.7, 1.8]) put(x, -1.7, .5, box(0, .3, 0, .9, .6, .6, '#a8744a'), ...[0, 1, 2].map(k => mass(-.25 + k * .25, .68, 0, .28, .28, .28, '#ff9a2e'))); },
+    villa: () => { put(0, -7.5, 2, box(0, 2, 0, 9, 4, 2, '#fff3e4'), box(0, 4.15, .2, 9.8, .3, 3, '#e9b48c'), ...[-3, -1, 1, 3].map(x => box(x, 1.3, 1.03, 1.2, 2.5, .06, '#ffb86b', {emissive: '#b86a1a'}))); put(0, -2.7, .1, box(0, .02, 0, 9, .05, 3.6, '#fff7ea'), box(0, .05, 0, 8.4, .05, 3, '#45c4dd', {roughness: .08})); ring(7, 6, 8.5, palm, .7); put(-2.3, .7, .8, box(0, .3, 0, .8, .14, 1.7, '#ff8fa8'), box(0, .6, -.75, .8, .7, .12, '#ff8fa8', {rx: -.5})); put(2.3, .2, .6, box(0, 1.1, 0, .07, 2.2, .07, '#8a6a5a'), cone(2.2, 1.2, .5, '#ffd98a')); },
+    egypt: () => { for (const [x, z, k] of [[-9, -16, 6.5], [5, -20, 9], [16, -14, 6], [-15, 9, 7], [12, 13, 8]]) put(x, z, k * .6, block ? group([0, 1, 2, 3, 4].map(i => box(0, k * (.09 + i * .18), 0, k * (1.5 - i * .28), k * .18, k * (1.5 - i * .28), i % 2 ? '#d0994f' : '#d9a55c'))) : {type: 'cylinder', y: k * .45, height: k * .9, radius: k * .9, top: .01, color: '#d9a55c', roughness: 1}); for (const x of [-3, -5.6, 3, 5.6]) put(x, -3.4, .7, mass(0, 1.8, 0, .8, 3.6, .8, '#d8b070'), box(0, 3.7, 0, 1.2, .3, 1.2, '#c79a58'), box(0, .12, 0, 1.1, .26, 1.1, '#c79a58')); ring(5, 6, 9, palm, .7); put(-1.8, -1.6, .4, mass(0, .4, 0, .6, .8, .6, '#c9704a')); put(1.9, -1.7, .5, box(0, .35, 0, .9, .7, .8, '#d3a45e')); },
+    ruins: () => { ring(13, 6.5, 11, i => { const h = 3 + roll(i) * 5, c = blend('#5d606c', '#9a8a78', roll(i + 5)); return group([box(0, h / 2, 0, 3, h, 2.2, c), box(-.8, h + .4, 0, 1.1, 1, 2, c, {rz: .14}), box(.9, h + .1, .2, .8, .6, 1.6, c, {rz: -.2}), ...[0, 1, 2, 3].map(k => box(-.7 + (k & 1) * 1.4, 1 + (k >> 1) * 1.4, 1.11, .7, .8, .05, '#2f323b'))], {ry: -i * tau / 13}); }, 2); put(-2.4, -2, 1, group([box(0, .5, 0, 2, .5, .9, '#8a5a48'), box(0, .85, 0, 1, .4, .8, '#5a4a48')], {rz: .06})); put(2, -1.8, .4, fire); ring(9, 2, 5, i => rock(i, '#6f6a62', .5 + roll(i) * .6), .6); },
+    house: () => { put(-1.5, -2.7, .9, mass(0, .45, 0, 2.4, .6, 1, '#7b5aa0'), mass(0, .95, -.35, 2.4, .9, .4, '#8d6bb0'), mass(-.6, .85, .1, .6, .5, .2, '#ffb86b')); put(1.7, -2.9, .3, box(0, .9, 0, .07, 1.8, .07, '#5a4a40'), {type: 'cylinder', y: 1.95, radius: .36, top: .2, height: .45, color: '#ffe0a0', emissive: s.night ? '#c98a30' : '#5a3c10'}); put(0, 0, .05, {type: 'cylinder', y: .015, radius: 1.9, top: 1.9, height: .03, color: '#c4506a'}); put(-3.5, .3, .6, box(0, 1.1, 0, .6, 2.2, 1.7, '#a8744a'), ...[0, 1, 2].flatMap(j => [0, 1, 2, 3].map(k => box(.18, .5 + j * .6, -.6 + k * .36, .34, .42, .2, ['#d8553f', '#3f8f8a', '#e0a83a', '#5a6fb8'][(j + k) % 4])))); put(3.4, -2.6, .4, mass(0, .3, 0, .5, .6, .5, '#c96f4a'), mass(0, 1, 0, .9, 1, .9, s.leaf)); put(3.4, 1.6, .6, mass(0, .5, 0, .8, 1, .8, '#e0a83a')); },
+    kitchen: () => { put(-2.6, -2.9, .7, box(0, 1.3, 0, 1.2, 2.6, .9, '#dfeaf0'), box(0, 1.6, .46, 1.2, .04, .03, '#a9bcc8'), box(.42, 2, .5, .08, .5, .08, '#8fa3b0')); put(1.1, -3, 1.6, box(0, .5, 0, 4, 1, .9, '#e07a5f'), box(0, 1.03, 0, 4.1, .08, 1, '#fff4e2'), mass(-1, 1.24, 0, .6, .34, .55, '#4a5260'), ...[.4, .8, 1.2].map((x, i) => mass(x, 1.24, -.1, .26, .36, .26, ['#a8d8c8', '#ffd98a', '#f0a8a0'][i])), box(0, 2.7, -.2, 4, .9, .5, '#e8967a')); put(-3.6, .8, 1, box(0, .5, 0, .8, 1, 2.6, '#e07a5f'), box(0, 1.03, 0, .9, .08, 2.7, '#fff4e2')); put(2.6, 1.4, .8, {type: 'cylinder', y: .85, radius: .8, top: .8, height: .08, color: '#d19660'}, box(0, .42, 0, .16, .84, .16, '#a86c40'), mass(0, 1, 0, .3, .3, .3, '#ff9a2e')); },
+    school: () => { put(0, -3.75, .1, box(0, 2.2, 0, 4.6, 1.8, .1, '#a87a4d'), box(0, 2.2, .06, 4.3, 1.55, .06, '#2f6b55'), ...[-1.5, -.8, -.1].map((x, i) => box(x, 2.4 - (i & 1) * .2, .11, .5, .06, .02, '#f2f7ee', {unlit: true})), box(1.2, 2.2, .11, .7, .06, .02, '#f7e08a', {unlit: true})); for (const [x, z] of [[-2.4, -1.7], [2.4, -1.7], [-2.6, 1], [2.6, 1], [-1.3, 2.8], [1.4, 2.8]]) put(x, z, .7, box(0, .72, 0, 1.1, .08, .7, '#d19660'), ...[-.45, .45].map(q => box(q, .35, 0, .07, .7, .6, '#6a7488')), box(.1, .8, 0, .4, .08, .3, '#d8553f')); put(3.4, -3, .4, box(0, .5, 0, .6, 1, .5, '#a8744a'), mass(0, 1.3, 0, .55, .55, .55, '#5aa9e6')); },
+    office: () => { for (const [x, z, r] of [[-2.3, -2, 0], [2.3, -2, 0], [-2.7, 1.2, tau / 4], [2.7, 1.2, -tau / 4]]) put(x, z, .9, group([box(0, .72, 0, 1.7, .08, .8, '#d9dfe9'), ...[-.7, .7].map(q => box(q, .35, 0, .08, .7, .7, '#6a7488')), box(0, 1.15, -.1, .9, .56, .06, '#2f3548'), box(0, 1.15, -.06, .8, .46, .03, '#8fe0ff', {emissive: '#2a6a8a'})], {ry: r})); put(0, -3.4, .4, mass(-1, .3, 0, .5, .6, .5, '#d9785b'), mass(-1, 1.1, 0, 1, 1.2, 1, s.leaf)); put(1, -3.6, .4, box(0, 1.8, 0, 1.6, 1.1, .06, '#ffffff'), ...[0, 1, 2].map(k => box(-.4 + k * .35, 1.5 + k * .1, .05, .22, .25 + k * .2, .02, ['#5aa9e6', '#7cc46b', '#ff6f61'][k]))); },
+  };
+  (build[place] ?? build.plain)();
+  if (L.room) {
+    const pane = (x, y, z, ry) => put(x, z, .05, group([box(0, y, 0, 1.7, 1.6, .08, '#ffffff'), box(0, y, .04, 1.5, 1.4, .06, s.night ? '#26336b' : '#bfe6f8', {emissive: s.night ? '#101840' : '#6fa8c0'}), box(0, y, .08, .06, 1.4, .04, '#ffffff')], {ry}));
+    for (const [x, z, w, d] of [[0, -4, 9, .2], [0, 5.4, 9, .2], [-4.3, .7, .2, 9.6], [4.3, .7, .2, 9.6]]) put(x, z, .05, box(0, 4.6, 0, w, 9.2, d, L.room, {roughness: 1}), box(0, .12, 0, w + .03, .24, d + .06, blend(L.room, '#5a3b26', .5)));
+    pane(-4.17, 2.3, -1, tau / 4); pane(4.17, 2.3, 2, -tau / 4); if (['house', 'office', 'kitchen'].includes(place)) { pane(-.4, 2.6, -3.88, 0); pane(2.4, 2.6, 5.28, Math.PI); }
+  }
+  return list;
+}
+
+const yaws = [-.32, .38, -.82, .74, .12, -1.1];
+export function film3d({place, look, time, weather, style, shot, move, angle, actors, picture, solid, ratio, span, seconds, framing, reserve = 0}) {
+  const L = locate(place, {look, time}), base = frameOf(shot), kit = tools(style), M = motion(move, shot, span), night = L.s.night || style.dark;
+  const half = halves[ratio], lead = actors[0], sideways = blocking(actors), gap = shot === 'ots' ? .66 : actors.length > 2 ? 1.25 : .82, p = lead && pose(lead.action), size = lead ? lookOf(lead).size : 1;
+  const flows = shot === 'track' && !L.room && (speeds[lead?.action] ?? 0) / 100 || 0;
+  const eye = !lead ? 1.4 : p.lying || p.tumble ? .45 : base.eye ? 1.66 * size - (p.seat ? .34 : 0) : p.hover ? 1.5 : 0;
+  // Visible height at the subject, from the same table the flat styles use.
+  const floorShot = !base.eye || p?.lying || p?.tumble || p?.hover, tight = lead && base.eye ? Math.max(.9, size) * (lookOf(lead).fruit || lookOf(lead).hat ? 1.14 : 1) : 1;
+  let tall = 7.2 / base.zoom * tight;
+  if (lead && (p.lying || p.tumble || p.hover)) tall = Math.max(tall, 3.6);
+  if (actors.length > 1 && ['full', 'low', 'track'].includes(shot)) tall = Math.max(tall, 7.2 * (gap + .75) / ({'9:16': 2.03, '1:1': 3.6, '16:9': 6.4}[ratio]));
+  const at = floorShot && lead && (p.lying || p.tumble || p.hover) ? 330 : !lead ? 330 : base.at;
+  const lens = L.room ? (shot === 'wide' ? 66 : shot === 'full' || shot === 'high' ? 54 : 40) : shot === 'wide' ? 46 : shot === 'low' ? 48 : 36;
+  let distance = tall / (2 * Math.tan(lens * Math.PI / 360));
+  if (L.room) distance = Math.min(distance, 4.4);
+  tall = 2 * distance * Math.tan(lens * Math.PI / 360);
+  const focusX = lead && ['medium', 'close', 'ots'].includes(shot) ? sideways[0] * gap : 0, facing = i => sideways[i] > 0 ? -1 : 1;
+  let yaw = yaws[angle % yaws.length] * (flows ? .5 : 1);
+  if (shot === 'ots') yaw = facing(0) * (ratio === '9:16' ? 1.16 : .92);
+  // With company, stand on the side the speaker looks toward.
+  else if (actors.length > 1 && focusX) yaw = facing(0) * (.22 + Math.abs(yaw) * .45);
+  const pitch = {low: -.3, high: 1.02, wide: .2, insert: 0}[shot] ?? .04;
+  const aim = eye - (360 - at - (framing.format === 'none' || floorShot ? 0 : 30)) / 720 * tall, swing = move === 'left' ? .42 : move === 'right' ? -.42 : 0;
+  const around = swing ? add(yaw, mul(swing, add(-.5, ['min', 1, mul('u', 1 / span)]))) : yaw, away = mul(distance, ['/', 1, M.zoom]);
+  const nudge = move === 'left' || move === 'right' ? 0 : mul(.0042, M.dx), lift = mul(-.0062, M.dy);
+  const flat = Math.cos(pitch), rise = Math.max(.16, aim + Math.sin(pitch) * distance);
+  const camera = {type: 'perspective', fov: lens, x: add(focusX, mul(mul(away, flat), ['sin', around])), y: add(rise, lift), z: mul(mul(away, flat), ['cos', around]), tx: add(focusX, nudge), ty: add(aim, mul(.4, lift)), tz: 0};
+  // Nothing may stand between the lens and the cast.
+  const cam = {x: focusX + distance * flat * Math.sin(yaw), z: distance * flat * Math.cos(yaw)}, run = flows * seconds;
+  const clear = q => { for (let k = 0; k <= 8; k++) { const t = k / 8, x = cam.x + (focusX - cam.x) * t, z = cam.z * (1 - t), dx = run ? Math.max(0, Math.min(run, q.x - x)) : 0; if (Math.hypot(q.x - dx - x, q.z - z) < q.r + .75) return q.r <= .1; } return Math.hypot(q.x, q.z) > q.r + .55 || q.r <= .1; };
+  let props = world(place, L, kit).filter(clear); const tint = style.tint, paintAll = nodes => tint ? walk(nodes, tinted(tint)) : nodes;
+  const sky = (style.theme?.sky ?? L.sky).map(tint ?? (c => c));
+  const flatSky = [rect(0, 0, 1280, 720, sky[0], {gradient: {line: [0, 0, 0, 430], stops: [[0, sky[0]], [1, sky[1]]]}})];
+  if (L.starry && !L.room) flatSky.push({type: 'particles', x: 0, y: 0, w: 1280, h: 420, count: 170, radius: 2.3, speed: 0, color: '#ffffff', opacity: .85});
+  if (!L.room && !style.theme) { flatSky.push(circle(752, 104, 170, L.s.sun, {glow: true, opacity: .5}), circle(752, 104, 38, L.s.sun)); if (!L.s.night && !L.starry) flatSky.push(cloud(500, 120, .8, '#ffffff', 1), cloud(900, 84, 1, '#ffffff', 2), cloud(200, 100, 1, '#ffffff', 3)); }
+  const warm = time === 'sore' ? '#ffb27a' : time === 'pagi' ? '#ffe2bd' : '#fff1d6', gain = style.light ?? 1;
+  const lights = [{type: 'ambient', color: night ? '#8f9be0' : '#ffffff', intensity: (night ? 1.5 : 1.35) * gain}, {type: 'directional', color: night ? '#bcc8ff' : warm, x: -4, y: time === 'sore' ? 4 : 7, z: 6, intensity: (night ? 1.8 : 2.8) * gain, shadow: true}, {type: 'directional', color: time === 'sore' ? '#ff8a6a' : '#cfe0ff', x: 5, y: 3, z: -4, intensity: 1.5}];
+  const cast = picture || solid ? [] : actors.map((actor, i) => perform3d(actor, {style, x: sideways[i] * gap, scale: 1, dir: flows ? 1 : facing(i), phase: i * 1.7, bed: !!L.room, alone: actors.length === 1 && shot !== 'track', yaw: actors.length === 1 ? yaw * .75 : 0}));
+  // Drop what is furthest away first when a place is too full.
+  props.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
+  while (count(cast) + count(props.map(q => q.node)) + reserve + count(weatherOf(weather)) > 900) props = props.slice(0, Math.floor(props.length * .85));
+  const ground = paintAll([box(0, -.5, 0, 90, 1, 90, L.floor, {roughness: .95})]), scenery = paintAll(props.map(q => q.node));
+  const stage = {space: '3d', camera, nodes: [...lights, ...ground, ...(scenery.length ? [group(scenery, {x: flows ? mul(-flows, 't') : 0})] : []), ...cast, ...(solid ? [group([solid], {y: 1.55, sx: mul(.5, 'enter'), sy: mul(.5, 'enter'), sz: mul(.5, 'enter'), x: focusX})] : [])]};
+  const layers = [{space: '2d', nodes: paintAll(flatSky)}, stage], over = [];
+  if (picture) over.push(circle(640, 268, 240, '#ffffff', {glow: true, opacity: .45}), group([picture], {x: 640, y: 268, sx: M.zoom, sy: M.zoom}));
+  if (lead && !picture && !solid && ['full', 'wide', 'medium', 'close', 'track', 'low'].includes(shot)) over.push(...mark2d(lead, {style, x: 640 + (focusX ? 0 : sideways[0] * gap * 720 / tall), floor: at + eye * 720 / tall, scale: 7.2 / tall, dir: 1, reach: half - 62}));
+  if (!style.lens) over.push(...L.air.filter(n => n.type !== 'path'));
+  over.push(...weatherOf(weather), ...grade(L, lead?.action, style));
+  layers.push({space: '2d', nodes: over});
+  const near = ['medium', 'close', 'ots', 'insert'].includes(shot);
+  return {layers, lens: style.lens ?? (near && !solid ? {focus: shot === 'close' ? .5 : .36, vignette: .2} : undefined)};
+}

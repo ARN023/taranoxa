@@ -6,6 +6,7 @@ import {join} from 'node:path';
 import {compose, layouts, storyboard} from '../workbench/narration.mjs';
 import {actions, characters, direct, persona, places, readCast} from '../workbench/cast.mjs';
 import {formats, styles} from '../workbench/styles.mjs';
+import {direct as shoot, phrases, shots} from '../workbench/shots.mjs';
 import {stories} from '../workbench/stories.mjs';
 import {catalog} from '../workbench/catalog.mjs';
 import {describeGraph, validateGraph} from '../src/graph/schema.js';
@@ -25,7 +26,7 @@ test('every style draws every character and every action', () => {
 test('every style draws every place, day and night, on every ratio', () => {
   for (const {id: style} of styles) for (const {id: place} of places) for (const night of [false, true])
     sample(play(style, [{base: 'cat', action: 'idle'}, {base: 'king', action: 'talk'}, {base: 'robot', action: 'cheer'}],
-      {place, night, ratio: Object.keys(layouts)[places.findIndex(p => p.id === place) % 3]}));
+      {place, night, shot: shots[(places.findIndex(p => p.id === place) + night) % shots.length].id, topic: 'moon', move: 'push', angle: 1, weather: night ? 'rain' : 'snow', ratio: Object.keys(layouts)[places.findIndex(p => p.id === place) % 3]}));
 });
 
 test('every ready-made story uses its whole cast and composes', () => {
@@ -40,7 +41,7 @@ test('every ready-made story uses its whole cast and composes', () => {
 test('names, pronouns, actions and places are read from the story', () => {
   const plan = direct(['Mochi berlari ke sekolah.', 'Dia terjatuh!', 'Pada malam hari, Raja Surya bertemu Mochi.', 'Mereka menari bersama.', 'Mochi ingin menjadi astronot.'],
     [{base: 'cat', name: 'Mochi'}, 'king']);
-  const brief = plan.map(s => [s.place, s.night, s.actors.map(a => a.name + ':' + a.action).join(' ')]);
+  const brief = plan.map(s => [s.place, s.time === 'malam', s.actors.map(a => a.name + ':' + a.action).join(' ')]);
   assert.deepEqual(brief[0], ['school', false, 'Mochi:run']);
   assert.deepEqual(brief[1], ['school', false, 'Mochi:fall']);
   assert.equal(brief[2][1], true);
@@ -73,6 +74,26 @@ test('characters are validated and keep only real changes', () => {
   assert.throws(() => play('kartun', [], {place: 'atlantis'}), /tempat/);
 });
 
+test('a story is filmed in shots that never repeat and keep every word', () => {
+  for (const story of stories) {
+    const {scenes} = storyboard(story.text, story), words = t => t.split(/\s+/).filter(Boolean).join(' ');
+    assert.equal(scenes.map(s => s.caption).join(' '), words(story.text), story.id);
+    assert.ok(scenes.length <= 32 && scenes.every(s => s.frames >= 20), story.id);
+    assert.ok(new Set(scenes.map(s => s.made.shot)).size >= 2, story.id);
+    for (const [i, s] of scenes.entries()) if (i && s.made.shot !== 'ots') assert.notEqual(s.made.shot, scenes[i - 1].made.shot, story.id + ' ' + i);
+  }
+  assert.deepEqual(phrases('Raka berlari ke hutan yang gelap', 2), ['Raka berlari', 'ke hutan yang gelap']);
+  const step = (place, action, more) => ({place, time: 'siang', weather: 'clear', actors: [{base: 'boy', name: 'Budi', action}], ...more});
+  const list = shoot(['Budi berdiri di taman.', 'Budi berlari.', 'Budi tiba di kota.', 'Malam pun datang.'], [step('park', 'idle'), step('park', 'run'), step('city', 'idle'), step('city', 'idle', {time: 'malam'})], [2, 2, 2, 2]);
+  assert.deepEqual(list.map(s => s.via === 'cut'), [true, true, false, false], 'a new place or hour gets a transition');
+  assert.deepEqual(list.slice(0, 3).map(s => s.shot), ['wide', 'track', 'wide']);
+});
+
+test('hours, weather and habits set the scene', () => {
+  const plan = direct(['Budi tidur.', 'Pagi itu hujan di desa.', 'Sore di pantai cerah.']);
+  assert.deepEqual(plan.map(s => [s.place, s.time, s.weather]), [['house', 'siang', 'clear'], ['village', 'pagi', 'rain'], ['beach', 'sore', 'clear']]);
+});
+
 test('pixel blocks are a validated layer option that packs declare', async () => {
   const scene = pixel => ({version: 1, kind: 'graph', params: {seconds: 1}, graph: {version: 1, seed: 1, background: '#000000',
     layers: [{space: '2d', ...(pixel === undefined ? {} : {pixel}), nodes: [{type: 'circle', radius: 9}]}]}});
@@ -80,6 +101,10 @@ test('pixel blocks are a validated layer option that packs declare', async () =>
   assert.equal(Object.hasOwn(sampleGraph(validateGraph(scene()), 0)[0], 'pixel'), false);
   assert.equal(sampleGraph(validateGraph(scene(6)), 0)[0].pixel, 6);
   for (const bad of [0, 1, 41, 2.5, '4', null]) assert.throws(() => validateGraph(scene(bad)), undefined, String(bad));
+  const soft = structuredClone(scene()); soft.graph.layers[0].blur = 5;
+  assert.equal(sampleGraph(validateGraph(soft), 0)[0].blur, 5);
+  assert.throws(() => validateGraph({...soft, graph: {...soft.graph, layers: [{...soft.graph.layers[0], pixel: 4}]}}), /pixel or blur/);
+  assert.ok((await decodePack(await encodePack('soft', validateGraph(soft)))).manifest.requires.includes('blur-v1'));
   assert.ok((await decodePack(await encodePack('blocks', validateGraph(scene(6))))).manifest.requires.includes('pixel-v1'));
 });
 
@@ -116,10 +141,10 @@ test('projects keep their cast, scenes can be restaged and characters reused', a
     assert.equal(scene.graph.layers.flatMap(l => l.nodes).findLast(n => n.reveal).text, 'Teks baru.');
     assert.equal(scene.graph.bindings.find(([name]) => name === 'enter')[1].ease, 'spring');
 
-    await call('restage', {pid, rev: styled.rev, index: 1, set: {actors: [{base: 'boy', name: 'Budi', action: 'dance'}], place: 'beach', night: true}});
+    await call('restage', {pid, rev: styled.rev, index: 1, set: {actors: [{base: 'boy', name: 'Budi', action: 'dance'}], place: 'beach', time: 'malam', weather: 'rain', shot: 'low', move: 'shake', angle: 2}});
     const moved = await call('clips', {pid});
     assert.equal(moved.clips[0].ref, styled.clips[0].ref);
-    assert.deepEqual([moved.clips[1].made.place, moved.clips[1].made.night, moved.clips[1].made.actors[0].action], ['beach', true, 'dance']);
+    assert.deepEqual([moved.clips[1].made.place, moved.clips[1].made.time, moved.clips[1].made.shot, moved.clips[1].made.actors[0].action], ['beach', 'malam', 'low', 'dance']);
 
     // Restoring the old list brings back how it was staged too.
     await call('compose', {pid, rev: moved.rev, clips: plain(first.clips)});

@@ -1,5 +1,6 @@
 import {drawFrame as drawGears} from './gears.js';
 import {drawTriangle} from './triangle.js';
+export {mixFrame} from './transition.js';
 
 import {video} from './spec.js';
 

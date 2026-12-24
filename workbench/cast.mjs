@@ -162,10 +162,17 @@ export function readActors(value) {
 }
 export const isPlace = id => settings.some(s => s.id === id);
 
+export const times = [{id: 'pagi', name: 'Pagi'}, {id: 'siang', name: 'Siang'}, {id: 'sore', name: 'Sore'}, {id: 'malam', name: 'Malam'}];
+export const weathers = [{id: 'clear', name: 'Cerah'}, {id: 'rain', name: 'Hujan'}, {id: 'snow', name: 'Salju'}];
+const hours = [['malam', ['malam', 'night', 'gelap', 'midnight']], ['sore', ['sore', 'senja', 'petang', 'sunset', 'evening']], ['pagi', ['pagi', 'paginya', 'subuh', 'fajar', 'morning', 'sunrise']], ['siang', ['siang', 'esok', 'besok', 'besoknya', 'hari-ini', 'today', 'noon']]];
+const skies = [['rain', ['hujan', 'badai', 'gerimis', 'rain', 'storm']], ['snow', ['salju', 'bersalju', 'snow']], ['clear', ['cerah', 'reda', 'sunny']]];
+// Until the story names a place, what people do suggests one.
+const habit = {sleep: 'house', work: 'office', read: 'school', eat: 'kitchen'};
+
 // Reads the whole story once, so a pronoun can refer to whoever came before.
 export function direct(parts, cast = []) {
   const known = readCast(cast);
-  let present = [], recent = [], place = 'park', night = false;
+  let present = [], recent = [], place = 'park', time = 'siang', weather = 'clear', named = false;
   return parts.map((part, index) => {
     const find = finder(part), found = [];
     const include = (person, at) => {
@@ -193,13 +200,15 @@ export function direct(parts, cast = []) {
     recent = [...people, ...recent.filter(p => !people.some(q => q.name === p.name))];
 
     const setting = first(settings, find);
-    if (setting) place = setting.id;
-    if (['malam', 'night', 'gelap'].some(w => find(w) >= 0)) night = true;
-    else if (['pagi', 'siang', 'morning', 'esok', 'besok', 'hari-ini', 'today'].some(w => find(w) >= 0)) night = false;
+    if (setting) { if (setting.id !== place) weather = 'clear'; place = setting.id; named = true; }
+    const said_ = list => list.find(([, keys]) => keys.some(w => find(w) >= 0))?.[0];
+    time = said_(hours) ?? time;
+    weather = said_(skies) ?? weather;
 
     const said = /["“”]/.test(part);
     const action = first(verbs, find)?.id ?? (said ? 'talk' : index === 0 ? 'wave' : index % 2 ? 'talk' : 'point');
-    return {place, night, actors: people.map((person, i) => ({...person,
+    if (!named && people.length && habit[action]) place = habit[action];
+    return {place, time, weather, actors: people.map((person, i) => ({...person,
       action: person.base === 'zombie' && ['idle', 'talk', 'wave', 'point', 'walk', 'run'].includes(action) ? 'stagger' : !i || shared.has(action) ? action : action === 'fight' ? 'scared' : action === 'love' ? 'love' : 'idle'}))};
   });
 }

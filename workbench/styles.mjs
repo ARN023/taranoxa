@@ -1,6 +1,7 @@
 // Visual styles. Every style draws the same pose, so any character can perform any
 // action in any style. All shapes here are original and drawn from graph primitives.
 import {lookOf} from './cast.mjs';
+import {blend} from './locations.mjs';
 
 const num = Number.isFinite, tau = Math.PI * 2;
 // Constant folding keeps saved scenes small.
@@ -21,7 +22,7 @@ const label = (text, x, y, size, color, more = {}) => ({type: 'text', text, x, y
 
 const channels = c => [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16));
 const hex = list => '#' + list.map(v => Math.round(Math.min(255, Math.max(0, v))).toString(16).padStart(2, '0')).join('');
-export const blend = (a, b, f) => { const x = channels(a), y = channels(b); return hex(x.map((v, i) => v + (y[i] - v) * f)); };
+export {blend};
 const luma = c => { const [r, g, b] = channels(c); return (r * .3 + g * .59 + b * .11) / 255; };
 const dark = '#241c22';
 
@@ -277,14 +278,15 @@ const star = (x, y, r, color, more = {}) => shape(Array.from({length: 10}, (_, i
 const topple = to => ({keys: [[0, 0], [.18, 0], [.55, to]], ease: 'bounceOut'});
 
 // One performer, placed on the floor. dir 1 faces right.
-export function perform2d(actor, {style, x, floor, scale, dir, phase, alone}) {
+const centred = new Set(['spark', 'steam']);
+export function perform2d(actor, {style, x, floor, scale, dir, phase, alone, bed, mark: fit = {size: 1, reach: 999}}) {
   const look = lookOf(actor), p = pose(actor.action, phase), k = scale * look.size, unit = 100;
   const m = metrics[style.figure === 'line' ? 'line' : 'solid'];
   let nodes = figure(look, p, style.figure === 'line' ? 'line' : 'solid', style);
-  if (p.lying) nodes = [group(nodes, {rz: -Math.PI / 2, x: 100, y: -16})];
+  if (p.lying) nodes = [group(nodes, {rz: -Math.PI / 2, x: 100, y: bed ? -74 : -16}), ...(bed ? [shape([[-6, -96], [40, -104, 90, -100, 118, -92], [124, -50], [-10, -50]], '#5a8fd0')] : [])];
   else if (p.tumble) nodes = [group(nodes, {rz: topple(1.5), x: topple(-105), y: topple(-14)})];
   else if (p.roll) nodes = [p.hover ? group([group(nodes, {y: 110})], {rz: p.roll, y: -110}) : group(nodes, {rz: p.roll})];
-  const furniture = [];
+  const furniture = p.lying && bed ? [rect(-134, -104, 14, 106, '#8a5a3b', {corner: 6}), rect(-128, -44, 262, 30, '#a8744a', {corner: 6}), rect(-124, -62, 252, 26, '#f4efe6', {corner: 10}), rect(-118, -84, 70, 28, '#ffffff', {corner: 12}), rect(120, -66, 14, 68, '#8a5a3b', {corner: 6}), rect(-120, -16, 12, 18, '#6d4630'), rect(108, -16, 12, 18, '#6d4630')] : [];
   if (p.seat) furniture.push(rect(-34, -36, 62, 36, '#b9794a', {corner: 6}), rect(-38, -44, 70, 13, '#d19660', {corner: 6}));
   const desk = p.desk ? [rect(24, -64, 96, 10, '#d19660', {corner: 4}), rect(34, -56, 9, 56, '#a86c40'), rect(102, -56, 9, 56, '#a86c40'), shape([[52, -66], [88, -66], [98, -98], [62, -98]], '#4a5570'), shape([[60, -70], [85, -70], [92, -93], [66, -93]], '#9ae0ff')] : [];
   const drawn = style.finish([...furniture, group(nodes, {x: mul(p.x, unit), y: mul(-unit, p.up)}), ...desk], 'figure');
@@ -293,15 +295,21 @@ export function perform2d(actor, {style, x, floor, scale, dir, phase, alone}) {
   const top = p.lying ? -70 : p.tumble ? -150 : m.neck - m.head - 24;
   const mark = p.emote && emote(p.emote, style.ink ?? dark, style.bright ?? '#5a63d8');
   // Marks sit outside the mirrored body so letters never read backwards.
-  const above = mark ? [group(style.finish([mark], 'mark'), {x: k * dir * (p.lying ? -84 : p.emote === 'tear' ? 44 : 52), y: k * (p.emote === 'tear' ? m.neck - 34 : top), sx: k * (p.emote === 'tear' || p.emote === 'impact' ? dir : 1), sy: k, opacity: min(1, mul(9, 'u'))})] : [];
+  const above = mark ? [group(style.finish([mark], 'mark'), {x: p.emote === 'tear' ? k * dir * 44 : centred.has(p.emote) ? k * 50 * fit.size : dir * Math.min(k * (p.lying ? 84 : 58), fit.reach) * (p.lying ? -1 : 1), y: k * (p.emote === 'tear' ? m.neck - 34 : fit.size < 1 ? m.neck - m.head * .8 : top), sx: k * (p.emote === 'tear' ? dir : p.emote === 'impact' ? dir * fit.size : fit.size), sy: k * (p.emote === 'tear' ? 1 : fit.size), opacity: min(1, mul(9, 'u'))})] : [];
   const boil = style.boil ? {rz: mul(.008, sin(mul(['floor', mul('t', 7)], 12.9)))} : {};
-  return [group([...shadow, ...drawn], {x: add(x, travel), y: floor, sx: k * dir, sy: mul(k, add(.86, mul(.14, 'enter'))), ...boil}), ...above.map(n => ({...n, x: add(add(x, travel), n.x), y: floor + n.y}))];
+  return [group([...shadow, ...drawn], {x: add(x, travel), y: floor, sx: k * dir, sy: k, ...boil}), ...above.map(n => ({...n, x: add(add(x, travel), n.x), y: floor + n.y}))];
+}
+
+export function shoulder2d(actor, style) {
+  const look = lookOf(actor), hair = look.cut === 'none' || look.cut === 'bald' ? look.skin : look.hair, w = look.fruit ? produce[look.fruit] : {w: 1, h: 1.04};
+  return style.finish([shape([[-190, 330], [-176, 120], [-150, 66, -96, 54, -44, 48], [44, 48], [96, 54, 150, 66, 176, 120], [190, 330]], look.top), rect(-38, -8, 76, 76, look.skin, {corner: 20}), oval(0, -70 - (w.h - 1) * 60, 100 * w.w, 104 * w.h, hair),
+    ...(look.hat && look.hat !== 'helmet' ? [oval(0, -132, 112, 52, look.hatColor)] : []), ...(look.ears ? [-1, 1].map(k => oval(k * 62, -160, 26, 46, look.skin)) : [])], 'figure');
 }
 
 // Figures in space --------------------------------------------------------------
 const box = (x, y, z, w, h, d, color, more = {}) => ({type: 'box', x, y, z, w, h, d, color, ...more});
 const blob = (x, y, z, w, h, d, color, more = {}) => ({type: 'sphere', radius: .5, x, y, z, sx: w, sy: h, sz: d, color, roughness: .95, ...more});
-function tools(style) {
+export function tools(style) {
   const block = style.figure === 'box', rough = style.rough ?? .95;
   const mass = block ? (x, y, z, w, h, d, c, more) => box(x, y, z, w, h, d, c, {roughness: .8, ...more}) : (x, y, z, w, h, d, c, more) => blob(x, y, z, w, h, d, c, {roughness: rough, ...more});
   // A segment hangs from the origin of its parent.
@@ -412,7 +420,7 @@ function bonesOf(p, r, hip, shoulder, mass) {
     mass(0, -r * .22, r * .76, r * .14, r * .2, r * .14, '#0c1420', {unlit: true}), mass(0, -r * .47, r * .66, r * .6, r * .05, r * .1, '#0c1420', {unlit: true})];
   return {trunk: [...spine, ...ribs, heart, mass(0, hip + .02, 0, .34, .15, .2, bone)], skull};
 }
-export function perform3d(actor, {style, x, scale, dir, phase, alone}) {
+export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, yaw = 0}) {
   const look = lookOf(actor), p = pose(actor.action, phase), {block, mass, segment} = tools(style), clear = style.bones;
   const hip = .74, shoulder = 1.26, r = block ? .33 : .38, wide = block ? .24 : .2;
   const joint = (limbPose, left, x0, y0, lengths, width, colors, end, bendSign) => {
@@ -444,126 +452,25 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone}) {
   const crown3d = inside ? [...xray(face3d.filter(n => !n.unlit)), ...inside.skull] : face3d;
   const upper = group([group([...trunk, ...arms, ...held, group(crown3d, {y: shoulder + r * .98, rx: p.nod})], {y: -hip})], {y: hip, rx: p.lean, sy: add(1, p.breath)});
   let nodes = [...legs, upper];
-  if (p.lying) nodes = [group(nodes, {rz: Math.PI / 2, x: .95, y: .24})];
+  if (p.lying) nodes = [group(nodes, {rz: Math.PI / 2, x: .95, y: bed ? .84 : .24}), ...(bed ? [mass(.52, .86, .02, 1.15, .42, .72, '#5a8fd0')] : [])];
   else if (p.tumble) nodes = [group(nodes, {rz: topple(-1.5), x: topple(-.95), y: topple(.26)})];
   else if (p.roll) nodes = [p.hover ? group([group(nodes, {y: -1})], {rx: p.roll, y: 1}) : group(nodes, {rz: p.roll})];
-  const props = [];
+  const props = p.lying && bed ? [box(0, .32, 0, 2.5, .3, 1.1, '#a8744a'), box(0, .54, 0, 2.4, .2, 1.02, '#f4efe6'), box(-1.24, .62, 0, .1, 1.24, 1.14, '#8a5a3b'), mass(-.88, .7, 0, .6, .22, .7, '#ffffff')] : [];
   if (p.seat) props.push(mass(0, .19, -.05, .62, .38, .5, '#c98a57'));
   if (p.desk) props.push(box(0, .72, .68, 1.05, .07, .55, '#d19660'), box(-.45, .35, .68, .08, .7, .45, '#a86c40'), box(.45, .35, .68, .08, .7, .45, '#a86c40'), box(0, .78, .66, .5, .04, .32, '#4a5570'), box(0, .94, .84, .5, .32, .03, '#4a5570', {rx: .2}));
   const travel = p.travel && alone ? mul(.32 * dir, sub(mul(2, 'u'), 1)) : 0, k = scale * look.size;
-  return group([group(nodes, {x: p.x, y: p.up}), ...props], {x: add(x, travel), ry: (p.lying ? 0 : p.turn) * dir, sx: k, sy: mul(k, add(.86, mul(.14, 'enter'))), sz: k});
+  return group([group(nodes, {x: p.x, y: p.up}), ...props], {x: add(x, travel), ry: (p.lying ? 0 : p.turn) * dir + yaw, sx: k, sy: k, sz: k});
 }
 // Marks for 3D figures are drawn on the plane above them.
-export function mark2d(actor, {style, x, floor, scale, dir}) {
-  const p = pose(actor.action), k = scale * lookOf(actor).size;
+export function mark2d(actor, {style, x, floor, scale, dir, reach = 999}) {
+  const p = pose(actor.action), k = scale * lookOf(actor).size, size = Math.min(k, 1.75);
   if (!p.emote || p.emote === 'tear') return [];
-  return [group(style.finish([emote(p.emote, dark, style.bright ?? '#5a63d8')], 'mark'), {x: x + k * dir * (p.lying ? -84 : 62), y: floor + k * (p.lying ? -90 : -238), sx: k, sy: k, opacity: min(1, mul(9, 'u'))})];
-}
-
-// Places ------------------------------------------------------------------------
-const seasons = {
-  twilight: {sky: ['#5b4b9a', '#f2a07b'], ground: '#6f8f5c', far: '#7b6aa8', leaf: '#4f8a5b', sea: '#4d7fb8', sun: '#ffd589'},
-  jade: {sky: ['#5fc3ee', '#d9f3f7'], ground: '#7cc46b', far: '#8ccbb4', leaf: '#3f9d58', sea: '#3fa9d8', sun: '#ffd84d'},
-  polar: {sky: ['#7fb2dd', '#e9f4fb'], ground: '#dfeef5', far: '#a9c8de', leaf: '#5f9fa5', sea: '#4f91bd', sun: '#fff3c4'},
-  ochre: {sky: ['#f4a259', '#ffe2ad'], ground: '#d9a45b', far: '#cf8a5c', leaf: '#8c9a4a', sea: '#4fa3a5', sun: '#fff0b0'},
-};
-const nightfall = {sky: ['#0f1436', '#33407c'], ground: '#33504f', far: '#29335f', leaf: '#23574f', sea: '#223f74', sun: '#f4f1da'};
-export const scenery = (look, night) => night ? {...nightfall, night: true} : seasons[look];
-
-const every = (step, make, from = -4, to = 4) => Array.from({length: to - from + 1}, (_, i) => make(640 + (from + i) * step, from + i)).flat();
-const tree = (x, y, k, c, trunk = '#8a5a3b') => group([rect(-7, -40, 14, 42, trunk), circle(0, -72, 38, c), circle(-24, -52, 25, c), circle(24, -52, 25, c)], {x, y, sx: k, sy: k});
-const pine = (x, y, k, c, trunk = '#7a5236') => group([rect(-6, -22, 12, 24, trunk), shape([[-36, -18], [0, -82], [36, -18]], c), shape([[-27, -58], [0, -122], [27, -58]], blend(c, '#ffffff', .12))], {x, y, sx: k, sy: k});
-const cloud = (x, y, k, c) => group([circle(-28, 0, 22, c), circle(0, -12, 30, c), circle(30, 0, 21, c), rect(-48, 0, 98, 21, c, {corner: 10})], {x: add(x, mul(9, 't')), y, sx: k, sy: k});
-const window2 = (x, y, w, h, c, frame) => [rect(x, y, w, h, frame, {corner: 5}), rect(x + 6, y + 6, w - 12, h - 12, c, {corner: 3}), rect(x + w / 2 - 2, y + 4, 4, h - 8, frame), rect(x + 4, y + h / 2 - 2, w - 8, 4, frame)];
-const hut = (x, y, k, wall, roof) => group([rect(-52, -74, 104, 76, wall), shape([[-68, -70], [0, -128], [68, -70]], roof), rect(-14, -42, 28, 44, '#7a4b32', {corner: 4}), rect(-42, -56, 20, 20, '#ffe9a8', {corner: 3}), rect(22, -56, 20, 20, '#ffe9a8', {corner: 3})], {x, y, sx: k, sy: k});
-
-// far shapes stand behind the horizon, near shapes stand on the floor line.
-const views = {
-  plain: () => ({}),
-  park: (s, h, f) => ({far: every(210, x => oval(x, h + 20, 150, 62, s.far)), near: [tree(490, h + 14, 1, s.leaf), tree(815, h + 18, 1.2, s.leaf), ...every(330, x => tree(x + 40, h + 10, .9, s.leaf), -2, 2).filter(n => Math.abs(n.x - 640) > 240)]}),
-  village: (s, h) => ({far: every(260, x => shape([[x - 170, h + 4], [x, h - 118], [x + 170, h + 4]], s.far)), near: [hut(505, h + 14, .95, '#f0dcb8', '#b5523b'), tree(805, h + 14, .95, s.leaf), ...every(150, (x, i) => rect(x - 75, h + 26 + (i & 1) * 10, 140, 7, blend(s.leaf, '#ffffff', .25), {corner: 3})), ...[250, 1010].map(x => hut(x, h + 12, .9, '#f0dcb8', '#b5523b'))]}),
-  forest: (s, h) => ({far: every(74, (x, i) => pine(x, h + 6, 1.05 + (Math.abs(i * 7) % 3) * .16, s.far), -9, 9), near: every(118, (x, i) => pine(x + (i < 0 ? -34 : 34), h + 22, 1.35, s.leaf), -5, 5).filter(n => Math.abs(n.x - 640) > 95)}),
-  mountain: (s, h) => ({far: every(230, (x, i) => { const y = h - 190 + (Math.abs(i) % 2) * 56; return [shape([[x - 190, h + 6], [x, y], [x + 190, h + 6]], blend(s.far, '#3a4660', (Math.abs(i) % 2) * .25)), shape([[x, y], [x + 42, y + 42], [x + 14, y + 34], [x - 12, y + 48], [x - 42, y + 42]], '#ffffff')]; }), near: [pine(478, h + 18, .9, s.leaf), pine(815, h + 20, 1, s.leaf)]}),
-  city: (s, h) => ({far: every(82, (x, i) => { const t = 120 + (Math.abs(i * 53) % 90); return [rect(x - 36, h + 6 - t, 70, t, blend(s.far, '#26325c', .18 + (Math.abs(i) % 3) * .16), {corner: 3}), rect(x - 25, 0, 11, 13, '#ffe08a', {repeat: Math.floor(t / 32), y: ['+', h + 20 - t, ['*', 'i', 27]], opacity: .85}), rect(x + 9, 0, 11, 13, '#ffe08a', {repeat: Math.floor(t / 32), y: ['+', h + 20 - t, ['*', 'i', 27]], opacity: .5})]; }, -8, 8), floor: '#8f94a8', near: every(120, x => rect(x - 30, h + 92, 62, 8, '#f3f1e6', {corner: 3}), -6, 6)}),
-  beach: (s, h) => ({far: [rect(0, h - 52, 1280, 80, s.sea), ...every(150, (x, i) => line([[-34, 0], [-17, -9, 17, 9, 34, 0]], '#ffffff', 4, {x: add(x + (i & 1) * 50, mul(9, sin(add(mul('t', 1.3), i)))), y: h - 26 + (Math.abs(i) % 2) * 20, opacity: .7}))], floor: '#f2d79a', near: [group([line([[0, 0], [8, -56, 2, -100, -20, -136]], '#a8764a', 13), ...[-2.6, -1.9, -1.1, -.3, .4].map(a => line([[-20, -136], [-20 + Math.cos(a) * 34, -136 + Math.sin(a) * 38, -20 + Math.cos(a) * 66, -132 + Math.sin(a) * 30, -20 + Math.cos(a) * 74, -110 + Math.sin(a) * 26]], s.leaf, 11))], {x: 812, y: h + 34})]}),
-  house: (s, h, f) => ({room: s.night ? '#5b4d77' : '#f4d9b0', floor: '#b98458', near: [...window2(462, h - 178, 92, 88, s.night ? '#25306a' : '#a9dcf5', '#ffffff'), rect(716, h - 164, 76, 58, '#d9785b', {corner: 4}), circle(754, h - 135, 17, '#ffe08a'), rect(724, h - 52, 104, 60, '#8d6bb0', {corner: 14}), rect(714, h - 24, 124, 36, '#7b5aa0', {corner: 12}), ...[210, 1010].map(x => rect(x, h - 130, 90, 138, '#a86c40', {corner: 5}))]}),
-  kitchen: (s, h) => ({room: s.night ? '#5a4a55' : '#fbe6c8', floor: '#c98f62', near: [rect(456, h - 156, 74, 164, '#dfeaf0', {corner: 8}), rect(456, h - 92, 74, 4, '#a9bcc8'), rect(517, h - 130, 6, 26, '#8fa3b0', {corner: 3}), rect(517, h - 76, 6, 30, '#8fa3b0', {corner: 3}),
-    rect(716, h - 52, 130, 62, '#e07a5f', {corner: 4}), rect(710, h - 60, 142, 12, '#fff4e2', {corner: 4}), rect(742, h - 84, 46, 25, '#5a6472', {corner: 5}), rect(784, h - 79, 26, 6, '#5a6472', {corner: 3}), rect(700, h - 178, 150, 48, '#e8967a', {corner: 5}), ...[210, 1010].map(x => rect(x, h - 60, 170, 68, '#e07a5f', {corner: 4}))]}),
-  villa: (s, h) => ({sky: s.night ? s.sky : ['#ff7f6b', '#ffd9a0'], floor: '#f1d3ae', far: [rect(436, h - 128, 176, 136, '#fff3e4'), rect(426, h - 140, 196, 15, '#e9b48c', {corner: 3}), ...[458, 520].map(x => rect(x, h - 88, 40, 92, '#ffb86b', {corner: 20})), ...[120, 960].flatMap(x => [rect(x, h - 128, 200, 136, '#fff3e4'), rect(x - 10, h - 140, 220, 15, '#e9b48c', {corner: 3})])],
-    near: [oval(760, h + 30, 150, 26, '#fff7ea'), oval(760, h + 30, 136, 20, '#45c4dd'), line([[690, h + 28], [715, h + 22, 740, h + 34, 765, h + 27]], '#d8f7ff', 3, {x: mul(7, sin(mul('t', 1.5)))}), group([line([[0, 0], [8, -50, 2, -90, -14, -124]], '#a8764a', 12), ...[-2.6, -1.9, -1.1, -.3, .4].map(q => line([[-14, -124], [-14 + Math.cos(q) * 32, -124 + Math.sin(q) * 36, -14 + Math.cos(q) * 60, -120 + Math.sin(q) * 28, -14 + Math.cos(q) * 68, -100 + Math.sin(q) * 24]], s.leaf, 10))], {x: 838, y: h + 8})]}),
-  egypt: (s, h) => ({sky: s.night ? s.sky : ['#f0a558', '#ffe8b8'], floor: '#e6bd78', far: [[330, 150], [560, 178], [800, 130], [1040, 165]].flatMap(([x, k]) => [shape([[x - k, h + 6], [x, h - k * .92], [x + k, h + 6]], '#d9a55c'), shape([[x + k * .22, h + 6], [x, h - k * .92], [x + k, h + 6]], '#b98243')]), near: [oval(500, h + 40, 90, 9, '#d3a45e'), oval(800, h + 66, 110, 10, '#d3a45e'), group([rect(-10, -92, 20, 96, '#5f9a5b', {corner: 10}), rect(-34, -62, 26, 12, '#5f9a5b', {corner: 6}), rect(-36, -84, 13, 34, '#5f9a5b', {corner: 6}), rect(10, -48, 24, 12, '#5f9a5b', {corner: 6}), rect(24, -72, 13, 34, '#5f9a5b', {corner: 6})], {x: 815, y: h + 16})]}),
-  ruins: (s, h) => ({sky: s.night ? s.sky : ['#6f7684', '#c9b79f'], floor: '#8a8378', far: every(96, (x, i) => { const k = 110 + (Math.abs(i * 47) % 80); return [shape([[x - 42, h + 6], [x - 42, h - k], [x - 22, h - k + 26], [x - 6, h - k - 8], [x + 12, h - k + 34], [x + 40, h - k + 14], [x + 40, h + 6]], blend('#5d606c', '#8a8378', (Math.abs(i) % 3) * .3)), rect(x - 26, h - k * .6, 14, 18, '#2f323b'), rect(x + 8, h - k * .42, 14, 18, '#2f323b')]; }, -7, 7), near: [shape([[452, h + 22], [470, h - 12], [500, h - 2], [528, h + 22]], '#6f6a62'), shape([[770, h + 26], [796, h - 6], [832, h + 4], [852, h + 26]], '#6f6a62'), line([[812, h + 6], [822, h - 52]], '#4a4038', 6), rect(790, h - 78, 62, 30, '#d9b44a', {corner: 3, rz: .12})]}),
-  school: (s, h) => ({room: s.night ? '#3f5a66' : '#e9efd8', floor: '#c69a68', near: [rect(486, h - 196, 308, 128, '#a87a4d', {corner: 6}), rect(495, h - 187, 290, 110, '#2f6b55', {corner: 3}), label('A B C', 566, h - 128, 40, '#f2f7ee'), label('1+2=3', 712, h - 128, 36, '#f7e08a'), ...[230, 1050].map(x => rect(x - 70, h - 150, 140, 158, '#b98a5c', {corner: 5}))]}),
-  office: (s, h) => ({room: s.night ? '#3a4568' : '#dfe7f0', floor: '#8c97ad', near: [...[452, 596, 740].flatMap(x => window2(x, h - 190, 100, 104, s.night ? '#1f2c5f' : '#9fd3f2', '#f8fbff')), rect(792, h - 30, 24, 40, '#d9785b', {corner: 4}), circle(804, h - 48, 24, s.leaf), ...[250, 1020].map(x => rect(x - 60, h - 120, 120, 128, '#b4bfd2', {corner: 4}))]}),
-  castle: (s, h) => ({far: [rect(500, h - 142, 280, 150, '#b7aecb'), ...[484, 604, 724].map((x, i) => rect(x, h - 190 - (i === 1 ? 46 : 0), 72, 200 + (i === 1 ? 46 : 0), '#a59bc0', {corner: 3})), ...[484, 604, 724].map((x, i) => shape([[x - 9, h - 188 - (i === 1 ? 46 : 0)], [x + 36, h - 252 - (i === 1 ? 46 : 0)], [x + 81, h - 188 - (i === 1 ? 46 : 0)]], '#c4506a')), shape([[608, h + 8], [608, h - 74, 672, h - 74, 672, h + 8]], '#6a4a3a'), ...every(230, x => pine(x, h + 8, 1.1, s.leaf)).filter(n => Math.abs(n.x - 640) > 200)], near: []}),
-  space: (s, h) => ({sky: ['#0b0b2a', '#3a2a72'], floor: '#a9a3bb', far: [circle(500, h - 176, 34, '#f2b872'), oval(500, h - 176, 60, 13, 'none', {stroke: '#ffe2b0', lineWidth: 6, rz: -.3}), circle(798, h - 214, 17, '#7fd0e8')], near: [oval(520, h + 52, 40, 9, '#8d87a3'), oval(770, h + 96, 54, 12, '#8d87a3'), oval(300, h + 70, 60, 13, '#8d87a3'), oval(1000, h + 60, 60, 13, '#8d87a3')], stars: true}),
-  shop: (s, h) => ({far: every(210, (x, i) => tree(x + 100, h + 4, .9, s.far)), near: [480, 800].flatMap((x, i) => [rect(x - 58, h - 40, 116, 52, '#b98458', {corner: 3}), rect(x - 54, h - 118, 6, 80, '#8a5a3b'), rect(x + 48, h - 118, 6, 80, '#8a5a3b'), ...[0, 1, 2, 3, 4].map(k => shape([[x - 65 + k * 26, h - 126], [x - 39 + k * 26, h - 126], [x - 39 + k * 26, h - 96], [x - 52 + k * 26, h - 86], [x - 65 + k * 26, h - 96]], k % 2 ? '#ffffff' : i ? '#3f9d8a' : '#e8503f')), ...[0, 1, 2, 3].map(k => circle(x - 38 + k * 25, h - 46, 12, ['#e8503f', '#f4b63f', '#7cc46b', '#f08a2c'][k]))])}),
-};
-
-export function backdrop(place, {look, night, style, floor}) {
-  const s = scenery(look, night), h = floor - 74, view = views[place](s, h, floor);
-  const theme = style.theme, sky = (theme?.sky ?? view.sky ?? s.sky).map(style.tint ?? (c => c)), room = view.room;
-  const stars = (night || view.stars) && !room;
-  const nodes = [rect(0, 0, 1280, 720, sky[0], {gradient: {line: [0, 0, 0, h + 40], stops: [[0, sky[0]], [1, sky[1]]]}})];
-  if (theme?.paper) nodes.push(...theme.paper());
-  const lit = [];
-  if (!room && place !== 'space' && !(theme?.empty)) {
-    if (style.grid) nodes.push(circle(640, h - 40, 128, theme.sun), ...[0, 1, 2, 3, 4].map(i => rect(500, h - 98 + i * 25, 280, 4 + i * 2.4, '#b9428f')));
-    else (style.id === 'siluet' ? nodes : lit).push(circle(night ? 552 : 742, 92, 32, style.id === 'siluet' ? '#fff3c4' : s.sun));
-    if (!night && !style.grid) lit.push(cloud(500, 96, .8, '#ffffff'), cloud(890, 70, 1, '#ffffff'), cloud(250, 110, 1, '#ffffff'));
-  }
-  if (stars) lit.push(...Array.from({length: 34}, (_, i) => circle(180 + (i * 197) % 930, 18 + (i * 83) % Math.max(60, h - 60), 1.6 + i % 3, '#ffffff', {opacity: add(.6, mul(.35, sin(add(mul('t', 2), i))))})));
-  if (room) lit.push(rect(0, 0, 1280, h + 12, room));
-  const ground = view.floor ?? s.ground;
-  const base = [rect(-20, h, 1320, 740 - h, s.night && !room && view.floor ? blend(ground, '#0f1436', .55) : ground), ...(room ? [rect(-20, h - 8, 1320, 12, blend(room, '#5a3b26', .45))] : [])];
-  // A neon floor grid that rolls toward the viewer.
-  const grid = style.grid ? [...Array.from({length: 23}, (_, i) => line([[640 + (i - 11) * 34, h], [640 + (i - 11) * 230, 720]], '#ff5fd2', 2, {opacity: .7})),
-    {type: 'rect', repeat: 9, x: 0, y: add(h, mul(320, ['pow', ['/', add('i', ['mod', mul('t', .8), 1]), 9], 2.1])), w: 1280, h: 2, color: '#ff5fd2', opacity: .7}] : [];
-  // Each scenery piece keeps its own finish so outlines overlap like cut shapes.
-  return [...nodes, ...style.finish([...lit, ...(view.far ?? []), ...base], 'scenery'), ...grid, ...style.finish(view.near ?? [], 'scenery')];
-}
-
-export function backdrop3d(place, {look, night, style, floor}) {
-  const s = scenery(look, night), {mass, block} = tools(style), view = views[place](s, 300, floor), tint = style.tint ?? (c => c), sky = (style.theme?.sky ?? view.sky ?? s.sky).map(tint), room = view.room;
-  const flat = [rect(0, 0, 1280, 720, sky[0], {gradient: {line: [0, 0, 0, 330], stops: [[0, sky[0]], [1, sky[1]]]}})];
-  if (night || view.stars) flat.push({type: 'particles', x: 160, y: 0, w: 960, h: 360, count: 120, radius: 2.2, speed: 0, color: '#ffffff', opacity: .85});
-  if (!room && place !== 'space') {
-    flat.push(circle(night ? 552 : 742, 92, 34, s.sun));
-    if (!night) flat.push(cloud(505, 100, .8, '#ffffff'), cloud(890, 74, 1, '#ffffff'));
-  }
-  const ground = view.floor ?? s.ground, nodes = [box(0, -.5, -8, 70, 1, 34, ground, {roughness: .95})];
-  const plant = (x, z, k, c = s.leaf) => group([mass(0, .35, 0, .22, .7, .22, '#8a5a3b'), mass(0, 1.15, 0, 1.15, 1.05, 1.15, c), mass(.1, 1.75, 0, .75, .6, .75, blend(c, '#ffffff', .12))], {x, z, sx: k, sy: k, sz: k});
-  const fir = (x, z, k, c = s.leaf) => group([mass(0, .2, 0, .2, .4, .2, '#7a5236'), ...[0, 1, 2].map(i => block ? mass(0, .6 + i * .5, 0, 1.2 - i * .35, .46, 1.2 - i * .35, i % 2 ? blend(c, '#ffffff', .1) : c) : {type: 'cone', y: .75 + i * .45, radius: .68 - i * .16, height: .85, color: c, roughness: .95})], {x, z, sx: k, sy: k, sz: k});
-  const home = (x, z, k, wall, roof) => group([box(0, .7, 0, 1.8, 1.4, 1.4, wall), ...(block ? [0, 1, 2].map(i => box(0, 1.5 + i * .22, 0, 2.1 - i * .6, .24, 1.7 - i * .3, roof)) : [{type: 'cone', y: 1.85, radius: 1.55, height: 1, color: roof, roughness: .95}]), box(0, .4, .72, .4, .8, .05, '#7a4b32'), box(-.6, .85, .72, .32, .32, .05, '#ffe9a8'), box(.6, .85, .72, .32, .32, .05, '#ffe9a8')], {x, z, sx: k, sy: k, sz: k});
-  const peak = (x, z, k, c) => group(block ? [0, 1, 2, 3].map(i => box(0, .5 + i, 0, 4.4 - i * 1.1, 1, 3 - i * .7, i === 3 ? '#ffffff' : c)) : [{type: 'cone', y: 2, radius: 2.5, height: 4, color: c, roughness: .95}, {type: 'cone', y: 3.5, radius: .66, height: 1.06, color: '#ffffff', roughness: .95}], {x, z, sx: k, sy: k, sz: k});
-  const add3 = {
-    park: () => [plant(-1.9, -3, 1.1), plant(2.1, -2.4, 1.2), plant(-5, -5, 1.4), plant(5.4, -4.4, 1.4), plant(.6, -8, 1.3)],
-    village: () => [home(-2.2, -4, 1, '#f0dcb8', '#b5523b'), plant(2.2, -3, 1.1), home(5.5, -6, 1.2, '#e8cfa6', '#8c5a3f'), plant(-6, -5, 1.4)],
-    forest: () => [-9, -6.5, -4.4, -2.6, 2.4, 4.2, 6.4, 9].flatMap((x, i) => [fir(x, -2.4 - (i % 3), 1.35)]).concat([-3, -1, 1, 3].map(x => fir(x, -7.5, 1.6, s.far))),
-    mountain: () => [peak(-3.4, -13, 1.3, s.far), peak(3.6, -14, 1.55, blend(s.far, '#3a4660', .2)), peak(0, -18, 2, s.far), fir(-2.1, -2.6, 1), fir(2.3, -2.8, 1.1)],
-    city: () => [-8, -5.8, -3.8, -1.9, 0, 1.9, 3.8, 5.8, 8].flatMap((x, i) => { const t = 2.6 + (i * 53 % 7) * .32; return [box(x, t / 2, -7 - (i % 2), 1.6, t, 1.4, blend(s.far, '#26325c', .15 + (i % 3) * .16)), {type: 'box', x: x - .35, z: -6.27 - (i % 2), w: .3, h: .32, d: .04, repeat: 3, y: ['+', .7, ['*', 'i', .62]], color: '#ffe08a', unlit: true}, {type: 'box', x: x + .35, z: -6.27 - (i % 2), w: .3, h: .32, d: .04, repeat: 3, y: ['+', .7, ['*', 'i', .62]], color: '#ffe08a', unlit: true}]; }),
-    beach: () => [box(0, .01, -13, 70, .04, 18, s.sea, {roughness: .3}), group([mass(0, .8, 0, .2, 1.7, .2, '#a8764a', {rz: .12}), ...[0, 1, 2, 3, 4].map(i => mass(Math.cos(i * tau / 5) * .5, 1.72, Math.sin(i * tau / 5) * .5, 1.1, .1, .3, s.leaf, {ry: -i * tau / 5, rz: -.3}))], {x: 2, z: -2.4, sx: 1.25, sy: 1.25, sz: 1.25})],
-    castle: () => [box(0, 1.2, -7, 5, 2.4, 1.2, '#b7aecb'), ...[-2.5, 0, 2.5].flatMap((x, i) => { const t = i === 1 ? 4.2 : 3.4; return [block ? box(x, t / 2, -6.7, 1.2, t, 1.2, '#a59bc0') : {type: 'cylinder', x, y: t / 2, z: -6.7, radius: .62, top: .62, height: t, color: '#a59bc0', roughness: .95}, {type: 'cone', x, y: t + .5, z: -6.7, radius: .95, height: 1.1, color: '#c4506a', roughness: .95}]; }), box(0, .7, -6.05, .8, 1.4, .1, '#6a4a3a')],
-    space: () => [mass(-2.6, 4.6, -11, 1.5, 1.5, 1.5, '#f2b872'), {type: 'torus', x: -2.6, y: 4.6, z: -11, radius: 1.3, tube: .1, rx: 1.3, color: '#ffe2b0'}, mass(2.6, 5.2, -12, .8, .8, .8, '#7fd0e8'), ...[[-2, -2.4, 1], [2.2, -3, 1.3], [-4.6, -4, 1.7], [5, -5, 1.6]].map(([x, z, k]) => mass(x, .02, z, k, .16, k * .7, '#8d87a3'))],
-    shop: () => [-2.2, 2.2].flatMap((x, i) => [box(x, .35, -2.6, 1.6, .7, .8, '#b98458'), box(x - .7, 1, -2.6, .08, 1.4, .08, '#8a5a3b'), box(x + .7, 1, -2.6, .08, 1.4, .08, '#8a5a3b'), ...[0, 1, 2, 3].map(k => box(x - .66 + k * .44, 1.75, -2.5, .44, .12, 1.2, k % 2 ? '#ffffff' : i ? '#3f9d8a' : '#e8503f', {rx: .2})), ...[0, 1, 2].map(k => mass(x - .45 + k * .45, .82, -2.45, .28, .28, .28, ['#e8503f', '#f4b63f', '#7cc46b'][k]))]).concat([plant(-5, -6, 1.3), plant(5, -6, 1.3), plant(0, -7, 1.2)]),
-    house: () => [box(-2, 2.5, -2.92, 1.15, 1.15, .08, '#ffffff'), box(-2, 2.5, -2.88, .95, .95, .08, s.night ? '#25306a' : '#a9dcf5', {unlit: true}), box(1.7, 2.7, -2.9, .9, .7, .08, '#d9785b'), mass(2, .4, -2.2, 1.7, .5, .9, '#7b5aa0'), mass(2, .85, -2.55, 1.7, .9, .3, '#8d6bb0')],
-    kitchen: () => [box(-2.1, 1.35, -2.5, 1, 2.7, .8, '#dfeaf0', {roughness: .35}), box(-2.1, 1.5, -2.08, 1.02, .04, .02, '#a9bcc8'), box(-1.72, 1.9, -2.05, .07, .45, .06, '#8fa3b0'), box(1.9, .5, -2.4, 2.2, 1, .9, '#e07a5f'), box(1.9, 1.04, -2.4, 2.35, .1, 1, '#fff4e2'), mass(1.7, 1.24, -2.35, .55, .3, .5, '#5a6472'), box(1.9, 2.9, -2.75, 2.2, .75, .4, '#e8967a')],
-    villa: () => [box(-2.9, 1.5, -6, 3.6, 3, 1.6, '#fff3e4'), box(-2.9, 3.1, -6, 4, .22, 2, '#e9b48c'), ...[-3.6, -2.3].map(x => box(x, 1.1, -5.17, .75, 1.9, .06, '#ffb86b', {unlit: true})), box(2.3, .02, -3.2, 4, .06, 2.6, '#fff7ea'), box(2.3, .05, -3.2, 3.6, .06, 2.2, '#45c4dd', {roughness: .12}), group([mass(0, .8, 0, .2, 1.7, .2, '#a8764a', {rz: .12}), ...[0, 1, 2, 3, 4].map(i => mass(Math.cos(i * tau / 5) * .5, 1.72, Math.sin(i * tau / 5) * .5, 1.1, .1, .3, s.leaf, {ry: -i * tau / 5, rz: -.3}))], {x: 2.5, z: -5.2, sx: 1.5, sy: 1.5, sz: 1.5}), mass(1.6, .18, -2.6, .7, .22, .7, '#ff6f91')],
-    egypt: () => [[-4.2, -13, 5], [2.6, -14, 6.4], [8.6, -17, 6]].map(([x, z, k]) => ({type: 'cylinder', x, z, y: k * .42, height: k * .84, radius: k * .72, top: .01, ry: .5, color: '#d9a55c', roughness: 1})).concat([mass(2.3, .55, -2.6, .3, 1.2, .3, '#5f9a5b'), mass(2, .72, -2.6, .42, .16, .16, '#5f9a5b'), mass(2.6, .52, -2.6, .42, .16, .16, '#5f9a5b'), mass(-2.4, .02, -2.6, 2, .22, 1, '#d3a45e')]),
-    ruins: () => [-7.5, -5, -2.8, -.6, 1.7, 3.9, 6.4].flatMap((x, i) => { const k = 2 + (i * 47 % 7) * .3, q = blend('#5d606c', '#8a8378', (i % 3) * .3); return [box(x, k / 2, -7 - (i % 2), 1.7, k, 1.3, q), box(x - .4, k + .3, -7 - (i % 2), .7, .8, 1.2, q, {rz: .12}), box(x - .3, k * .6, -6.3 - (i % 2), .3, .4, .05, '#2f323b'), box(x + .4, k * .4, -6.3 - (i % 2), .3, .4, .05, '#2f323b')]; }).concat([mass(-2.1, .15, -2.4, 1.1, .5, .7, '#6f6a62', {rz: .2}), mass(2.2, .15, -2.6, 1.2, .55, .8, '#6f6a62', {rz: -.2}), box(2.1, .9, -2.7, .08, 1.5, .08, '#4a4038', {rz: -.12}), box(2.2, 1.55, -2.66, .95, .5, .06, '#d9b44a', {rz: -.12})]),
-    school: () => [box(0, 2.6, -2.92, 4, 1.6, .08, '#a87a4d'), box(0, 2.6, -2.87, 3.75, 1.4, .08, '#2f6b55'), ...[-1.2, -.3, .7].map((x, i) => box(x, 2.7 - (i & 1) * .2, -2.81, .6, .06, .02, '#f2f7ee', {unlit: true})), box(1.9, .45, -2.3, .9, .9, .6, '#b98a5c')],
-    office: () => [...[-2.4, 0, 2.4].flatMap(x => [box(x, 2.5, -2.92, 1.7, 1.5, .08, '#f8fbff'), box(x, 2.5, -2.88, 1.5, 1.3, .08, s.night ? '#1f2c5f' : '#9fd3f2', {unlit: true})]), mass(2.2, .3, -2.3, .45, .6, .45, '#d9785b'), mass(2.2, .95, -2.3, .9, .9, .9, s.leaf)],
-    plain: () => [],
-  };
-  if (room) nodes.push(box(0, 4, -3.2, 40, 9, .4, room, {roughness: 1}));
-  nodes.push(...add3[place]());
-  // A tinted style colours its whole world, not only the sky.
-  return {flat: style.tint ? walk(flat, tinted(tint)) : flat, nodes: style.tint ? walk(nodes, tinted(tint)) : nodes, night: !!s.night};
+  return [group(style.finish([emote(p.emote, dark, style.bright ?? '#5a63d8')], 'mark'), {x: centred.has(p.emote) ? x + size * 50 : x + dir * Math.min(k * (p.lying ? 84 : 66), reach) * (p.lying ? -1 : 1), y: Math.max(64, floor + k * (p.lying ? -90 : k > size ? -205 : -238)), sx: size, sy: size, opacity: min(1, mul(9, 'u'))})];
 }
 
 // Finishes --------------------------------------------------------------------
-const walk = (nodes, change) => nodes.flatMap(n => n.children ? [{...n, children: walk(n.children, change)}] : change(n));
-const tinted = map => n => {
+export const walk = (nodes, change) => nodes.flatMap(n => n.children ? [{...n, children: walk(n.children, change)}] : change(n));
+export const tinted = map => n => {
   const {gradient, ...rest} = n;
   return [{...rest, ...(n.color && n.color !== 'none' ? {color: map(n.color)} : {}), ...(n.stroke ? {stroke: map(n.stroke)} : {}),
     ...(gradient ? {gradient: {...gradient, stops: gradient.stops.map(([at, c]) => [at, map(c.slice(0, 7)) + c.slice(7)])}} : {})}];
@@ -598,25 +505,24 @@ const cut = nodes => {
   return [group(edge('#6b5a4c'), {x: 5, y: 6, opacity: 1}), ...edge('#fffaf0'), ...nodes];
 };
 const ruled = () => [...Array.from({length: 15}, (_, i) => rect(0, 30 + i * 48, 1280, 2, '#bcd4ea', {opacity: .8})), rect(470, 0, 3, 720, '#f0a7a7', {opacity: .8})];
-const dots = color => () => [0, 6].map(row => circle(0, 0, 3.4, color, {repeat: 252, x: ['+', 10, ['*', 30, ['mod', 'i', 42]]],
-  y: ['+', 14 + row * 26, ['+', ['*', 26, ['floor', ['/', 'i', 42]]], ['*', 13, ['mod', 'i', 2]]]], opacity: .35}));
+const dots = color => half => [circle(0, 0, half / 58, color, {repeat: 216, x: ['+', 640 - half, ['*', half / 9, ['mod', 'i', 18]]], y: ['+', 12, ['+', ['*', half / 8, ['floor', ['/', 'i', 18]]], ['*', half / 16, ['mod', 'i', 2]]]], opacity: .35})];
 const board = () => [rect(0, 0, 1280, 720, '#24483c'), ...Array.from({length: 9}, (_, i) => oval(200 + i * 113, 90 + (i * 197) % 560, 150, 34, '#ffffff', {opacity: .035, rz: -.25}))];
 
 const white = {color: '#ffffff', shade: '#05040f'};
 export const styles = [
-  {id: 'kosmik', name: 'Kosmik', about: 'Gaya bawaan TARANOXA dengan langit bintang.', figure: 'solid', look: 'twilight', words: white},
-  {id: 'kartun', name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},
+  {id: 'kosmik', depth: true, name: 'Kosmik', about: 'Gaya bawaan TARANOXA dengan langit bintang.', figure: 'solid', look: 'twilight', words: white},
+  {id: 'kartun', depth: true, name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},
   {id: 'stickman', sketch: true, name: 'Stickman', about: 'Orang garis di kertas buku tulis.', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#26262e', boil: true, shadow: '#26262e',
     theme: {sky: ['#fffdf5', '#fbf6e6'], paper: ruled, empty: true}, scenery: hollow('#fffdf5', c => blend(c, '#5b6070', .55)), words: {color: '#26262e', accent: '#e0452f', shade: '#fffdf5'}},
   {id: 'balok', name: 'Balok', about: 'Tokoh dan dunia dari balok 3D.', figure: 'box', look: 'jade', words: white},
   {id: 'piksel', name: 'Piksel', about: 'Permainan retro dengan kotak piksel.', figure: 'solid', look: 'jade', pixel: 4, step: 10, all: inked('#1d1a2b', 4), words: {...white, family: 'mono'}},
   {id: 'retro', name: 'Konsol hijau', about: 'Empat warna hijau seperti konsol genggam lama.', figure: 'solid', look: 'jade', pixel: 5, step: 8, all: n => inked('#0f380f', 4)(n).flatMap(tinted(green)), tint: green, bright: '#0f380f', words: {color: '#eaf5b0', accent: '#ffffff', shade: '#0f380f', family: 'mono'}},
-  {id: 'kertas', name: 'Guntingan kertas', about: 'Potongan kertas berlapis yang bergerak patah-patah.', figure: 'solid', look: 'ochre', step: 12, wrap: cut, words: white},
+  {id: 'kertas', depth: true, name: 'Guntingan kertas', about: 'Potongan kertas berlapis yang bergerak patah-patah.', figure: 'solid', look: 'ochre', step: 12, wrap: cut, words: white},
   {id: 'komik', name: 'Komik', about: 'Garis tinta tebal dan titik cetak.', figure: 'solid', look: 'jade', ink: '#17141d', all: inked('#17141d', 4), theme: {sky: ['#ffd23f', '#fff3b8'], paper: dots('#f0862f')}, words: {...white, accent: '#ffd23f', shade: '#17141d'}},
   {id: 'manga', name: 'Manga', about: 'Hitam putih dengan raster.', figure: 'solid', look: 'polar', ink: '#111111', all: n => inked('#111111', 4)(n).flatMap(tinted(gray)), tint: gray, theme: {sky: ['#ffffff', '#f1f1ee'], paper: dots('#9a9a9a')}, words: {...white, accent: '#ffffff', shade: '#111111'}},
   {id: 'neon', name: 'Neon', about: 'Garis lampu menyala di malam gelap.', figure: 'line', look: 'twilight', blank: '#0d0922', ink: '#e8f1ff', shadow: false, bright: '#ff7ad9', all: hollow('#0d0922', vivid, true), theme: {sky: ['#080516', '#1b0f3d']}, words: {...white, accent: '#5ff0ff'}},
   {id: 'kapur', name: 'Papan tulis', about: 'Coretan kapur, cocok untuk penjelasan.', figure: 'line', look: 'jade', blank: '#24483c', ink: '#f4f4ea', boil: true, shadow: false, bright: '#ffe08a', all: hollow('#24483c', chalk), theme: {sky: ['#24483c', '#24483c'], paper: board, empty: true}, words: {color: '#f7f7ee', accent: '#ffe08a', shade: '#1c3a30'}},
-  {id: 'siluet', name: 'Siluet wayang', about: 'Bayangan gelap di depan layar keemasan.', figure: 'solid', look: 'ochre', shadow: false, bright: '#ffd589', scenery: tinted(tone), all: n => n.type === 'text' ? [n] : !drawable(n) ? [n] : n.color === 'none' ? n.lineWidth >= 8 ? [{...n, stroke: '#ffb45a', lineWidth: n.lineWidth + 2.6}, {...n, stroke: '#1a0d12'}] : [{...n, stroke: '#ffb45a'}] : [{...n, color: '#1a0d12', stroke: '#ffb45a', lineWidth: 1.6}],
+  {id: 'siluet', depth: true, name: 'Siluet wayang', about: 'Bayangan gelap di depan layar keemasan.', figure: 'solid', look: 'ochre', shadow: false, bright: '#ffd589', screen: '#f0913a', scenery: tinted(tone), all: n => n.type === 'text' ? [n] : !drawable(n) ? [n] : n.color === 'none' ? n.lineWidth >= 8 ? [{...n, stroke: '#ffb45a', lineWidth: n.lineWidth + 2.6}, {...n, stroke: '#1a0d12'}] : [{...n, stroke: '#ffb45a'}] : [{...n, color: '#1a0d12', stroke: '#ffb45a', lineWidth: 1.6}],
     theme: {sky: ['#b4431f', '#ffcf6e']}, words: {...white, accent: '#ffcf6e', shade: '#1a0d12'}},
   {id: 'tanahliat', name: 'Tanah liat', about: 'Tokoh 3D bulat, gerak ala stop motion.', figure: 'soft', look: 'ochre', step: 12, words: white},
   {id: 'kartun3d', name: 'Kartun 3D', about: 'Tokoh 3D mengilap dengan cahaya lembut, cocok untuk drama buah.', figure: 'soft', look: 'jade', rough: .42, render: 'cinematic', words: white},
@@ -624,8 +530,8 @@ export const styles = [
   {id: 'polos', name: 'Stickman polos', about: 'Garis sederhana di latar putih, untuk cerita bersambung "Hari 1".', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#1b1b20', boil: true, sketch: true, shadow: '#1b1b20',
     theme: {sky: ['#ffffff', '#ffffff'], empty: true}, scenery: hollow('#ffffff', c => blend(c, '#a9adb8', .72)), words: {color: '#1b1b20', accent: '#d8352a', shade: '#ffffff'}},
   {id: 'cctv', name: 'Kamera CCTV', about: 'Rekaman malam hitam putih dengan jam dan bintik.', figure: 'soft', look: 'polar', dark: true, overlay: 'cctv', bright: '#dfeee2', tint: c => { const v = luma(c); return hex([46 + v * 150, 54 + v * 164, 48 + v * 152]); }, light: 1.9, lens: {grain: .5, saturation: 0, vignette: .5}, all: tinted(gray), words: {...white, accent: '#c9f7d2', shade: '#060a07', family: 'mono'}},
-  {id: 'kaset', name: 'Kaset 80-an', about: 'Senja neon, lantai kisi, dan garis pita video.', figure: 'solid', look: 'twilight', overlay: 'vhs', grid: true, bright: '#5ff0ff', scenery: tinted(c => blend(c, '#4a1a86', .62)), theme: {sky: ['#2b1055', '#ff5fa2'], sun: '#ffd45e'}, words: {...white, accent: '#5ff0ff', shade: '#14062e'}},
-  {id: 'horor', name: 'Horor', about: 'Gelap dan pucat, hanya merah yang menyala.', figure: 'solid', look: 'polar', dark: true, bright: '#e03a3a', all: n => inked('#07080c', 3.4)(n).flatMap(tinted(dread)), tint: dread, theme: {sky: ['#0a0e18', '#4a5466']}, words: {...white, accent: '#ff4a3d', shade: '#05060a', family: 'serif'}},
+  {id: 'kaset', depth: true, name: 'Kaset 80-an', about: 'Senja neon, lantai kisi, dan garis pita video.', figure: 'solid', look: 'twilight', overlay: 'vhs', grid: true, bright: '#5ff0ff', scenery: tinted(c => blend(c, '#4a1a86', .62)), theme: {sky: ['#2b1055', '#ff5fa2'], sun: '#ffd45e'}, words: {...white, accent: '#5ff0ff', shade: '#14062e'}},
+  {id: 'horor', depth: true, name: 'Horor', about: 'Gelap dan pucat, hanya merah yang menyala.', figure: 'solid', look: 'polar', dark: true, bright: '#e03a3a', all: n => inked('#07080c', 3.4)(n).flatMap(tinted(dread)), tint: dread, theme: {sky: ['#0a0e18', '#4a5466']}, words: {...white, accent: '#ff4a3d', shade: '#05060a', family: 'serif'}},
 ].map(style => {
   const paint = style.all ?? (n => [n]);
   return {...style, spatial: ['box', 'soft'].includes(style.figure), finish: (nodes, part) => {
@@ -655,7 +561,7 @@ export function badge({format, step, steps, day}, style) {
     pov: () => [plate(96, 42), say('POV', 113, 28)],
     episode: () => step === steps && steps > 1 ? [plate(204, 40), say('BERSAMBUNG…', 110, 23)] : [plate(148, 40), say('BAGIAN 1', 110, 24)],
   };
-  return style.finish([group(parts[format](), {opacity: min(1, mul(9, 'u'))})], 'mark');
+  return style.finish(parts[format](), 'mark');
 }
 // Camera marks belong to a look, so a recorded style never reads as real footage of an event.
 export function recording(style, step) {
