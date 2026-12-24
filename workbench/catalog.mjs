@@ -21,6 +21,8 @@ import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
 import {compose,storyboard} from './narration.mjs';
 import {actions,characters,persona,places,readCast,times,weathers} from './cast.mjs';
 import {joins,moves,shots} from './shots.mjs';
+import {moods} from './acting.mjs';
+import {soundtrack,toPCM} from './soundtrack.mjs';
 import {formats,styles,styleOf} from './styles.mjs';
 import {stories} from './stories.mjs';
 import * as Film from './film.mjs';
@@ -121,32 +123,32 @@ export function catalog(root,register,launch,config){
     if(refs.length+board.scenes.length>32)throw Error('Lini masa maksimal 32 klip.');
     const lib=new SceneLibrary(dir,{create:!p});
     try{
-      for(const {scene,caption,frames,dissolve,via,made} of board.scenes){
+      for(const {scene,caption,frames,inset,dissolve,via,made} of board.scenes){
         const saved=await lib.generate(key(),scene);
         rows.push([saved.ref,made]);
-        book.shots.push({caption:caption.slice(0,64),cut:{in:0,out:frames,dissolve:refs.length?dissolve:0,...(via&&refs.length?{via}:{})}});
+        book.shots.push({caption:(caption||'(hening)').slice(0,64),cut:{in:inset,out:inset+frames,dissolve:refs.length?dissolve:0,...(via&&refs.length?{via}:{})}});
         refs.push(saved.ref);
       }
       await compileProject(lib,planProject(lib,refs,book));
     }finally{lib.close()}
     if(!p)db.prepare('INSERT INTO projects VALUES(?,?,?,0)').run(id,board.title,'[]');
     // Earlier scenes are already listed, and some have no caption to bind.
-    refs.slice(p?.refs.length??0).forEach((ref,i)=>remember(id,ref,board.scenes[i].caption.slice(0,64)));
+    refs.slice(p?.refs.length??0).forEach((ref,i)=>remember(id,ref,(board.scenes[i].caption||'(hening)').slice(0,64)));
     rows.forEach(([ref,made])=>stage(id,ref,made));
     commit(p??{id,title:board.title,refs:[],rev:0},refs,book);
     return {id};
   }
   async function action(q,upload){
     if(q.op==='narrate')return narrate(q);
-    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look})=>({id,name,about,look})),actions,places,times,weathers,shots,moves,joins,stories,formats,personas:personas(),
+    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look})=>({id,name,about,look})),actions,places,times,weathers,moods,shots,moves,joins,stories,formats,personas:personas(),
       characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
     if(q.op==='castPreview'){
       // Small sample scenes that the page draws itself as pictures for its pickers.
       const {look}=styleOf(q.style);
       if(!Array.isArray(q.people)||q.people.length>48)throw Error('Terlalu banyak karakter.');
-      return {scenes:q.people.map(entry=>compose('.',{ratio:'1:1',seconds:1,seed:5,style:q.style,look:q.look??look,place:'plain',shot:'stage',actors:[{...persona(entry),action:'idle'}]}).scene)};
+      return {scenes:q.people.map(entry=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:q.style,look:q.look??look,place:'plain',shot:'stage',actors:[{...persona(entry),action:'idle'}]}).scene)};
     }
-    if(q.op==='stylePreview')return {scenes:styles.map(({id,look})=>compose('.',{ratio:'1:1',seconds:1,seed:5,style:id,look,place:id==='kosmik'?'space':'park',shot:'stage',
+    if(q.op==='stylePreview')return {scenes:styles.map(({id,look})=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:id,look,place:id==='kosmik'?'space':'park',shot:'stage',
       actors:[{...persona('boy'),action:'wave'},{...persona('cat'),action:'cheer'}]}).scene)};
     if(q.op==='savePersona'){
       const saved=persona(q.persona),list=personas();
@@ -502,8 +504,12 @@ export function catalog(root,register,launch,config){
           const plan=planProject(lib,p.refs,book);
           const compiled=await compileProject(lib,plan);
           if(compiled.shots.some(s=>!s.scene.graph))throw Error('Kartu PNG belum bisa diekspor di sini. Pakai Studio klasik.');
+          // The sound follows the same shots, so it is made from the compiled cut.
+          const wanted=Object.fromEntries(['music','ambience','voices'].map(k=>[k,q.sound===true?k!=='voices':!!q.sound?.[k]]));
+          const clips=compiled.shots.map((s,i)=>({start:s.start,length:s.end-s.start,inset:s.in,via:s.via,dissolve:s.dissolve??0,made:staged(pid,s.ref)??{},text:book.shots[i].caption??''}));
+          const track=Object.values(wanted).some(Boolean)?async()=>Buffer.from(toPCM(await soundtrack(clips,{...wanted,pause:()=>new Promise(setImmediate)}))):undefined;
           return jobs.submit(pid,dir,output(pid),plan,compiled.total,{height:720,fps:30,quality:'Balanced',
-            sound:q.sound?'pad':'silent',volume:18,surface:{width:surface[0],height:surface[1]}},undefined,p.rev);
+            sound:track?'film':'silent',volume:18,surface:{width:surface[0],height:surface[1]}},undefined,p.rev,track);
         }
         case 'project':return {...p,book:journal(p),shots:p.refs.map(ref=>{
           const {id,scene}=get(ref);

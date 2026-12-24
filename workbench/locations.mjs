@@ -164,7 +164,14 @@ export function weatherOf(kind) {
 }
 
 // The scene around the cast: planes with depth, light and movement.
+// A street is described once and only read after that.
+const known = new Map();
 export function locate(place, {look, time}) {
+  const key = [place, look, time].join();
+  if (!known.has(key)) { if (known.size > 40) known.delete(known.keys().next().value); known.set(key, describe(place, {look, time})); }
+  return known.get(key);
+}
+function describe(place, {look, time}) {
   const s = lightOf(look, time), made = (outdoors[place] ?? indoors[place])(s), room = made.room;
   return {s, room, sky: made.sky ?? s.sky, starry: made.starry || s.night && !room, floor: made.floor ? s.night && !room ? blend(made.floor, '#101a48', .5) : made.floor : s.ground, low: made.low,
     far: made.far ?? [], mid: made.mid ?? [], set: made.set ?? [], ground: made.ground ?? [], front: made.front ?? [], beams: made.beams, lamps: made.lamps ? row(380, x => prop(x, 180, hanging('#4a5570', s.night))) : [], air: airborne(made.air, s)};

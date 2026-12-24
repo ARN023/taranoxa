@@ -2,8 +2,12 @@
 
 ## Unreleased
 
-- Add nineteen studio styles, 48 reusable characters with 24 actions and 17 places, 35 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
-- Film studio stories in shots: nine shot sizes, eight camera moves, ten kinds of cut, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
+- Add nineteen studio styles, 48 reusable characters with 25 actions and 17 places, 41 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
+- Film studio stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
+- Give studio characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, lighting and colour that follow the feeling, and fourteen smoother transitions that keep both shots moving.
+- Add generated sound to the studio: a score, the air of each place, effects in time with the picture, and an optional wordless voice.
+- Draw full-size studio exports on up to three pages at once. Output is identical to a single page.
+- Add shade, mix and animated blur to graph layers, and roll to cameras.
 - Add an optional pixel size or blur on graph layers, outlined text, and named transitions between project shots.
 - Add a studio that the launcher now opens: narration becomes editable scenes matched by Indonesian and English keywords, with a timeline for trim, split, reorder, dissolve and undo, lens and easing controls, templates, and full-size MP4 export. The classic Workshop remains at Studio klasik.
 - Bundle Space Grotesk and Plus Jakarta Sans under SIL OFL 1.1. The license audit now also accepts a package notice that names its copyright holder when no separate upstream OFL file is kept.

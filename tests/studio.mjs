@@ -43,9 +43,10 @@ try {
   const first = await pixels();
   await shot('editor');
 
-  // Playback advances and can be paused.
+  // Playback advances with its sound and can be paused.
   await page.locator('#play').click();
   await page.waitForFunction(() => Number(document.querySelector('#scrub').value) > 70);
+  assert.equal(await page.locator('#toast.bad').count(), 0);
   await page.locator('#play').click();
 
   // Lens and easing create new scene revisions that can be undone.
@@ -102,7 +103,7 @@ try {
   const ends = await page.evaluate(() => {
     const make = color => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 90, 160); return c; };
     const at = (via, p) => { const c = make('#ff0000'); window.Taranoxa.mixFrame(c, make('#0000ff'), p, via); const [r,, b] = c.getContext('2d').getImageData(45, 70, 1, 1).data; return [r, b]; };
-    return ['whip', 'slide', 'wipe', 'zoom', 'flash', 'black', 'iris', 'glitch', undefined].map(via => [via, at(via, .004), at(via, .996)]);
+    return ['blend', 'focus', 'light', 'pass', 'ink', 'whip', 'rise', 'zoom', 'slide', 'wipe', 'iris', 'flash', 'black', 'glitch', undefined].map(via => [via, at(via, .0004), at(via, .9996)]);
   });
   for (const [via, [r0, b0], [r1, b1]] of ends) assert(r0 > 200 && b0 < 60 && b1 > 200 && r1 < 60, via + ' ' + [r0, b0, r1, b1]);
 
@@ -166,7 +167,7 @@ try {
   }
   assert.match(await total(), /2\.0 dtk/);
   await act('[data-act="export"]');
-  await page.locator('#sound').check();
+  await page.locator('#sheet [data-sound="voices"]').check();
   await act('[data-act="render"]');
   await page.locator('[data-act="download"]').waitFor({timeout: 480000});
   await shot('export');
@@ -205,6 +206,7 @@ try {
   await act('.tabs [data-arg="actor"]');
   assert.equal(await page.locator('[data-stage="action:0"]').inputValue(), 'dance');
   assert.equal(await page.locator('[data-stage="format"]').inputValue(), 'survive');
+  assert.equal(await page.locator('[data-stage="mood:0"]').inputValue(), 'happy');
   await page.locator('#scrub').fill('100');
   const drawn = await pixels();
   await act('.tabs [data-arg="camera"]');

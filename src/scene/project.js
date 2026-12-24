@@ -42,7 +42,7 @@ export async function compileProject(library, input) {
       throw new Error('Invalid overlap in shot ' + index + '. Keep at least one solo frame per shot');
     }
     const dissolve=shot.dissolve??0;
-    if(!Number.isInteger(dissolve)||dissolve<0||dissolve>12||dissolve&&(!previous||overlap||previous.overlap||
+    if(!Number.isInteger(dissolve)||dissolve<0||dissolve>(shot.via?15:12)||dissolve&&(!previous||overlap||previous.overlap||
        dissolve+(previous.dissolve??0)>previous.out-previous.in||dissolve>out-from)||previous?.dissolve&&overlap)
       throw Error('Invalid dissolve');
     if(shot.via!==undefined&&(!dissolve||!transitions.includes(shot.via)))throw Error('Invalid transition');
@@ -83,7 +83,7 @@ export function sourcesAt(plan, frame) {
     if(alpha===undefined)continue;
     const prev=plan.shots[s.index-1];
     return [prev,s].map(({index,scene,visual,start,in:from,out},j)=>({
-      index,scene,visual,frame:Math.min(out-1,Math.max(from,from+frame-start)),alpha:j?alpha:1,...j&&s.via?{via:s.via}:{}
+      index,scene,visual,frame:s.via?Math.min(scene.params.seconds*video.fps-1,Math.max(0,from+frame-start)):Math.min(out-1,Math.max(from,from+frame-start)),alpha:j?alpha:1,...j&&s.via?{via:s.via}:{}
     }));
   }
   return plan.shots.filter(s => frame >= s.start && frame < s.end).map(s => {

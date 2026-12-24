@@ -2,15 +2,12 @@
 // action in any style. All shapes here are original and drawn from graph primitives.
 import {lookOf} from './cast.mjs';
 import {blend} from './locations.mjs';
+import {add, max, min, mul, pose, sin, sub} from './acting.mjs';
+export {pose};
 
 const num = Number.isFinite, tau = Math.PI * 2;
-// Constant folding keeps saved scenes small.
-const add = (a, b) => num(a) && num(b) ? a + b : a === 0 ? b : b === 0 ? a : ['+', a, b];
-const sub = (a, b) => num(a) && num(b) ? a - b : b === 0 ? a : ['-', a, b];
-const mul = (a, b) => num(a) && num(b) ? a * b : a === 0 || b === 0 ? 0 : a === 1 ? b : b === 1 ? a : ['*', a, b];
-const neg = a => num(a) ? -a : ['neg', a];
-const sin = a => num(a) ? Math.sin(a) : ['sin', a], cos = a => num(a) ? Math.cos(a) : ['cos', a];
-const abs = a => ['abs', a], max = (a, b) => ['max', a, b], min = (a, b) => ['min', a, b];
+const cos = a => num(a) ? Math.cos(a) : ['cos', a], neg = a => num(a) ? -a : ['neg', a], abs = a => ['abs', a];
+const between = (a, lo = 0, hi = 1) => num(a) ? Math.min(hi, Math.max(lo, a)) : min(hi, max(lo, a));
 
 const circle = (x, y, radius, color, more = {}) => ({type: 'circle', x, y, radius, color, ...more});
 const oval = (x, y, rx, ry, color, more = {}) => ({type: 'circle', x, y, radius: rx, sy: ry / rx, color, ...more});
@@ -25,53 +22,6 @@ const hex = list => '#' + list.map(v => Math.round(Math.min(255, Math.max(0, v))
 export {blend};
 const luma = c => { const [r, g, b] = channels(c); return (r * .3 + g * .59 + b * .11) / 255; };
 const dark = '#241c22';
-
-// Poses ---------------------------------------------------------------------
-// Limbs are [swing forward, out from the body, bend, bend outward] in radians.
-// time is a binding, so a style can step it for stop motion.
-export function pose(action, phase = 0) {
-  const wave = (speed, shift = 0) => sin(add(mul('beat', speed), shift + phase));
-  const rest = {armL: [.05, .14, .15], armR: [.05, .14, .15], legL: [0, .06, 0], legR: [0, .06, 0], x: 0, up: 0,
-    lean: mul(.02, wave(1.8)), nod: mul(.03, wave(1.3)), roll: 0, mouth: 'smile', eyes: 'open', turn: .3, breath: mul(.012, wave(2.6))};
-  const stride = (speed, reach, knee, arm, elbow) => ({
-    legL: [mul(reach, wave(speed)), .03, mul(knee, max(0, wave(speed, Math.PI / 2)))],
-    legR: [mul(-reach, wave(speed)), .03, mul(-knee, min(0, wave(speed, Math.PI / 2)))],
-    armL: [mul(-arm, wave(speed)), .1, elbow], armR: [mul(arm, wave(speed)), .22, elbow],
-    up: mul(.045 * reach, abs(wave(speed))), turn: 1.15});
-  const chatter = mul(.85, abs(wave(9.5)));
-  const poses = {
-    idle: {},
-    walk: {...stride(6.4, .55, .8, .5, .3), lean: .05, travel: 1},
-    run: {...stride(11, .95, 1.5, .95, 1.4), lean: .24, mouth: 'open', open: .5, travel: 2.2},
-    jump: {up: mul(.62, abs(wave(3.4))), armL: [.2, 2.3, .2], armR: [.2, 2.3, .2], legL: [mul(.5, abs(wave(3.4))), .1, mul(.9, abs(wave(3.4)))],
-      legR: [mul(.2, abs(wave(3.4))), .1, mul(1.2, abs(wave(3.4)))], mouth: 'open', open: .8},
-    wave: {armR: [0, 2.45, 0, mul(.45, wave(9))], mouth: 'open', open: .45, nod: mul(.06, wave(3))},
-    talk: {armR: [add(.55, mul(.2, wave(3.1))), .2, add(1.1, mul(.35, wave(4.3)))], armL: [mul(.2, add(1, wave(2.3))), .16, add(.5, mul(.3, wave(2.9, 1)))],
-      mouth: 'open', open: chatter, nod: mul(.05, wave(4))},
-    think: {armR: [.62, -.12, 2.15], armL: [.5, -.1, 1.35], nod: add(.1, mul(.04, wave(1.4))), mouth: 'flat', eyes: 'up', emote: 'question', turn: .5},
-    sad: {armL: [.1, .05, .1], armR: [.1, .05, .1], lean: .14, nod: .3, mouth: 'sad', eyes: 'closed', emote: 'tear', up: -.01},
-    cheer: {armL: [0, add(2.55, mul(.22, wave(9))), .1], armR: [0, add(2.55, mul(-.22, wave(9))), .1], up: mul(.16, abs(wave(6))), mouth: 'open', open: .95, emote: 'spark', eyes: 'happy'},
-    dance: {x: mul(.12, wave(4.6)), roll: mul(.09, wave(4.6)), armL: [0, add(1.45, mul(.85, wave(4.6))), .2, mul(.5, wave(4.6))], armR: [0, add(1.45, mul(-.85, wave(4.6))), .2, mul(-.5, wave(4.6))],
-      legL: [mul(.3, max(0, wave(4.6))), .12, mul(.7, max(0, wave(4.6)))], legR: [mul(-.3, min(0, wave(4.6))), .12, mul(-.7, min(0, wave(4.6)))], up: mul(.05, abs(wave(4.6))), mouth: 'open', open: .5, emote: 'note', eyes: 'happy'},
-    sleep: {lying: true, mouth: 'flat', eyes: 'closed', emote: 'sleep', breath: mul(.03, wave(1.5)), armL: [.1, .1, .1], armR: [.3, 0, .9], lean: 0, nod: 0},
-    sit: {seat: true, up: -.34, legL: [1.45, .06, 1.45], legR: [1.45, .1, 1.45], armL: [.55, .06, .5], armR: [.55, .06, .5], turn: .7},
-    point: {armR: [1.5, -.02, .05], lean: .04, mouth: 'open', open: .4, turn: .75, eyes: 'wide', emote: 'alert'},
-    fight: {turn: 1, lean: .1, legL: [.5, .05, .3], legR: [-.45, .05, .1], armL: [1.1, 0, 1.35], armR: [add(1, mul(.5, max(0, wave(8)))), 0, sub(1.5, mul(1.4, max(0, wave(8))))], mouth: 'flat', eyes: 'angry', emote: 'impact', x: mul(.05, wave(8))},
-    fall: {tumble: true, armL: [0, 2.1, .3], armR: [.2, .7, .3], legL: [.6, .1, .5], legR: [-.1, .1, .7], mouth: 'open', open: 1, eyes: 'wide', emote: 'alert'},
-    scared: {x: mul(.012, wave(46)), armL: [1.1, -.15, 1.75], armR: [1.1, -.15, 1.75], legL: [.15, .02, .4], legR: [.05, .02, .4], up: -.05, lean: -.08, mouth: 'open', open: add(.6, mul(.2, wave(20))), eyes: 'wide', emote: 'sweat'},
-    read: {armL: [.85, -.12, 1], armR: [.85, -.12, 1], nod: .2, prop: 'book', eyes: 'down', mouth: 'smile', turn: .55},
-    work: {desk: true, armL: [.8, 0, add(.75, mul(.12, wave(13)))], armR: [.8, 0, add(.75, mul(.12, wave(13, 1.6)))], nod: .12, eyes: 'down', mouth: 'flat', turn: .8},
-    fly: {hover: true, up: add(.55, mul(.09, wave(2.2))), roll: 1.05, armR: [2.95, 0, .05], armL: [-.2, .1, .1], legL: [-.1, .04, .15], legR: [-.25, .04, .3], nod: -.65, mouth: 'open', open: .4, turn: 1.3, travel: 1.6},
-    scold: {armL: [.2, .95, 1.55, -1.1], armR: [add(1.35, mul(.22, wave(9))), .1, .35], lean: .1, up: mul(.03, abs(wave(9))), nod: mul(.07, wave(9)), eyes: 'angry', mouth: 'open', open: add(.55, mul(.4, abs(wave(11)))), emote: 'steam', turn: .55},
-    stagger: {legL: [mul(.34, wave(3.2)), .05, .12], legR: [mul(-.34, wave(3.2)), .05, .12], armL: [add(1.35, mul(.1, wave(3.2))), .02, .12], armR: [add(1.5, mul(-.1, wave(3.2))), .02, .05], roll: mul(.07, wave(1.6)), nod: add(.16, mul(.1, wave(1.6))), eyes: 'wide', mouth: 'open', open: .6, travel: 1, turn: .8},
-    flex: {armL: [0, 1.5, 0, 1.75], armR: [0, 1.5, 0, 1.75], up: mul(.03, abs(wave(4))), lean: -.05, nod: mul(.08, wave(2)), eyes: 'happy', emote: 'spark'},
-    eat: {armR: [add(.75, mul(.12, wave(3))), -.1, add(1.75, mul(.2, wave(3)))], armL: [.2, .1, .4], prop: 'cup', mouth: 'open', open: mul(.7, abs(wave(6))), eyes: 'happy', turn: .5},
-    love: {armL: [.95, -.35, 1.7], armR: [.95, -.35, 1.7], up: mul(.03, abs(wave(3))), roll: mul(.05, wave(3)), eyes: 'happy', emote: 'heart'},
-  };
-  const chosen = poses[action];
-  if (!chosen) throw Error('Pilih aksi yang tersedia.');
-  return {...rest, ...chosen, blink: max(.08, min(1, mul(10, abs(wave(.95, 1)))))};
-}
 
 // Figures on the plane --------------------------------------------------------
 // Feet stand on y=0, a grown-up is about 205 units tall and faces +x.
@@ -167,42 +117,46 @@ function ears(look, r) {
     default: return [];
   }
 }
+// One face for every feeling. Lids, brows, gaze and mouth are numbers, so they can
+// change during a shot and mix with each other.
 function face(look, p, r, ink) {
-  const y = -r * .02, gap = r * .36, shift = r * .16, big = look.bigEyes ? 1.7 : 1;
-  const nodes = [];
+  const y = -r * .02, gap = r * .37, shift = r * .15, F = p.face, nodes = [], big = !!look.bigEyes, screen = !!look.robot;
   if (look.muzzle) nodes.push(oval(shift, r * .42, r * .52, r * .38, look.muzzle), oval(shift, r * .24, r * .13, r * .09, ink));
-  if (look.mask && look.mask !== true) nodes.push(rect(shift - r * .82, -r * .28, r * 1.64, r * .5, look.mask, {corner: r * .24}));
-  const eyeInk = look.mask ? '#ffffff' : ink;
-  for (const s of [-1, 1]) {
-    const x = shift + s * gap;
+  if (look.mask) nodes.push(rect(shift - r * .84, -r * .34, r * 1.68, r * .62, look.mask, {corner: r * .28}));
+  if (!num(F.blush) || F.blush > .15) if (!screen && !look.skull && !p.plain) for (const k of [-1, 1]) nodes.push(oval(shift + k * r * .6, r * .32, r * .17, r * .1, '#ff6f7d', {opacity: between(mul(.42, F.blush), 0, .5)}));
+  const E = r * (big ? .27 : .22), H = r * (big ? .36 : .29);
+  for (const k of [-1, 1]) {
+    const x = shift + k * gap;
     if (look.skull) {
-      nodes.push(oval(x, y + r * .04, r * .25, r * .29, '#1c1a24'), circle(x, add(y + r * .05, mul(r * .02, sin(mul('beat', 2)))), r * .07, p.eyes === 'angry' ? '#ff5a3c' : '#ffffff', {opacity: p.eyes === 'closed' ? .15 : .9}));
-      continue;
+      nodes.push(oval(x, y + r * .04, r * .25, r * .29, '#1c1a24'), circle(add(x, mul(r * .09, F.x)), add(y + r * .05, mul(r * .09, F.y)), mul(r * .08, F.pupil), F.grit ? '#ff5a3c' : '#ffffff', {opacity: between(F.lid, .1, 1)}));
+    } else {
+      const white = big ? ink : screen ? '#7df3ff' : '#ffffff', lid = F.lid;
+      // The lid comes down from above, so a closing eye settles on its lower edge.
+      nodes.push(group([oval(0, 0, E, H, white, p.plain ? {} : {stroke: blend(ink, '#ffffff', big || screen ? 0 : .35), lineWidth: r * .025}),
+        ...(screen ? [] : [circle(mul(E * .4, F.x), mul(H * .34, F.y), mul(E * (big ? .3 : .64), F.pupil), big ? '#ffffff' : ink), ...(big ? [] : [circle(add(E * .2, mul(E * .34, F.x)), add(-H * .26, mul(H * .3, F.y)), E * .23, '#ffffff'), circle(add(-E * .16, mul(E * .34, F.x)), add(H * .18, mul(H * .3, F.y)), E * .11, '#ffffff')])])],
+      {x, y: add(y, mul(H * .3, sub(1, lid))), sy: between(lid, .02, 1.5)}));
+      const top = sub(y + H * .3, mul(H * 1.26, lid)), lean = mul(r * -.075 * k, F.tilt), bend = add(mul(-H * .55, lid), mul(H * -.5 * (F.arc || 0), sub(1, between(lid)))) , lash = screen ? '#7df3ff' : look.mask ? '#ffffff' : ink;
+      nodes.push(line([[x - E * 1.08, sub(top, lean)], [x - E * .5, add(top, bend), x + E * .5, add(top, bend), x + E * 1.08, add(top, lean)]].map((q, i) => i ? q : [q[0], add(q[1], mul(H * .2, between(lid)))]), lash, r * .075));
+      if (look.skirt && !p.plain) nodes.push(line([[x + k * E * 1.02, top], [x + k * E * 1.42, sub(top, r * .07)]], lash, r * .06));
+      const by = sub(y - H * 1.32, mul(r * .15, F.brow)), slope = mul(r * -.14 * k, F.tilt);
+      if (!look.mask) nodes.push(line([[x - E * .98, sub(by, slope)], [x - E * .4, sub(by, r * .07), x + E * .4, sub(by, r * .07), x + E * .98, add(by, slope)]].map(q => q.map(v => v)), screen ? '#7df3ff' : p.plain || look.ears || look.fruit ? ink : blend(look.hair, ink, .35), r * (look.ears || look.fruit ? .072 : .095)));
+      // Tears well up in the eye and run down the cheek.
+      if (F.tear && !screen) nodes.push(oval(x + k * E * .2, add(y + r * .3, ['mod', add(mul('t', r * .4), k > 0 ? 0 : r * .24), r * .5]), r * .062, r * .1, '#8fd8ff', {opacity: .92}));
     }
-    if (p.eyes === 'closed') nodes.push(line([[x - r * .16, y], [x - r * .08, y + r * .12, x + r * .08, y + r * .12, x + r * .16, y]], eyeInk, r * .09));
-    else if (p.eyes === 'happy') nodes.push(line([[x - r * .16, y + r * .06], [x - r * .08, y - r * .14, x + r * .08, y - r * .14, x + r * .16, y + r * .06]], eyeInk, r * .09));
-    else {
-      const size = r * (p.eyes === 'wide' ? .16 : .125) * big, lift = p.eyes === 'up' ? -r * .1 : p.eyes === 'down' ? r * .08 : 0;
-      if (p.eyes === 'wide') nodes.push(circle(x, y, r * .25 * big, '#ffffff', {stroke: ink, lineWidth: r * .05}));
-      nodes.push({type: 'group', x, y: y + lift, sy: mul(1.35, p.blink), children: [circle(0, 0, size, eyeInk), ...(eyeInk === ink && !p.plainEyes ? [circle(size * .3, -size * .35, size * .32, '#ffffff')] : [])]});
-    }
-    if (p.eyes === 'angry') nodes.push(line([[x - s * r * .22, y - r * .16], [x + s * r * .2, y - r * .34]].map(([a, b]) => [a, b]), ink, r * .1));
-    else if (p.mouth === 'sad') nodes.push(line([[x - r * .16, y - r * (s < 0 ? .22 : .34)], [x + r * .16, y - r * (s < 0 ? .34 : .22)]], ink, r * .07));
   }
-  if (look.glasses) nodes.push(...[-1, 1].map(s => circle(shift + s * gap, y, r * .3, 'none', {stroke: ink, lineWidth: r * .07})), line([[shift - r * .08, y], [shift + r * .08, y]], ink, r * .07));
+  if (look.glasses) nodes.push(...[-1, 1].map(k => circle(shift + k * gap, y, r * .35, 'none', {stroke: ink, lineWidth: r * .055})), line([[shift - r * .03, y - r * .04], [shift + r * .03, y - r * .04]], ink, r * .055));
   if (look.beard) nodes.push(shape([[shift - r * .82, r * .22], [shift - r * .7, r * 1.35, shift + r * .75, r * 1.35, shift + r * .72, r * .22], [shift + r * .4, r * .42, shift - r * .4, r * .42, shift - r * .82, r * .22]], look.beard));
   if (look.scar) nodes.push(line([[shift + r * .3, -r * .72], [shift + r * .62, -r * .42]], look.scar, r * .08), line([[shift + r * .36, -r * .46], [shift + r * .52, -r * .68]], look.scar, r * .06));
-  if (look.skull) nodes.push(shape([[shift - r * .08, r * .36], [shift, r * .2], [shift + r * .08, r * .36]], '#1c1a24'), {type: 'group', x: shift, y: r * .62, sy: p.mouth === 'open' ? add(.7, mul(.9, p.open)) : 1, children: [rect(-r * .3, -r * .1, r * .6, r * .2, '#1c1a24', {corner: r * .05}), ...[-.18, 0, .18].map(k => rect(k * r - r * .07, -r * .1, r * .12, r * .2, '#f3efe2'))]});
-  const my = r * (look.muzzle ? .5 : .46), hidden = look.cut === 'mask' || look.skull;
-  if (!hidden) {
-    if (p.mouth === 'open') nodes.push({type: 'group', x: shift, y: my, sy: num(p.open) ? p.open : max(.12, p.open), children: [oval(0, 0, r * .19, r * .2, '#7a2331', {stroke: ink, lineWidth: r * .05})]});
-    else if (p.mouth === 'flat') nodes.push(line([[shift - r * .15, my], [shift + r * .15, my]], ink, r * .08));
-    else { const d = p.mouth === 'sad' ? -1 : 1; nodes.push(line([[shift - r * .23, my - d * r * .03], [shift - r * .1, my + d * r * .16, shift + r * .1, my + d * r * .16, shift + r * .23, my - d * r * .03]], ink, r * .08)); }
-  }
+  if (look.skull) nodes.push(shape([[shift - r * .08, r * .36], [shift, r * .2], [shift + r * .08, r * .36]], '#1c1a24'), group([rect(-r * .3, -r * .1, r * .6, r * .2, '#1c1a24', {corner: r * .05}), ...[-.18, 0, .18].map(k => rect(k * r - r * .07, -r * .1, r * .12, r * .2, '#f3efe2'))], {x: shift, y: r * .62, sy: add(.7, mul(.9, F.open))}));
+  if (look.cut === 'mask' || look.skull) return nodes;
+  // Two curves share the corners of the mouth. Closed they meet as one line.
+  const my = r * (look.muzzle ? .52 : .47), w = r * (look.muzzle ? .24 : .3) * (1 - .42 * (F.round ?? 0)), O = F.round ?? 0, corner = add(sub(my, mul(r * .1, F.smile)), mul(r * .2 * O, F.open)), upper = sub(add(my, mul(r * .13, F.smile)), mul(r * .2 * O, F.open)), lower = add(upper, mul(r * (.46 + .22 * O), F.open)), lip = screen ? '#7df3ff' : ink;
+  nodes.push(shape([[shift - w, corner], [shift - w * .5, upper, shift + w * .5, upper, shift + w, corner], [shift + w * .72, lower, shift - w * .72, lower, shift - w, corner]], screen ? '#1f2a3d' : F.grit && !p.plain ? '#fff6ee' : '#5e1a28', {stroke: lip, lineWidth: r * .06}));
+  if (!screen && !F.grit && !p.plain && !O) nodes.push(oval(shift, add(upper, mul(r * .27, F.open)), w * .5, r * .085, '#e8707c', {sy: between(mul(.9, F.open), .01, 1)}));
   return nodes;
 }
 
-function figure(look, p, kind, {ink = dark, blank} = {}) {
+function figure(look, p, kind, {ink = dark, blank, behind = false} = {}) {
   const m = metrics[kind], thin = kind === 'line', r = m.head;
   const skin = blank ?? look.skin, sleeve = thin ? ink : look.top, trouser = thin ? ink : look.bottom;
   const furry = !!(look.ears || look.fruit || look.skull);
@@ -231,7 +185,7 @@ function figure(look, p, kind, {ink = dark, blank} = {}) {
   if (look.apron) torso.push(rect(-13, m.shoulder + 18, 28, 48, look.apron, {corner: 5}));
   if (look.tie) torso.push(shape([[2, m.shoulder + 4], [9, m.shoulder + 12], [6, m.shoulder + 34], [1, m.shoulder + 40], [-3, m.shoulder + 34], [-4, m.shoulder + 12]], look.tie));
   if (look.badge) torso.push(circle(3, m.shoulder + 24, 8, look.badge));
-  const headPose = {...p, plainEyes: thin};
+  const headPose = {...p, plain: thin}, lag = mul(.05, sin(add(mul('beat', p.travel ? 10 : 3.2), -.9))), late = nodes => nodes.length ? [group(nodes, {rz: lag})] : [];
   const boxy = look.robot;
   const skull = boxy ? [rect(-r, -r * .92, r * 2, r * 1.84, worn.skin, {corner: r * .28, ...(thin ? {stroke: ink, lineWidth: 5} : {})})]
     : look.fruit ? fruitHead(look, r) : [...(look.skull ? [rect(-r * .52, r * .5, r * 1.12, r * .62, look.skin, {corner: r * .18, ...(thin ? {stroke: ink, lineWidth: 5} : {})})] : []), circle(0, 0, r, worn.skin, thin ? {stroke: ink, lineWidth: 5} : {})];
@@ -239,11 +193,13 @@ function figure(look, p, kind, {ink = dark, blank} = {}) {
   if (look.robot) extras.push(line([[0, -r * .9], [0, -r * 1.45]], look.hair, 5), circle(0, -r * 1.5, 7, look.badge), rect(-r * 1.18, -r * .3, r * .2, r * .6, look.hair, {corner: 3}), rect(r * .98, -r * .3, r * .2, r * .6, look.hair, {corner: 3}));
   if (look.antenna) extras.push(...[-1, 1].flatMap(s => [line([[s * r * .35, -r * .85], [s * r * .6, -r * 1.5]], look.skin, 5), circle(s * r * .6, -r * 1.55, 7, look.antenna)]));
   if (look.headphones) extras.push(line([[-r * 1.05, 0], [-r * 1.15, -r * 1.65, r * 1.15, -r * 1.65, r * 1.05, 0]], look.headphones, 7), rect(-r * 1.28, -r * .28, r * .34, r * .62, look.headphones, {corner: 5}), rect(r * .94, -r * .28, r * .34, r * .62, look.headphones, {corner: 5}));
-  const head = group([...hairBack(worn, r), ...ears(worn, r), ...skull, ...(boxy ? [rect(-r * .78, -r * .45, r * 1.6, r * .85, '#1f2a3d', {corner: r * .2})] : []),
-    ...face({...worn, ...(boxy ? {bigEyes: true} : {})}, headPose, r, boxy ? '#7df3ff' : ink), ...hairFront(worn, r), ...extras, ...headwear(worn, r, ink)], {x: 2, y: m.neck, rz: p.nod});
+  const nape = !['none', 'bald', 'mask'].includes(look.cut) && !look.fruit ? [circle(0, 0, r * 1.05, worn.hair, thin ? {stroke: ink, lineWidth: 5} : {})] : [];
+  const head = behind ? group([...skull, ...nape, ...late(hairBack(worn, r)), ...late(ears(worn, r)), ...extras, ...headwear(worn, r, ink)], {x: -2, y: m.neck, rz: add(p.nod, p.cock)})
+    : group([...late(hairBack(worn, r)), ...late(ears(worn, r)), ...skull, ...(boxy ? [rect(-r * .78, -r * .45, r * 1.6, r * .85, '#1f2a3d', {corner: r * .2})] : []),
+    ...face({...worn, ...(boxy ? {bigEyes: true} : {})}, headPose, r, boxy ? '#7df3ff' : ink), ...hairFront(worn, r), ...extras, ...headwear(worn, r, ink)], {x: 2, y: m.neck, rz: add(p.nod, p.cock)});
   if (look.ribs) torso.push(...[0, 1, 2].map(i => line([[thin ? -11 : -15, m.shoulder + 14 + i * 13], [0, m.shoulder + 10 + i * 13], [thin ? 11 : 15, m.shoulder + 14 + i * 13]], look.ribs, 4)), line([[0, m.shoulder + 6], [0, m.hip - 4]], look.ribs, 4));
   const held = p.prop === 'cup' ? [rect(-8, -14, 17, 20, '#ffffff', {x: right.end[0], y: right.end[1], corner: 4, stroke: '#d8553f', lineWidth: 3})] : p.prop === 'book' ? [shape([[-19, -13], [0, -8], [19, -13], [19, 13], [0, 18], [-19, 13]], '#d8553f', {x: 36, y: m.shoulder + 26}), shape([[-15, -13], [0, -9], [15, -13], [15, 9], [0, 14], [-15, 9]], '#fdf8ea', {x: 36, y: m.shoulder + 26}), line([[36, m.shoulder + 17], [36, m.shoulder + 40]], '#b9a98a', 2)] : [];
-  const upper = group([...body, ...left.nodes, ...torso, head, ...held, ...right.nodes], {y: m.hip, rz: p.lean, sy: add(1, p.breath)});
+  const upper = group([...body, ...left.nodes, ...torso, head, ...held, ...right.nodes], {y: m.hip, rz: p.lean, sy: add(1, p.breath), sx: sub(1, mul(.6, p.breath))});
   // The upper body pivots at the hip, so shift its children back by the same amount.
   upper.children = [group(upper.children, {y: -m.hip})];
   if (look.ghost) return ghost(look, p, r, m, ink, thin, left, right, head);
@@ -269,7 +225,6 @@ function emote(kind, ink, bright) {
     case 'steam': return group([-1, 1].map(i => group([circle(0, 0, 11, '#ffffff', {stroke: ink, lineWidth: 2.5}), circle(12, -9, 8, '#ffffff', {stroke: ink, lineWidth: 2.5})], {x: -46 + i * 46, y: add(30, mul(-9, sin(add(mul('beat', 7), i)))), sx: i}))
       .concat([line([[-62, -4], [-50, -14], [-40, -2]], '#e8503f', 6), line([[-30, -4], [-42, -14], [-52, -2]], '#e8503f', 6)]));
     case 'sweat': return group([0, 1].map(i => shape([[0, -11], [8, 4, 5, 12, 0, 12], [-5, 12, -8, 4, 0, -11]], '#6cc6f5', {x: i * 20 - 8, y: add(i * 12, bob)})));
-    case 'tear': return group([shape([[0, -9], [7, 3, 4, 10, 0, 10], [-4, 10, -7, 3, 0, -9]], '#6cc6f5', {x: -32, y: add(38, ['mod', mul('beat', 46), 52]), opacity: .95})]);
     default: return null;
   }
 }
@@ -279,23 +234,24 @@ const topple = to => ({keys: [[0, 0], [.18, 0], [.55, to]], ease: 'bounceOut'});
 
 // One performer, placed on the floor. dir 1 faces right.
 const centred = new Set(['spark', 'steam']);
-export function perform2d(actor, {style, x, floor, scale, dir, phase, alone, bed, mark: fit = {size: 1, reach: 999}}) {
-  const look = lookOf(actor), p = pose(actor.action, phase), k = scale * look.size, unit = 100;
+export function perform2d(actor, {style, x, floor, scale, dir, phase, alone, bed, play = {}, behind = false, mark: fit = {size: 1, reach: 999}}) {
+  const look = lookOf(actor), p = pose(actor.action, {phase, mood: actor.mood, ...play}), k = scale * look.size, unit = 100;
   const m = metrics[style.figure === 'line' ? 'line' : 'solid'];
-  let nodes = figure(look, p, style.figure === 'line' ? 'line' : 'solid', style);
+  let nodes = figure(look, p, style.figure === 'line' ? 'line' : 'solid', {...style, behind});
   if (p.lying) nodes = [group(nodes, {rz: -Math.PI / 2, x: 100, y: bed ? -74 : -16}), ...(bed ? [shape([[-6, -96], [40, -104, 90, -100, 118, -92], [124, -50], [-10, -50]], '#5a8fd0')] : [])];
   else if (p.tumble) nodes = [group(nodes, {rz: topple(1.5), x: topple(-105), y: topple(-14)})];
   else if (p.roll) nodes = [p.hover ? group([group(nodes, {y: 110})], {rz: p.roll, y: -110}) : group(nodes, {rz: p.roll})];
   const furniture = p.lying && bed ? [rect(-134, -104, 14, 106, '#8a5a3b', {corner: 6}), rect(-128, -44, 262, 30, '#a8744a', {corner: 6}), rect(-124, -62, 252, 26, '#f4efe6', {corner: 10}), rect(-118, -84, 70, 28, '#ffffff', {corner: 12}), rect(120, -66, 14, 68, '#8a5a3b', {corner: 6}), rect(-120, -16, 12, 18, '#6d4630'), rect(108, -16, 12, 18, '#6d4630')] : [];
   if (p.seat) furniture.push(rect(-34, -36, 62, 36, '#b9794a', {corner: 6}), rect(-38, -44, 70, 13, '#d19660', {corner: 6}));
   const desk = p.desk ? [rect(24, -64, 96, 10, '#d19660', {corner: 4}), rect(34, -56, 9, 56, '#a86c40'), rect(102, -56, 9, 56, '#a86c40'), shape([[52, -66], [88, -66], [98, -98], [62, -98]], '#4a5570'), shape([[60, -70], [85, -70], [92, -93], [66, -93]], '#9ae0ff')] : [];
-  const drawn = style.finish([...furniture, group(nodes, {x: mul(p.x, unit), y: mul(-unit, p.up)}), ...desk], 'figure');
+  const drawn = style.finish([...furniture, group(nodes, {x: mul(p.x, unit), y: mul(-unit, p.up), sy: add(1, p.squash), sx: sub(1, mul(.7, p.squash))}), ...desk], 'figure');
   const travel = p.travel && alone ? mul(30 * dir, sub(mul(2, 'u'), 1)) : 0;
   const shadow = style.shadow === false || p.hover ? [] : [oval(p.lying ? 0 : 2, 2, p.lying ? 96 : 40, 9, style.shadow ?? '#000000', {opacity: .2})];
   const top = p.lying ? -70 : p.tumble ? -150 : m.neck - m.head - 24;
-  const mark = p.emote && emote(p.emote, style.ink ?? dark, style.bright ?? '#5a63d8');
+  const told = style.marks || ['sleep', 'note'].includes(p.emote) || p.emote === 'heart' && fit.size > .8;
+  const mark = told && !behind && p.emote && emote(p.emote, style.ink ?? dark, style.bright ?? '#5a63d8');
   // Marks sit outside the mirrored body so letters never read backwards.
-  const above = mark ? [group(style.finish([mark], 'mark'), {x: p.emote === 'tear' ? k * dir * 44 : centred.has(p.emote) ? k * 50 * fit.size : dir * Math.min(k * (p.lying ? 84 : 58), fit.reach) * (p.lying ? -1 : 1), y: k * (p.emote === 'tear' ? m.neck - 34 : fit.size < 1 ? m.neck - m.head * .8 : top), sx: k * (p.emote === 'tear' ? dir : p.emote === 'impact' ? dir * fit.size : fit.size), sy: k * (p.emote === 'tear' ? 1 : fit.size), opacity: min(1, mul(9, 'u'))})] : [];
+  const above = mark ? [group(style.finish([mark], 'mark'), {x: centred.has(p.emote) ? k * 50 * fit.size : dir * Math.min(k * (p.lying ? 84 : 58), fit.reach) * (p.lying ? -1 : 1), y: k * (fit.size < 1 ? m.neck - m.head * .8 : top), sx: k * (p.emote === 'impact' ? dir * fit.size : fit.size), sy: k * fit.size, opacity: min(1, mul(9, 'u'))})] : [];
   const boil = style.boil ? {rz: mul(.008, sin(mul(['floor', mul('t', 7)], 12.9)))} : {};
   return [group([...shadow, ...drawn], {x: add(x, travel), y: floor, sx: k * dir, sy: k, ...boil}), ...above.map(n => ({...n, x: add(add(x, travel), n.x), y: floor + n.y}))];
 }
@@ -323,31 +279,43 @@ function head3d(look, p, style, r) {
   nodes.push(mass(0, lift, 0, w * (form?.w ?? 1), w * (form?.h ?? (block ? .95 : 1)), w, look.skin));
   if (form) nodes.push(...garnish(look, r, lift + r * form.h, form, mass, block));
   if (look.skull) nodes.push(mass(0, -r * .72, r * .22, w * .62, w * .42, w * .62, look.skin));
-  const dot = (x, y, a, b, c, more = {}) => mass(x, y, front, a, b, .04, c, {unlit: true, ...more});
-  if (look.robot) nodes.push(dot(0, .02, w * .8, w * .42, '#1f2a3d'));
-  if (look.mask) nodes.push(dot(0, .05, w * .9, w * .24, look.mask));
+  const dot = (x, y, a, b, c, more = {}) => mass(x, y, front, a, b, .04, c, {unlit: true, ...more}), F = p.face;
+  const plate = (y, a, b, c) => block ? dot(0, y, a, b, c) : mass(0, y, r * .8, a, b, r * .5, c);
+  if (look.robot) nodes.push(plate(r * .06, w * .82, w * .56, '#1f2a3d'));
+  if (look.mask) nodes.push(plate(r * .12, w * .94, w * .34, look.mask));
   if (look.muzzle) nodes.push(mass(0, -r * .38, front, w * .5, w * .34, r * .4, look.muzzle), mass(0, -r * .2, front + r * .2, w * .12, w * .08, r * .14, dark));
-  const eye = look.bigEyes ? 1.6 : look.robot ? 1.3 : 1, z = front + .025;
+  const big = look.bigEyes ? 1.25 : 1, z = front + .025, E = w * .115 * big, H = w * .15 * big;
+  const wrap = (x, y, children) => {
+    if (block) return group(children, {x, y, z: front});
+    const fx = x / (r * (form?.w ?? 1)), fy = (y - lift) / (r * (form?.h ?? 1)), depth = Math.sqrt(Math.max(.2, 1 - fx * fx - fy * fy)) * (look.fruit === 'avocado' ? 1.05 : 1);
+    return group(children, {x, y, z: r * depth - .004, ry: Math.atan2(fx, depth) * .9, rx: -Math.atan2(fy, depth) * .75});
+  };
+  if (!num(F.blush) || F.blush > .15) if (!look.robot && !look.skull) for (const s of [-1, 1]) nodes.push(wrap(s * r * .62, -r * .26, [mass(0, 0, 0, w * .17, w * .1, .03, blend(look.skin, '#ff5f6f', .5))]));
   for (const s of [-1, 1]) {
-    const x = s * r * .38, y = r * .06;
+    const x = s * r * .38, y = r * .08, lid = F.lid;
     if (look.skull) {
-      nodes.push(mass(x, y, front - r * .04, w * .26, w * .3, r * .24, '#17151f', {unlit: true}), mass(x, y, front + r * .1, w * .07, w * .07, .04, p.eyes === 'angry' ? '#ff5a3c' : '#ffffff', {unlit: true}));
+      nodes.push(mass(x, y, front - r * .04, w * .26, w * .3, r * .24, '#17151f', {unlit: true}), mass(add(x, mul(r * .07, F.x)), sub(y, mul(r * .07, F.y)), front + r * .1, mul(w * .07, F.pupil), mul(w * .07, between(lid, .1, 1)), .04, F.grit ? '#ff5a3c' : '#ffffff', {unlit: true}));
       continue;
     }
-    if (p.eyes === 'wide') nodes.push(mass(x, y, front, w * .22, w * .24, .05, '#ffffff', {unlit: true}));
-    if (['closed', 'happy'].includes(p.eyes)) nodes.push(mass(x, y, z, w * .15, w * .035, .04, look.mask ? '#ffffff' : ink, {unlit: true, rz: p.eyes === 'happy' ? s * -.35 : 0}));
-    else nodes.push(mass(x, y + (p.eyes === 'down' ? -r * .06 : p.eyes === 'up' ? r * .08 : 0), z, w * .095 * eye, mul(w * .14 * eye, p.blink), .04, look.mask ? '#ffffff' : ink, {unlit: true}));
-    if (p.eyes === 'angry' || p.mouth === 'sad') nodes.push(mass(x, y + r * .3, z, w * .2, w * .045, .04, ink, {unlit: true, rz: s * (p.eyes === 'angry' ? .4 : -.4)}));
-    if (look.glasses) nodes.push({type: 'torus', radius: r * .27, tube: r * .035, x, y, z: z + .03, color: '#2b2b33'});
+    const drop = mul(H * -.3, sub(1, lid)), white = look.bigEyes ? dark : look.robot ? '#7df3ff' : '#ffffff', lash = look.robot ? '#7df3ff' : look.mask ? '#ffffff' : dark, out = look.mask || look.robot ? block ? .03 : r * .15 : 0;
+    const eye = [mass(0, drop, .012 + out, E * 2, mul(H * 2, between(lid, .03, 1.5)), .05, white, {unlit: true})];
+    if (!look.robot) eye.push(mass(mul(E * .38, F.x), sub(drop, mul(H * .3, F.y)), .038 + out, mul(E * (look.bigEyes ? .5 : 1.24), F.pupil), mul(mul(E * (look.bigEyes ? .5 : 1.4), F.pupil), between(lid, .03, 1)), .03, look.bigEyes ? '#ffffff' : dark, {unlit: true}));
+    if (!look.robot && !look.bigEyes) eye.push(mass(add(E * .26, mul(E * .32, F.x)), add(sub(drop, mul(H * .3, F.y)), mul(H * .34, lid)), .056 + out, E * .4, mul(E * .4, between(lid, .03, 1)), .02, '#ffffff', {unlit: true}));
+    eye.push(mass(0, add(-H * .42, mul(H * 1.42, lid)), .034 + out, E * 2.3, r * .07, .04, lash, {unlit: true, rz: mul(s * .2, F.tilt)}));
+    if (F.tear && !look.robot) eye.push(mass(s * E * .3, sub(-H, ['mod', add(mul('t', r * .4), s > 0 ? 0 : r * .24), r * .5]), .03, r * .12, r * .19, .06, '#8fd8ff', {emissive: '#2a6a9a'}));
+    if (look.glasses) eye.push({type: 'torus', radius: r * .31, tube: r * .03, z: .07, color: '#2b2b33'});
+    nodes.push(wrap(x, y, eye));
+    if (!look.mask) nodes.push(wrap(x, y + H * 1.5, [mass(0, mul(r * .14, F.brow), .018 + (look.robot ? r * .06 : 0), E * 2.2, r * (look.ears || look.fruit ? .075 : .1), .06, look.robot ? '#7df3ff' : look.ears || look.fruit ? dark : blend(look.hair, dark, .4), {rz: mul(s * .36, F.tilt)})]));
   }
   if (look.beard) nodes.push(mass(0, -r * .82, front * .72, w * .82, w * .5, r * .75, look.beard));
-  if (look.skull) nodes.push(mass(0, -r * .3, front, w * .09, w * .12, r * .14, '#17151f', {unlit: true}), mass(0, -r * .72, front - r * .1, w * .42, p.mouth === 'open' ? mul(w * .2, max(.35, p.open)) : w * .06, r * .16, '#17151f', {unlit: true}));
-  if (look.scar) nodes.push(mass(r * .55, r * .55, front - r * .18, w * .2, w * .04, .05, look.scar, {unlit: true, rz: -.8}));
-  if (look.cut !== 'mask' && !look.robot && !look.skull) {
-    const y = -r * (look.muzzle ? .56 : .42), mz = look.muzzle ? front + r * .2 : z + (look.beard ? r * .12 : 0);
-    if (p.mouth === 'open') nodes.push(mass(0, y, mz, w * .17, mul(w * .17, num(p.open) ? p.open : max(.12, p.open)), .05, '#7a2331', {unlit: true}));
-    else if (p.mouth === 'flat') nodes.push(mass(0, y, mz, w * .17, w * .035, .04, ink, {unlit: true}));
-    else for (const s of [-1, 1]) nodes.push(mass(s * r * .1, y, mz, w * .13, w * .035, .04, ink, {unlit: true, rz: s * (p.mouth === 'sad' ? -.45 : .45)}));
+  if (look.skull) nodes.push(mass(0, -r * .3, front, w * .09, w * .12, r * .14, '#17151f', {unlit: true}), mass(0, -r * .72, front - r * .1, w * .42, mul(w * .2, max(.3, F.open)), r * .16, '#17151f', {unlit: true}));
+  if (look.scar) nodes.push(mass(r * .55, r * .72, front - r * .3, w * .2, w * .04, .05, look.scar, {unlit: true, rz: -.8}));
+  if (look.cut !== 'mask' && !look.skull) {
+    const y = -r * (look.muzzle ? .56 : .46), lip = look.robot ? '#7df3ff' : dark, deep = F.grit ? '#fff6ee' : '#5e1a28', O = F.round ?? 0, wide = 1 - .4 * O, mouth = [];
+    // Two halves of a lip line, tilted by the smile, over an opening that grows.
+    if (!O || num(F.open) && F.open <= .03) for (const s of [-1, 1]) mouth.push(mass(s * r * .14, mul(r * .03, F.smile), .022, w * .18, w * .038, .04, lip, {unlit: true, rz: mul(s * .5, F.smile)}));
+    if (!num(F.open) || F.open > .03) mouth.push(mass(0, mul(-r * .14 * (1 - O * .6), F.open), .01, w * .22 * wide, mul(w * (.24 + O * .1), between(F.open, .02, 1.2)), .045, deep, {unlit: true}), ...(F.grit || look.robot || O ? [] : [mass(0, sub(-r * .02, mul(r * .23, F.open)), .026, w * .12, mul(w * .08, between(F.open, .02, 1.2)), .03, '#e8707c', {unlit: true})]));
+    nodes.push(look.robot && !block ? group(mouth, {y: y + r * .12, z: r * 1.04}) : look.muzzle ? group(mouth, {y, z: front + r * .2}) : look.beard ? group(mouth, {y, z: z + r * .12}) : wrap(0, y, mouth));
   }
   if (look.robot) nodes.push(mass(0, r * 1.25, 0, .04, r * .6, .04, look.hair), mass(0, r * 1.6, 0, .13, .13, .13, look.badge), mass(-r * 1.08, 0, 0, r * .2, r * .5, r * .5, look.hair), mass(r * 1.08, 0, 0, r * .2, r * .5, r * .5, look.hair));
   if (look.antenna) for (const s of [-1, 1]) nodes.push(mass(s * r * .5, r * 1.25, 0, .05, r * .7, .05, look.skin, {rz: -s * .3}), mass(s * r * .64, r * 1.62, 0, .14, .14, .14, look.antenna));
@@ -415,13 +383,13 @@ function bonesOf(p, r, hip, shoulder, mass) {
   const spine = Array.from({length: 7}, (_, i) => mass(0, hip + .03 + i * (shoulder - hip) / 7, -.03, .1, .062, .1, bone));
   const ribs = [0, 1, 2, 3].map(i => ({type: 'torus', y: shoulder - .1 - i * .095, radius: .19 - Math.abs(i - 1) * .015, tube: .018, rx: Math.PI / 2 - .12, sy: .74, color: bone, roughness: .6}));
   const heart = {type: 'group', x: .06, y: shoulder - .17, z: .06, sx: add(1, mul(.16, sin(mul('beat', 7)))), sy: add(1, mul(.16, sin(mul('beat', 7)))), children: [mass(0, 0, 0, .15, .17, .13, '#ff3b4e', {emissive: '#b3122a'})]};
-  const skull = [mass(0, r * .12, 0, r * 1.55, r * 1.5, r * 1.6, bone), mass(0, p.mouth === 'open' ? add(-r * .62, mul(-r * .14, p.open)) : -r * .62, r * .16, r * .95, r * .55, r * 1, bone),
-    ...[-1, 1].map(s => mass(s * r * .32, r * .08, r * .68, r * .42, r * .46, r * .3, '#0c1420', {unlit: true})), ...[-1, 1].map(s => mass(s * r * .32, r * .08, r * .84, r * .1, mul(r * .1, p.blink), .03, '#8fe6ff', {unlit: true})),
+  const skull = [mass(0, r * .12, 0, r * 1.55, r * 1.5, r * 1.6, bone), mass(0, add(-r * .62, mul(-r * .16, p.face.open)), r * .16, r * .95, r * .55, r * 1, bone),
+    ...[-1, 1].map(s => mass(s * r * .32, r * .08, r * .68, r * .42, r * .46, r * .3, '#0c1420', {unlit: true})), ...[-1, 1].map(s => mass(s * r * .32, r * .08, r * .84, r * .1, mul(r * .1, between(p.face.lid, .1, 1.3)), .03, '#8fe6ff', {unlit: true})),
     mass(0, -r * .22, r * .76, r * .14, r * .2, r * .14, '#0c1420', {unlit: true}), mass(0, -r * .47, r * .66, r * .6, r * .05, r * .1, '#0c1420', {unlit: true})];
   return {trunk: [...spine, ...ribs, heart, mass(0, hip + .02, 0, .34, .15, .2, bone)], skull};
 }
-export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, yaw = 0}) {
-  const look = lookOf(actor), p = pose(actor.action, phase), {block, mass, segment} = tools(style), clear = style.bones;
+export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, play = {}, yaw = 0, z = 0}) {
+  const look = lookOf(actor), p = pose(actor.action, {phase, mood: actor.mood, ...play}), {block, mass, segment} = tools(style), clear = style.bones;
   const hip = .74, shoulder = 1.26, r = block ? .33 : .38, wide = block ? .24 : .2;
   const joint = (limbPose, left, x0, y0, lengths, width, colors, end, bendSign) => {
     const [swing, out, bend, wideBend = 0] = limbPose, s = left ? -1 : 1;
@@ -448,9 +416,9 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, yaw =
   if (look.ribs) trunk.push(...[0, 1, 2].map(i => mass(0, shoulder - .1 - i * .12, block ? .175 : .19, .34, .045, .08, look.ribs)), mass(0, 1.02, block ? .175 : .21, .05, .42, .06, look.ribs));
   const inside = clear && bonesOf(p, r, hip, shoulder, mass);
   if (inside) trunk.splice(0, trunk.length, ...xray(trunk), ...inside.trunk);
-  const face3d = head3d(look, inside ? {...p, eyes: 'open'} : p, style, r);
+  const face3d = head3d(look, p, style, r);
   const crown3d = inside ? [...xray(face3d.filter(n => !n.unlit)), ...inside.skull] : face3d;
-  const upper = group([group([...trunk, ...arms, ...held, group(crown3d, {y: shoulder + r * .98, rx: p.nod})], {y: -hip})], {y: hip, rx: p.lean, sy: add(1, p.breath)});
+  const upper = group([group([...trunk, ...arms, ...held, group(crown3d, {y: shoulder + r * .98, rx: p.nod, rz: neg(p.cock)})], {y: -hip})], {y: hip, rx: p.lean, sy: add(1, p.breath)});
   let nodes = [...legs, upper];
   if (p.lying) nodes = [group(nodes, {rz: Math.PI / 2, x: .95, y: bed ? .84 : .24}), ...(bed ? [mass(.52, .86, .02, 1.15, .42, .72, '#5a8fd0')] : [])];
   else if (p.tumble) nodes = [group(nodes, {rz: topple(-1.5), x: topple(-.95), y: topple(.26)})];
@@ -459,12 +427,12 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, yaw =
   if (p.seat) props.push(mass(0, .19, -.05, .62, .38, .5, '#c98a57'));
   if (p.desk) props.push(box(0, .72, .68, 1.05, .07, .55, '#d19660'), box(-.45, .35, .68, .08, .7, .45, '#a86c40'), box(.45, .35, .68, .08, .7, .45, '#a86c40'), box(0, .78, .66, .5, .04, .32, '#4a5570'), box(0, .94, .84, .5, .32, .03, '#4a5570', {rx: .2}));
   const travel = p.travel && alone ? mul(.32 * dir, sub(mul(2, 'u'), 1)) : 0, k = scale * look.size;
-  return group([group(nodes, {x: p.x, y: p.up}), ...props], {x: add(x, travel), ry: (p.lying ? 0 : p.turn) * dir + yaw, sx: k, sy: k, sz: k});
+  return group([group(nodes, {x: p.x, y: p.up, sy: add(1, p.squash), sx: sub(1, mul(.6, p.squash))}), ...props], {x: add(x, travel), z, ry: (p.lying ? 0 : p.turn) * dir + yaw, sx: k, sy: k, sz: k});
 }
 // Marks for 3D figures are drawn on the plane above them.
 export function mark2d(actor, {style, x, floor, scale, dir, reach = 999}) {
   const p = pose(actor.action), k = scale * lookOf(actor).size, size = Math.min(k, 1.75);
-  if (!p.emote || p.emote === 'tear') return [];
+  if (!p.emote || !(style.marks || ['sleep', 'note'].includes(p.emote))) return [];
   return [group(style.finish([emote(p.emote, dark, style.bright ?? '#5a63d8')], 'mark'), {x: centred.has(p.emote) ? x + size * 50 : x + dir * Math.min(k * (p.lying ? 84 : 66), reach) * (p.lying ? -1 : 1), y: Math.max(64, floor + k * (p.lying ? -90 : k > size ? -205 : -238)), sx: size, sy: size, opacity: min(1, mul(9, 'u'))})];
 }
 
@@ -512,14 +480,14 @@ const white = {color: '#ffffff', shade: '#05040f'};
 export const styles = [
   {id: 'kosmik', depth: true, name: 'Kosmik', about: 'Gaya bawaan TARANOXA dengan langit bintang.', figure: 'solid', look: 'twilight', words: white},
   {id: 'kartun', depth: true, name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},
-  {id: 'stickman', sketch: true, name: 'Stickman', about: 'Orang garis di kertas buku tulis.', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#26262e', boil: true, shadow: '#26262e',
+  {id: 'stickman', marks: true, sketch: true, name: 'Stickman', about: 'Orang garis di kertas buku tulis.', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#26262e', boil: true, shadow: '#26262e',
     theme: {sky: ['#fffdf5', '#fbf6e6'], paper: ruled, empty: true}, scenery: hollow('#fffdf5', c => blend(c, '#5b6070', .55)), words: {color: '#26262e', accent: '#e0452f', shade: '#fffdf5'}},
   {id: 'balok', name: 'Balok', about: 'Tokoh dan dunia dari balok 3D.', figure: 'box', look: 'jade', words: white},
-  {id: 'piksel', name: 'Piksel', about: 'Permainan retro dengan kotak piksel.', figure: 'solid', look: 'jade', pixel: 4, step: 10, all: inked('#1d1a2b', 4), words: {...white, family: 'mono'}},
-  {id: 'retro', name: 'Konsol hijau', about: 'Empat warna hijau seperti konsol genggam lama.', figure: 'solid', look: 'jade', pixel: 5, step: 8, all: n => inked('#0f380f', 4)(n).flatMap(tinted(green)), tint: green, bright: '#0f380f', words: {color: '#eaf5b0', accent: '#ffffff', shade: '#0f380f', family: 'mono'}},
+  {id: 'piksel', cel: true, marks: true, name: 'Piksel', about: 'Permainan retro dengan kotak piksel.', figure: 'solid', look: 'jade', pixel: 4, step: 10, all: inked('#1d1a2b', 4), words: {...white, family: 'mono'}},
+  {id: 'retro', marks: true, name: 'Konsol hijau', about: 'Empat warna hijau seperti konsol genggam lama.', figure: 'solid', look: 'jade', pixel: 5, step: 8, all: n => inked('#0f380f', 4)(n).flatMap(tinted(green)), tint: green, bright: '#0f380f', words: {color: '#eaf5b0', accent: '#ffffff', shade: '#0f380f', family: 'mono'}},
   {id: 'kertas', depth: true, name: 'Guntingan kertas', about: 'Potongan kertas berlapis yang bergerak patah-patah.', figure: 'solid', look: 'ochre', step: 12, wrap: cut, words: white},
-  {id: 'komik', name: 'Komik', about: 'Garis tinta tebal dan titik cetak.', figure: 'solid', look: 'jade', ink: '#17141d', all: inked('#17141d', 4), theme: {sky: ['#ffd23f', '#fff3b8'], paper: dots('#f0862f')}, words: {...white, accent: '#ffd23f', shade: '#17141d'}},
-  {id: 'manga', name: 'Manga', about: 'Hitam putih dengan raster.', figure: 'solid', look: 'polar', ink: '#111111', all: n => inked('#111111', 4)(n).flatMap(tinted(gray)), tint: gray, theme: {sky: ['#ffffff', '#f1f1ee'], paper: dots('#9a9a9a')}, words: {...white, accent: '#ffffff', shade: '#111111'}},
+  {id: 'komik', cel: true, marks: true, name: 'Komik', about: 'Garis tinta tebal dan titik cetak.', figure: 'solid', look: 'jade', ink: '#17141d', all: inked('#17141d', 4), theme: {sky: ['#ffd23f', '#fff3b8'], paper: dots('#f0862f')}, words: {...white, accent: '#ffd23f', shade: '#17141d'}},
+  {id: 'manga', cel: true, marks: true, name: 'Manga', about: 'Hitam putih dengan raster.', figure: 'solid', look: 'polar', ink: '#111111', all: n => inked('#111111', 4)(n).flatMap(tinted(gray)), tint: gray, theme: {sky: ['#ffffff', '#f1f1ee'], paper: dots('#9a9a9a')}, words: {...white, accent: '#ffffff', shade: '#111111'}},
   {id: 'neon', name: 'Neon', about: 'Garis lampu menyala di malam gelap.', figure: 'line', look: 'twilight', blank: '#0d0922', ink: '#e8f1ff', shadow: false, bright: '#ff7ad9', all: hollow('#0d0922', vivid, true), theme: {sky: ['#080516', '#1b0f3d']}, words: {...white, accent: '#5ff0ff'}},
   {id: 'kapur', name: 'Papan tulis', about: 'Coretan kapur, cocok untuk penjelasan.', figure: 'line', look: 'jade', blank: '#24483c', ink: '#f4f4ea', boil: true, shadow: false, bright: '#ffe08a', all: hollow('#24483c', chalk), theme: {sky: ['#24483c', '#24483c'], paper: board, empty: true}, words: {color: '#f7f7ee', accent: '#ffe08a', shade: '#1c3a30'}},
   {id: 'siluet', depth: true, name: 'Siluet wayang', about: 'Bayangan gelap di depan layar keemasan.', figure: 'solid', look: 'ochre', shadow: false, bright: '#ffd589', screen: '#f0913a', scenery: tinted(tone), all: n => n.type === 'text' ? [n] : !drawable(n) ? [n] : n.color === 'none' ? n.lineWidth >= 8 ? [{...n, stroke: '#ffb45a', lineWidth: n.lineWidth + 2.6}, {...n, stroke: '#1a0d12'}] : [{...n, stroke: '#ffb45a'}] : [{...n, color: '#1a0d12', stroke: '#ffb45a', lineWidth: 1.6}],
@@ -527,7 +495,7 @@ export const styles = [
   {id: 'tanahliat', name: 'Tanah liat', about: 'Tokoh 3D bulat, gerak ala stop motion.', figure: 'soft', look: 'ochre', step: 12, words: white},
   {id: 'kartun3d', name: 'Kartun 3D', about: 'Tokoh 3D mengilap dengan cahaya lembut, cocok untuk drama buah.', figure: 'soft', look: 'jade', rough: .42, render: 'cinematic', words: white},
   {id: 'rontgen', name: 'Rontgen 3D', about: 'Tubuh bening dengan tulang dan jantung berdetak, untuk konten "apa yang terjadi pada tubuhmu".', figure: 'soft', look: 'polar', bones: true, tint: c => blend(c, '#08243c', .76), bright: '#8fe6ff', theme: {sky: ['#0a3a63', '#2b86b8']}, words: {...white, accent: '#8fe6ff', shade: '#03101f'}},
-  {id: 'polos', name: 'Stickman polos', about: 'Garis sederhana di latar putih, untuk cerita bersambung "Hari 1".', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#1b1b20', boil: true, sketch: true, shadow: '#1b1b20',
+  {id: 'polos', marks: true, name: 'Stickman polos', about: 'Garis sederhana di latar putih, untuk cerita bersambung "Hari 1".', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#1b1b20', boil: true, sketch: true, shadow: '#1b1b20',
     theme: {sky: ['#ffffff', '#ffffff'], empty: true}, scenery: hollow('#ffffff', c => blend(c, '#a9adb8', .72)), words: {color: '#1b1b20', accent: '#d8352a', shade: '#ffffff'}},
   {id: 'cctv', name: 'Kamera CCTV', about: 'Rekaman malam hitam putih dengan jam dan bintik.', figure: 'soft', look: 'polar', dark: true, overlay: 'cctv', bright: '#dfeee2', tint: c => { const v = luma(c); return hex([46 + v * 150, 54 + v * 164, 48 + v * 152]); }, light: 1.9, lens: {grain: .5, saturation: 0, vignette: .5}, all: tinted(gray), words: {...white, accent: '#c9f7d2', shade: '#060a07', family: 'mono'}},
   {id: 'kaset', depth: true, name: 'Kaset 80-an', about: 'Senja neon, lantai kisi, dan garis pita video.', figure: 'solid', look: 'twilight', overlay: 'vhs', grid: true, bright: '#5ff0ff', scenery: tinted(c => blend(c, '#4a1a86', .62)), theme: {sky: ['#2b1055', '#ff5fa2'], sun: '#ffd45e'}, words: {...white, accent: '#5ff0ff', shade: '#14062e'}},

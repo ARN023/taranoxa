@@ -4,6 +4,8 @@ import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {compose, layouts, storyboard} from '../workbench/narration.mjs';
+import {moods, moodFor} from '../workbench/acting.mjs';
+import {soundtrack} from '../workbench/soundtrack.mjs';
 import {actions, characters, direct, persona, places, readCast} from '../workbench/cast.mjs';
 import {formats, styles} from '../workbench/styles.mjs';
 import {direct as shoot, phrases, shots} from '../workbench/shots.mjs';
@@ -18,8 +20,9 @@ const play = (style, actors, more = {}) => compose('Halo semua.', {seconds: 2, i
 
 test('every style draws every character and every action', () => {
   for (const {id: style} of styles) {
-    for (const {id} of characters) sample(play(style, [{base: id, action: 'walk'}]));
-    for (const {id} of actions) sample(play(style, [{base: 'teengirl', action: id}]));
+    for (const {id} of characters) sample(play(style, [{base: id, action: 'walk'}], {place: 'plain'}));
+    for (const {id} of actions) sample(play(style, [{base: 'teengirl', action: id, prior: 'sad'}], {fresh: true, place: 'plain'}));
+    for (const {id: mood} of moods) for (const shot of ['eyes', 'back']) sample(play(style, [{base: 'dog', action: 'idle', mood}], {shot, place: 'plain'}));
   }
 });
 
@@ -55,12 +58,12 @@ const spoken = scene => scene.graph.layers.flatMap(l => l.nodes.flatMap(n => n.c
 
 test('every format fits every style and counts through the story', () => {
   for (const {id: style} of styles) for (const {id: format} of formats) sample(play(style, ['strawberry', 'zombie'].map(base => ({base, action: 'scold'})), {format, step: 2, steps: 3}));
-  const days = (text, more = {}) => storyboard(text, {style: 'polos', format: 'day', cast: ['teen'], ...more}).scenes.map(x => spoken(x.scene).find(t => t.startsWith('HARI')));
+  const days = (text, more = {}) => storyboard(text, {style: 'polos', format: 'day', cast: ['teen'], ...more}).scenes.filter(x => !x.made.silent).map(x => spoken(x.scene).find(t => t.startsWith('HARI')));
   assert.deepEqual(days('Raka bangun. Raka lapar. Raka lari.'), ['HARI 1', 'HARI 2', 'HARI 3']);
   assert.deepEqual(days('Raka bangun. Raka lapar.', {from: 3}), ['HARI 4', 'HARI 5']);
   assert.deepEqual(days('Hari 1, Raka bangun. Raka lapar. Hari ketiga, Raka lari.'), ['HARI 1', 'HARI 1', 'HARI 3']);
   const parts = storyboard('Sari takut. Sari lari.', {style: 'horor', format: 'episode', cast: ['girl']}).scenes.map(x => spoken(x.scene));
-  assert.ok(parts[0].includes('BAGIAN 1') && parts[1].includes('BERSAMBUNG…'));
+  assert.ok(parts[0].includes('BAGIAN 1') && parts.at(-1).includes('BERSAMBUNG…'));
   assert.throws(() => play('kartun', [], {format: 'loop'}), /format/);
 });
 
@@ -77,21 +80,57 @@ test('characters are validated and keep only real changes', () => {
 test('a story is filmed in shots that never repeat and keep every word', () => {
   for (const story of stories) {
     const {scenes} = storyboard(story.text, story), words = t => t.split(/\s+/).filter(Boolean).join(' ');
-    assert.equal(scenes.map(s => s.caption).join(' '), words(story.text), story.id);
+    assert.equal(words(scenes.map(s => s.caption).join(' ')), words(story.text), story.id);
     assert.ok(scenes.length <= 32 && scenes.every(s => s.frames >= 20), story.id);
     assert.ok(new Set(scenes.map(s => s.made.shot)).size >= 2, story.id);
-    for (const [i, s] of scenes.entries()) if (i && s.made.shot !== 'ots') assert.notEqual(s.made.shot, scenes[i - 1].made.shot, story.id + ' ' + i);
+    for (const [i, s] of scenes.entries()) if (i && !['ots', 'close'].includes(s.made.shot)) assert.notEqual(s.made.shot, scenes[i - 1].made.shot, story.id + ' ' + i);
   }
   assert.deepEqual(phrases('Raka berlari ke hutan yang gelap', 2), ['Raka berlari', 'ke hutan yang gelap']);
   const step = (place, action, more) => ({place, time: 'siang', weather: 'clear', actors: [{base: 'boy', name: 'Budi', action}], ...more});
   const list = shoot(['Budi berdiri di taman.', 'Budi berlari.', 'Budi tiba di kota.', 'Malam pun datang.'], [step('park', 'idle'), step('park', 'run'), step('city', 'idle'), step('city', 'idle', {time: 'malam'})], [2, 2, 2, 2]);
-  assert.deepEqual(list.map(s => s.via === 'cut'), [true, true, false, false], 'a new place or hour gets a transition');
-  assert.deepEqual(list.slice(0, 3).map(s => s.shot), ['wide', 'track', 'wide']);
+  const opens = [0, 1, 2, 3].map(n => list.find(s => s.sentence === n));
+  assert.deepEqual(opens.map(s => s.via === 'cut'), [true, true, false, false], 'a new place or hour gets a transition');
+  assert.deepEqual(opens.slice(0, 3).map(s => s.shot), ['wide', 'track', 'wide']);
 });
 
 test('hours, weather and habits set the scene', () => {
   const plan = direct(['Budi tidur.', 'Pagi itu hujan di desa.', 'Sore di pantai cerah.']);
   assert.deepEqual(plan.map(s => [s.place, s.time, s.weather]), [['house', 'siang', 'clear'], ['village', 'pagi', 'rain'], ['beach', 'sore', 'clear']]);
+});
+
+test('feelings are read apart from actions, linger, and respect denial', () => {
+  const read = (text, cast = ['boy', 'cat']) => direct(text.match(/[^.!?]+[.!?]/g).map(s => s.trim()), cast).map(s => s.actors.map(a => a.name + ':' + a.action + ':' + a.mood).join(' '));
+  assert.deepEqual(read('Budi berjalan sedih. Budi duduk.'), ['Budi:walk:sad', 'Budi:sit:sad']);
+  assert.match(read('Tiba-tiba hujan turun.')[0], /:scared:shocked$/);
+  assert.match(read('Budi berkata, jangan takut.')[0], /^Budi:talk:(?!scared)/);
+  assert.equal(read('Budi memeluk Oyen.')[0], 'Budi:hug:love Oyen:hug:love');
+  // Whoever is missing or awaited is not in the picture.
+  assert.match(read('Budi dan Oyen tidur. Paginya Oyen hilang!')[1], /^Budi:scared:shocked$/);
+  assert.match(read('Budi menunggu Oyen.')[0], /^Budi:sit:\w+$/);
+});
+
+test('shots carry spare picture, keep their clock and end in darkness', () => {
+  const {scenes} = storyboard(stories[0].text, stories[0]), veil = s => s.scene.graph.layers.at(-1).nodes.filter(n => n.type === 'rect').length;
+  for (const s of scenes) {
+    assert.ok(s.inset >= 1 && s.inset + s.frames < s.seconds * 30, 'room to keep moving inside a transition');
+    assert.equal(s.scene.graph.startFrame ?? 0, s.made.start);
+  }
+  assert.ok(scenes.some((s, i) => i && s.made.start > 0 && s.made.start === scenes[i - 1].made.start + scenes[i - 1].frames), 'an action continues across a cut');
+  assert.ok(scenes.some(s => !s.caption && s.made.silent), 'some moments are held in silence');
+  assert.equal(veil(scenes[0]), 1); assert.equal(veil(scenes.at(-1)), 1); assert.equal(scenes.at(-1).made.outro, true);
+  assert.ok(new Set(scenes.map(s => s.made.actors[0]?.mood)).size >= 4);
+});
+
+test('sound follows the story, repeats exactly and stays inside its limits', async () => {
+  const board = storyboard(stories[0].text, stories[0]); let start = 0;
+  const clips = board.scenes.map(s => { const c = {start, length: s.frames, inset: s.inset, via: s.via, dissolve: s.dissolve, made: s.made, text: s.caption}; start += s.frames; return c; });
+  const first = await soundtrack(clips, {hz: 8000, voices: true}), again = await soundtrack(clips, {hz: 8000, voices: true}), bare = await soundtrack(clips, {hz: 8000, music: false, ambience: false});
+  assert.equal(first.left.length, Math.round(start / 30 * 8000));
+  assert.deepEqual(first.left, again.left);
+  assert.ok(first.left.every(x => Number.isFinite(x) && Math.abs(x) <= 1) && first.right.every(Number.isFinite));
+  assert.ok(first.left.some(x => Math.abs(x) > .05));
+  assert.ok(bare.left.every(x => x === 0), 'nothing plays when every layer is off');
+  for (const {id} of moods) { const r = await soundtrack([{start: 0, length: 60, inset: 0, dissolve: 0, text: 'Halo?', made: {place: 'forest', time: 'malam', weather: 'rain', shot: 'close', heat: .8, phase: 'peak', seconds: 2, actors: [{base: 'zombie', name: 'Zomi', action: 'talk', mood: id}]}}], {hz: 8000, voices: true}); assert.ok(r.left.every(Number.isFinite), id); }
 });
 
 test('pixel blocks are a validated layer option that packs declare', async () => {
@@ -103,6 +142,8 @@ test('pixel blocks are a validated layer option that packs declare', async () =>
   for (const bad of [0, 1, 41, 2.5, '4', null]) assert.throws(() => validateGraph(scene(bad)), undefined, String(bad));
   const soft = structuredClone(scene()); soft.graph.layers[0].blur = 5;
   assert.equal(sampleGraph(validateGraph(soft), 0)[0].blur, 5);
+  soft.graph.layers[0].blur = {keys: [[0, 9], [1, 0]]};
+  assert.deepEqual([0, 29].map(f => sampleGraph(validateGraph(soft), f)[0].blur), [9, 0], 'focus can be pulled');
   assert.throws(() => validateGraph({...soft, graph: {...soft.graph, layers: [{...soft.graph.layers[0], pixel: 4}]}}), /pixel or blur/);
   assert.ok((await decodePack(await encodePack('soft', validateGraph(soft)))).manifest.requires.includes('blur-v1'));
   assert.ok((await decodePack(await encodePack('blocks', validateGraph(scene(6))))).manifest.requires.includes('pixel-v1'));

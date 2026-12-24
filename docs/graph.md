@@ -4,7 +4,7 @@ The [visual intent front end](intent.md) supports high-level generation, explici
 
 This local evaluation runtime accepts original, data-only compositions. It uses existing Canvas 2D drawing and the installed Three.js 0.187.0 for depth, lit geometry, projections, and glTF loading. The [Community Workbench](workbench.md) runs this same graph runtime locally.
 
-A layer accepts an optional `pixel` integer from 2 to 40. It draws that layer as square blocks of that many plane units, so the block grid is the same at every output size. A layer accepts `blur` from 1 to 40 instead, which softens it by that many plane units. Text accepts `stroke` and `lineWidth` for an outline.
+A layer accepts an optional `pixel` integer from 2 to 40. It draws that layer as square blocks of that many plane units, so the block grid is the same at every output size. A layer accepts `blur` from 0 to 40 instead, as a number or an expression, which softens it by that many plane units. `shade` models a drawn silhouette with a lit side and a shadow side, and `mix` blends a whole layer with multiply, screen, overlay, soft-light, color or saturation. A camera accepts `roll` in radians. Text accepts `stroke` and `lineWidth` for an outline.
 
 ## Run locally
 

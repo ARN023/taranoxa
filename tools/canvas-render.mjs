@@ -61,11 +61,15 @@ export async function withCanvas(bundle, callback, size=video) {
   const browser = await chromium.launch({executablePath: browserPath(), headless: true,
     args: canvasFlags});
   try {
-    const page = await browser.newPage({viewport: {width,height},
-      offline: true, serviceWorkers: 'block'});
-    await page.setContent('<canvas width="' + width + '" height="' + height + '"></canvas>');
-    if (bundle) await page.addScriptTag({content: bundle});
-    return await callback(page, browser.version());
+    // Each page has its own context, so several can draw at the same time.
+    const open = async () => {
+      const page = await browser.newPage({viewport: {width,height},
+        offline: true, serviceWorkers: 'block'});
+      await page.setContent('<canvas width="' + width + '" height="' + height + '"></canvas>');
+      if (bundle) await page.addScriptTag({content: bundle});
+      return page;
+    };
+    return await callback(await open(), browser.version(), open);
   } finally {
     await browser.close();
   }

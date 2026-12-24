@@ -11,6 +11,7 @@ const native=['pi','u','t','i','n','rand','a','b','tone','seconds'];
 const mesh='roughness metalness emissive unlit wireframe material';
 const patterns=['weave','timber','fleck','checker','bark','pitted','mottled','brush','mineral','ripple','plasma','celHair','dermis','filament','oceanic','crater','strata','frost','brushed','png'];
 const paint='stroke lineWidth gradient';
+const mixes=['multiply','screen','overlay','soft-light','color','saturation'];
 const shapes={
   nebula:'',rect:'w h corner '+paint, circle:'radius glow '+paint, text:'plate text size weight align family fit lines highlight accent reveal counter stroke lineWidth',
   path:'points closed '+paint, particles:'count w h radius speed', image:'asset w h',
@@ -29,10 +30,10 @@ export const registry={
     rig:'bones skins',model:'asset material clipTime',line3:'points',ambient:'intensity',point:'intensity',directional:'intensity shadow'},
 };
 const shared='id type x y sx sy rz opacity color repeat';
-export const numeric=new Set('counter reveal x y z rx ry rz sx sy sz tx ty tz fov span w h d radius height top tube opacity intensity metalness roughness lineWidth corner size speed'.split(' '));
+export const numeric=new Set('counter reveal x y z rx ry rz sx sy sz tx ty tz fov span roll w h d radius height top tube opacity intensity metalness roughness lineWidth corner size speed'.split(' '));
 numeric.add('clipTime');
 const flags=['unlit','wireframe','glow','closed','shadow','foliage','terrain'];
-const camera='type x y z tx ty tz fov span shutter';
+const camera='type x y z tx ty tz fov span roll shutter';
 export const graphCapabilities={version:1,primitives:registry,common:shared,world:'z rx ry sz',
   motion:motionInfo,materials:{textures:patterns,fields:['color','roughness','metalness','emissive','clearcoat','sheen','texture','bump']},
   rig:{bones:'ordered local name, parent, offset XYZ, optional rotation and shift expressions, children',
@@ -42,7 +43,9 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
     grid:'a column and b row in [0,1]',example:['*',5,['sin','t']],keys:{keys:[[0,0],[1,10]],ease:'smooth'}},
   controls:'graph.controls maps each numeric parameter name to [minimum,maximum,sliderStep]',
   layerPixel:'optional integer 2..40 on a layer. Draws that layer as square blocks of this many plane units',
-  layerBlur:'optional integer 1..40 on a layer. Softens that layer by this many plane units, for depth',
+  layerBlur:'optional number or expression 0..40 on a layer. Softens that layer by this many plane units, for depth or a focus pull',
+  layerShade:'optional {side -1|1, size, light, shadow, strength, hard}. Models the drawn silhouette with a lit rim and a soft shadow side',
+  layerMix:'optional blend mode for a whole layer: '+mixes.join(', '),
   units:'2D pixels from top left, world Y up, XYZ radians, camera fov degrees',
   limits:{bytes:graphLimit,nodes:1000,assets:4,layers:8,lights:8,points:4096,repeat:256}};
 
@@ -312,10 +315,17 @@ export function validateGraph(input) {
   }
   expect(Array.isArray(graph.layers)&&graph.layers.length>=1&&graph.layers.length<=8,'layers');
   for (const layer of graph.layers) {
-    object(layer,layer.space==='3d'?['space','camera','nodes','pixel','blur']:['space','nodes','pixel','blur'],'layer');
+    object(layer,layer.space==='3d'?['space','camera','nodes','pixel','blur','shade','mix']:['space','nodes','pixel','blur','shade','mix'],'layer');
     expect(['2d','3d'].includes(layer.space),'coordinate space');
     if (layer.pixel!==undefined) integer(layer.pixel,2,40);
-    if (layer.blur!==undefined) {integer(layer.blur,1,40);expect(!layer.pixel,'choose pixel or blur');}
+    if (layer.blur!==undefined) {expr(layer.blur,1,globals);expect(!layer.pixel,'choose pixel or blur');}
+    if (layer.mix!==undefined) expect(mixes.includes(layer.mix),'blend mode');
+    if (layer.shade!==undefined) {
+      const {shade}=layer;
+      object(shade,['side','size','light','shadow','strength','hard'],'shade');
+      expect([-1,1].includes(shade.side)&&bounded(shade.size)>0&&shade.size<=80&&bounded(shade.strength)>=0&&shade.strength<=1&&
+        [undefined,true,false].includes(shade.hard)&&[shade.light,shade.shadow].every(c=>typeof c==='string'&&color.test(c)),'shade');
+    }
     if (layer.space==='3d') {
       object(layer.camera,camera.split(' '),'camera');
       expect(['perspective','orthographic'].includes(layer.camera.type),'camera type');
@@ -392,6 +402,7 @@ export function describeGraph(scene) {
     caps.add(layer.space);
     if (layer.pixel) caps.add('pixel');
     if (layer.blur) caps.add('blur');
+    if (layer.shade||layer.mix) caps.add('grading');
     if (layer.camera) caps.add(layer.camera.type);
     if(layer.camera?.shutter)caps.add('motion-blur');
     walk(layer.nodes,1);

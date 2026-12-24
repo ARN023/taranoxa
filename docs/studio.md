@@ -22,13 +22,37 @@ The **Lagi viral** templates follow story formats that were common in AI short v
 
 **Format** adds a repeating element: a day counter, a life bar that drains, a POV tag, or a part number that ends on "Bersambung". Writing "Hari 3" in a sentence sets the counter. CCTV scenes are drawings. Do not present them as real footage.
 
-## Shots, camera and transitions
+## How a story is filmed
 
-The studio films a story instead of placing it on a stage. It opens a new place with a wide shot, moves closer for feelings, follows people who walk or run, crosses between two speakers and cuts to an object when a sentence names one. Most cuts are direct. A new place or a jump in time gets a transition.
+The studio reads a story as an arc: an opening, a rise, a turn, a peak and an ending. It gives each sentence a heat from its feeling, its action and words such as *tiba-tiba* or *ternyata*. Heat decides how close the camera comes, how fast it cuts, how dark the edges are and how driven the music is.
 
-The **Kamera** tab changes the shot size, the camera move and which side of the place is in view. **Klip → Transisi** chooses between a direct cut, a dissolve, whip, slide, wipe, zoom, flash, dip to black, iris and glitch.
+- A new place opens wide. Feelings bring the camera closer. Fear tilts and shakes it. Tender moments are held longer.
+- When someone sees a thing, the thing is shown while it is named, then often the face that saw it.
+- After a turn or a peak, a short silent shot may hold on a face. These clips are named *(hening)* on the timeline.
+- Two people talk across each other's shoulders, and each keeps the same side of the frame.
+- The film fades up from black, ends at a distance, and fades out.
 
-Each place has distant, middle and near scenery that slides at different speeds. Flat styles with soft light blur the background in close shots, and 3D styles use a real camera with depth of field. **Tokoh** also sets the hour (pagi, siang, sore, malam) and the weather. Words such as sore, malam, hujan and salju set them automatically.
+**Film pendek** templates show complete stories written this way. **Salin prompt** asks an AI for the same structure.
+
+### Feelings
+
+Feelings are read apart from actions, so *Budi berjalan sedih* is a slow walk with lowered eyes. There are twelve. A feeling lasts for a sentence or two unless another replaces it, companions react to the lead, and denied feelings such as *jangan takut* are ignored. Eyes move first, then the head, then the body. **Tokoh** changes the feeling of one shot.
+
+### Camera and transitions
+
+**Kamera** changes the shot size, the camera move and which side of the place is in view. **Klip → Transisi** chooses how a shot begins. Named transitions keep both shots moving, so narrated clips carry half a second of spare picture on each side. Trimming past it is allowed.
+
+Light, colour and air follow the feeling as well. Flat styles with soft light get a lit side and a shadow side. Styles with a fixed palette, such as Manga and Konsol hijau, keep it.
+
+## Sound
+
+**Suara** adds three layers, made by the studio from the same shots. No recordings are used.
+
+- **Musik** changes key, tempo and texture with the feeling. The lead has a short tune that returns at the peak and at the end.
+- **Suasana dan efek** gives each place its own air and adds footsteps, rain, blows and the rush of a transition. A new place is heard just before it is seen.
+- **Gumam tokoh** gives speaking characters a wordless voice in time with the mouth. It is off by default. There is no spoken narration in the studio yet.
+
+Playing the preview prepares the sound once after each change. Export mixes it at full quality.
 
 ## Characters
 
@@ -38,7 +62,7 @@ Write the name in a sentence and the character appears. Role words such as guru,
 
 > Mochi berlari ke sekolah. Dia terjatuh! Raja Surya tertawa di istana.
 
-There are 24 actions, from walking and sleeping to scolding and falling in love, and 17 places. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
+There are 25 actions, from walking and sleeping to scolding and hugging, and 17 places. Twelve everyday objects, such as a letter, a flower or a lamp, are drawn when the story names them. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
 
 ## Timeline
 
@@ -66,8 +90,8 @@ Each change saves a new scene revision. **Ringan** preview skips supersampling a
 
 ## Export
 
-**Ekspor MP4** renders 30 fps H.264 at 1080 × 1920, 1080 × 1080 or 1920 × 1080, with an optional soft background tone. Full size takes noticeably longer than the classic 720p default. Changing the ratio of an existing project keeps its layout, so captions composed for one shape may be cut off in another. The banner under the preview offers a new project composed from the original narration.
+**Ekspor MP4** renders 30 fps H.264 at 1080 × 1920, 1080 × 1080 or 1920 × 1080, with the sound chosen under **Suara**. Full size is slow. On a laptop with an Intel i3-1215U, a 30-second story took about three and a half minutes. Changing the ratio of an existing project keeps its layout, so captions composed for one shape may be cut off in another. The banner under the preview offers a new project composed from the original narration.
 
 ## Not included yet
 
-Importing video or music, separate text and sticker tracks, and editing keyframes on the timeline are not available. PNG cards can be placed on the timeline but are exported from the classic studio. Guided films open in the classic studio.
+Spoken narration, importing video or music, separate text and sticker tracks, and editing keyframes on the timeline are not available. PNG cards can be placed on the timeline but are exported from the classic studio. Guided films open in the classic studio.

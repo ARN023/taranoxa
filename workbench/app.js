@@ -9,7 +9,7 @@ history.replaceState({}, '', location.pathname);
 const esc = x => String(x ?? '').replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 const icons = {
   script: 'M6 3h9l4 4v14H6zM9 10h7M9 14h7M9 18h4', template: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z',
-  sample: 'M12 3l8 5v8l-8 5-8-5V8zM4 8l8 5 8-5M12 13v8', media: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5',
+  sample: 'M12 3l8 5v8l-8 5-8-5V8zM4 8l8 5 8-5M12 13v8', media: 'M3 5h18v14H3zM3 16l5-5 4 4 3-3 6 5', sound: 'M4 9v6h4l5 4V5L8 9zM16.5 8.5a5 5 0 010 7M19 6a8.5 8.5 0 010 12',
   play: 'M7 4l13 8-13 8z', pause: 'M8 5v14M16 5v14', start: 'M6 5v14M19 5L9 12l10 7z', undo: 'M9 7L4 12l5 5M4 12h10a6 6 0 016 6',
   redo: 'M15 7l5 5-5 5M20 12H10a6 6 0 00-6 6', cast: 'M12 4a3.5 3.5 0 110 7 3.5 3.5 0 010-7zM5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5', back: 'M15 5l-7 7 7 7',
 };
@@ -25,6 +25,29 @@ const S = {view: 'home', home: null, health: null, pid: '', data: null, selected
   kit: null, style: 'kosmik', format: 'none', cast: [], group: '', people: [], casting: null};
 const scenes = new Map();
 const scratch = document.createElement('canvas');
+// What the film sounds like. Remembered on this computer.
+const sound = {on: true, music: true, ambience: true, voices: false};
+try { Object.assign(sound, JSON.parse(localStorage.getItem('sound') ?? '{}')); } catch {}
+const soundNames = {music: ['Musik', 'Mengikuti perasaan tiap adegan'], ambience: ['Suasana dan efek', 'Udara tempat, langkah kaki, hujan, sapuan'], voices: ['Gumam tokoh', 'Suara tanpa kata saat tokoh bicara']};
+const soundChecks = () => Object.entries(soundNames).map(([k, [name, about]]) => '<label class="check"><input type="checkbox" data-sound="' + k + '"' + (sound[k] ? ' checked' : '') + '><span>' + name + '<small>' + about + '</small></span></label>').join('');
+let speaker, playing, reel = {key: '', buffer: null};
+// The whole film is mixed once, then played from any point beside the picture.
+async function mixdown() {
+  const wanted = {music: sound.music, ambience: sound.ambience, voices: sound.voices};
+  if (!sound.on || !Object.values(wanted).some(Boolean) || !S.total) return null;
+  const key = JSON.stringify([S.pid, S.data.rev, wanted]);
+  if (reel.key === key) return reel.buffer;
+  notify('Menyiapkan suara…');
+  const {soundtrack} = await import('/soundtrack.mjs');
+  const clips = S.data.clips.map(c => ({start: c.start, length: c.length, inset: c.in, via: c.via, dissolve: c.dissolve, made: c.made ?? {}, text: c.caption}));
+  const film = await soundtrack(clips, {...wanted, hz: 24000, pause: () => new Promise(done => setTimeout(done))});
+  speaker ??= new AudioContext();
+  const buffer = speaker.createBuffer(2, film.left.length, film.hz);
+  buffer.copyToChannel(film.left, 0); buffer.copyToChannel(film.right, 1);
+  reel = {key, buffer};
+  return buffer;
+}
+function hush() { try { playing?.stop(); } catch {} playing = null; }
 const pictures = new Map();
 
 let toastTimer;
@@ -104,7 +127,7 @@ function drawHome() {
   app.innerHTML = '<div class="home"><header>' + brand + '<span class="spacer"></span><a class="btn quiet" href="/">Studio klasik</a></header><main class="hero">' +
     '<h1>Mau bikin konten apa hari ini?</h1><p>Tulis ceritanya, pilih gaya dan pemeran. TARANOXA menyusun adegan yang bisa Anda ubah satu per satu.</p>' +
     (S.health.ffmpeg && S.health.ffprobe && S.health.browser ? '' : '<p class="banner">Ekspor MP4 butuh Chrome atau Edge serta FFmpeg (dengan libx264) dan FFprobe. Lengkapi dulu, lalu jalankan ulang TARANOXA.</p>') +
-    '<div class="ask"><textarea id="idea" maxlength="1500" aria-label="Narasi" placeholder="Contoh: Budi berlari ke sekolah. Budi terjatuh di jalan. Bu Rina menolongnya.">' + esc(S.idea) + '</textarea>' +
+    '<div class="ask"><textarea id="idea" maxlength="1500" aria-label="Narasi" placeholder="Contoh: Sore itu Budi berjalan pulang sendirian. Tiba-tiba hujan turun. Budi melihat seekor kucing kedinginan.">' + esc(S.idea) + '</textarea>' +
     '<div class="strip" id="styles" role="group" aria-label="Gaya">' + styleCards(S.style, 'pickStyle') + '</div>' +
     '<div class="row people" aria-label="Pemeran">' + S.cast.map((p, i) => '<span class="person">' + faceOf(S.style, p) + '<b>' + esc(named(p).name) + '</b><button class="quiet" data-act="dropCast" data-arg="' + i + '" aria-label="Hapus ' + esc(named(p).name) + '">✕</button></span>').join('') +
     (S.cast.length < 6 ? '<button data-act="castDialog">+ Tambah pemeran</button>' : '') + (S.cast.length ? '' : '<span class="muted">Opsional. Sebut namanya di cerita, lalu tokohnya muncul dan beraksi.</span>') + '</div>' +
@@ -209,7 +232,7 @@ function render() {
     '<button class="quiet" data-act="undo" title="Urungkan (Ctrl+Z)" aria-label="Urungkan"' + (S.undo.length ? '' : ' disabled') + '>' + icon('undo') + '</button>' +
     '<button class="quiet" data-act="redo" title="Ulangi (Ctrl+Y)" aria-label="Ulangi"' + (S.redo.length ? '' : ' disabled') + '>' + icon('redo') + '</button>' +
     '<button data-act="queue">Antrean</button><button class="primary" data-act="export"' + (d.clips.length && !d.film ? '' : ' disabled') + '>Ekspor MP4</button></header>' +
-    '<div class="work"><nav aria-label="Alat">' + [['script', 'Naskah'], ['cast', 'Tokoh'], ['template', 'Template'], ['sample', 'Contoh'], ['media', 'Media']].map(([k, n]) =>
+    '<div class="work"><nav aria-label="Alat">' + [['script', 'Naskah'], ['cast', 'Tokoh'], ['template', 'Template'], ['sample', 'Contoh'], ['media', 'Media'], ['sound', 'Suara']].map(([k, n]) =>
       '<button data-act="left" data-arg="' + k + '" class="' + (k === S.left ? 'on' : '') + '">' + icon(k) + n + '</button>').join('') + '</nav>' +
     '<aside class="left" id="left"></aside>' +
     '<main class="stage"><div class="screen"><div class="frame" data-ratio="' + d.ratio + '"><canvas id="canvas"></canvas>' +
@@ -240,6 +263,7 @@ function drawLeft() {
   if (S.left === 'template') box.innerHTML = '<h2>Template cerita</h2>' + groupChips() + '<p class="muted" style="margin:8px 0">Ditambahkan di akhir lini masa.</p><div class="grid">' + storyCards('appendTemplate') + '</div>';
   if (S.left === 'sample') box.innerHTML = '<h2>Adegan contoh</h2><div class="grid">' + S.home.starters.map(([id, name, kind]) =>
     '<button class="card" data-act="starter" data-arg="' + id + '"><img alt="" src="/' + id + '.jpg"><b>' + esc(name) + '</b><small>' + esc(kind) + '</small></button>').join('') + '</div>';
+  if (S.left === 'sound') box.innerHTML = '<h2>Suara</h2><p class="muted">Dibuat otomatis dari cerita, lalu ikut diekspor. Tidak memakai rekaman siapa pun.</p>' + soundChecks() + '<label class="check"><input type="checkbox" data-sound="on"' + (sound.on ? ' checked' : '') + '><span>Putar di pratinjau</span></label>';
   if (S.left === 'media') box.innerHTML = '<h2>Media</h2><p class="muted">Tambahkan kartu PNG (maks 2 MB) atau berkas .tscene ke akhir lini masa. Impor video dan musik belum tersedia.</p><div class="row" style="margin-top:10px"><button class="primary" data-act="upload">Pilih berkas</button></div>';
 }
 
@@ -293,7 +317,7 @@ function stageForm(made) {
   S.people = [...known.values()];
   const options = (list, value) => list.map(x => '<option value="' + esc(x.id) + '"' + (x.id === value ? ' selected' : '') + '>' + esc(x.label ?? x.name) + '</option>').join('');
   return made.actors.map((a, i) => '<div class="actor"><select data-stage="who:' + i + '" aria-label="Tokoh ' + (i + 1) + '">' + S.people.map((p, n) => '<option value="' + n + '"' + (p.name === a.name ? ' selected' : '') + '>' + esc(p.name + ' · ' + S.kit.characters.find(c => c.id === p.base).label) + '</option>').join('') + '</select>' +
-      '<select data-stage="action:' + i + '" aria-label="Aksi ' + esc(a.name) + '">' + options(S.kit.actions, a.action) + '</select><button class="quiet" data-act="dropActor" data-arg="' + i + '" aria-label="Keluarkan ' + esc(a.name) + '">✕</button></div>').join('') +
+      '<select data-stage="action:' + i + '" aria-label="Aksi ' + esc(a.name) + '">' + options(S.kit.actions, a.action) + '</select><select class="mood" data-stage="mood:' + i + '" aria-label="Perasaan ' + esc(a.name) + '">' + options(S.kit.moods, a.mood) + '</select><button class="quiet" data-act="dropActor" data-arg="' + i + '" aria-label="Keluarkan ' + esc(a.name) + '">✕</button></div>').join('') +
     (made.actors.length < 3 ? '<button data-act="addActor">+ Tokoh</button>' : '') +
     '<label class="field" style="margin-top:12px"><span>Tempat</span><select data-stage="place">' + options(S.kit.places, made.place) + '</select></label>' +
     '<div class="pair"><label class="field"><span>Waktu</span><select data-stage="time">' + options(S.kit.times, made.time ?? (made.night ? 'malam' : 'siang')) + '</select></label><label class="field"><span>Cuaca</span><select data-stage="weather">' + options(S.kit.weathers, made.weather ?? 'clear') + '</select></label></div>' +
@@ -305,7 +329,7 @@ function stageForm(made) {
 // Shot size, camera move and which side of the place it looks at.
 function cameraForm(made) {
   const chips = (key, list, value) => '<div class="chips">' + list.map(x => '<button data-act="camera" data-arg="' + key + ':' + x.id + '" class="' + (x.id === value ? 'on' : '') + '" aria-pressed="' + (x.id === value) + '">' + esc(x.name) + '</button>').join('') + '</div>';
-  const usable = S.kit.shots.filter(x => (x.id !== 'ots' || made.actors.length > 1) && (x.id !== 'insert' || made.topic) && (x.id !== 'track' || made.actors.length));
+  const usable = S.kit.shots.filter(x => (x.id !== 'ots' || made.actors.length > 1) && (x.id !== 'insert' || made.topic) && (!['track', 'eyes', 'dutch', 'back', 'pov', 'close', 'medium'].includes(x.id) || made.actors.length));
   return '<h3>Ukuran gambar</h3>' + chips('shot', usable, made.shot) + '<h3>Gerak kamera</h3>' + chips('move', S.kit.moves, made.move) +
     '<h3>Sisi lokasi</h3>' + chips('angle', [0, 1, 2, 3, 4, 5].map(id => ({id, name: String(id + 1)})), (made.angle ?? 0) % 6);
 }
@@ -379,18 +403,26 @@ function paint() {
 }
 function seek(frame) { S.frame = Math.max(0, Math.min(Math.round(frame), S.total - 1)); paint(); }
 function stop() {
+  hush();
   cancelAnimationFrame(S.loop); S.playing = false;
   const button = $('#play');
   if (button) { button.innerHTML = icon('play'); button.setAttribute('aria-label', 'Putar'); }
 }
-function play() {
+async function play() {
   if (S.playing) return stop();
   if (!S.total) return;
-  const from = S.frame >= S.total - 1 ? 0 : S.frame, began = performance.now();
+  const from = S.frame >= S.total - 1 ? 0 : S.frame;
   S.playing = true;
   $('#play').innerHTML = icon('pause'); $('#play').setAttribute('aria-label', 'Jeda');
+  // Picture never waits on a failure of sound.
+  let track = null;
+  try { track = await mixdown(); if (track) await Promise.race([speaker.resume(), new Promise(done => setTimeout(done, 600))]); } catch (error) { notify('Suara tidak bisa diputar. ' + error.message, true); }
+  if (!S.playing || S.view !== 'editor') return;
+  const audible = track && speaker.state === 'running';
+  if (audible) { hush(); playing = speaker.createBufferSource(); playing.buffer = track; playing.connect(speaker.destination); playing.start(0, from / 30); }
+  const began = audible ? speaker.currentTime : performance.now();
   const tick = now => {
-    const frame = from + Math.floor((now - began) * 30 / 1000);
+    const frame = from + Math.floor(audible ? (speaker.currentTime - began) * 30 : (now - began) * 30 / 1000);
     S.frame = Math.min(S.total - 1, Math.max(from, frame)); paint();
     if (frame >= S.total - 1) return stop();
     S.loop = requestAnimationFrame(tick);
@@ -491,7 +523,7 @@ async function create(text) {
 }
 const prompt_ = idea => 'Tulis naskah narasi untuk video pendek tentang: ' + (idea.trim() || '[isi topik]') +
   (S.cast.length ? '. Tokohnya: ' + S.cast.map(p => named(p).name).join(', ') + '. Sebut nama tokoh di tiap kalimat dan beri satu aksi yang jelas, misalnya berlari, tidur, menari, sedih, atau bertarung' : '') +
-  '. Aturan: 4 sampai 7 kalimat, tiap kalimat maksimal 14 kata, satu gagasan per kalimat, sebut bendanya secara konkret (misalnya bulan, laut, kota, internet), kalimat pertama memancing rasa ingin tahu. Jawab hanya naskahnya, tanpa nomor, judul, atau tanda kutip.';
+  '. Tulis seperti film pendek: tokoh menginginkan sesuatu, muncul rintangan, ada titik balik yang mengejutkan, lalu penutup yang membekas. Tunjukkan perasaan lewat tindakan, jangan menasihati. Aturan: 7 sampai 9 kalimat, tiap kalimat maksimal 12 kata dan berisi satu kejadian. Sebut tempatnya setiap kali berpindah (misalnya rumah, hutan, pantai, kota) dan waktunya (pagi, sore, malam, hujan). Pakai kata perasaan yang jelas (sedih, takut, kaget, marah, bangga). Jawab hanya naskahnya, tanpa nomor, judul, atau tanda kutip.';
 
 // Export
 let polling;
@@ -519,7 +551,7 @@ async function showQueue(intro = '') {
 function exportDialog() {
   stop();
   const size = {'9:16': '1080 × 1920', '1:1': '1080 × 1080', '16:9': '1920 × 1080'}[S.data.ratio];
-  return showQueue('<p class="muted">' + size + ' · 30 fps · H.264 · ' + (S.total / 30).toFixed(1) + ' detik</p><label class="check"><input type="checkbox" id="sound">Tambahkan suara latar lembut</label><button class="primary" data-act="render">Mulai ekspor</button>');
+  return showQueue('<p class="muted">' + size + ' · 30 fps · H.264 · ' + (S.total / 30).toFixed(1) + ' detik</p>' + soundChecks() + '<button class="primary" data-act="render">Mulai ekspor</button>');
 }
 async function download(ticket, name) {
   const response = await fetch('/file', {method: 'POST', headers: {authorization: 'Bearer ' + token}, body: ticket});
@@ -615,7 +647,7 @@ const actions = {
   ease: name => restyle({ease: name}),
   export: () => run(exportDialog),
   queue: () => run(() => showQueue()),
-  render: () => run(async () => { await call('studioRender', {rev: S.data.rev, sound: $('#sound').checked}); await showQueue(); }),
+  render: () => run(async () => { await call('studioRender', {rev: S.data.rev, sound: {music: sound.music, ambience: sound.ambience, voices: sound.voices}}); await showQueue(); }),
   cancel: id => run(() => call('cancel', {id})),
   download: (ticket, button) => run(() => download(ticket, button.dataset.name)),
   folder: () => run(() => call('folder')),
@@ -628,11 +660,13 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', event => {
   const t = event.target;
-  if (t.dataset.tint) { S.casting.name = $('#person').value; S.casting.colors = {...S.casting.colors, [t.dataset.tint]: t.value}; run(drawCasting); }
+  if (t.dataset.sound) { sound[t.dataset.sound] = t.checked; try { localStorage.setItem('sound', JSON.stringify(sound)); } catch {} if (S.playing) stop(); }
+  else if (t.dataset.tint) { S.casting.name = $('#person').value; S.casting.colors = {...S.casting.colors, [t.dataset.tint]: t.value}; run(drawCasting); }
   else if (t.dataset.stage) {
     const [key, i] = t.dataset.stage.split(':'), {actors} = S.data.clips[S.selected].made;
-    if (key === 'who') restage({actors: actors.map((a, n) => n === Number(i) ? {...S.people[t.value], action: a.action} : a)});
-    else if (key === 'action') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, action: t.value} : a)});
+    if (key === 'who') restage({actors: actors.map((a, n) => n === Number(i) ? {...S.people[t.value], action: a.action, mood: a.mood} : a)});
+    else if (key === 'mood') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, mood: t.value, prior: undefined} : a)});
+    else if (key === 'action') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, action: t.value, mood: undefined, prior: undefined} : a)});
     else restage({[key]: t.value});
   }
   else if (t.dataset.field !== undefined) field(Number(t.dataset.field), t.value);

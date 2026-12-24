@@ -18,16 +18,16 @@ test('narration becomes a saved timeline that can be trimmed, split and restored
   const first = await call('clips', {pid});
   assert.equal(first.ratio, '9:16');
   assert.equal(first.look, 'jade');
-  assert.deepEqual(first.clips.map(c => [c.in, c.out === c.frames, c.dissolve]), [[0, true, 0], [0, true, 0]]);
+  assert.ok(first.clips.length >= 2 && first.clips.every(c => c.in > 0 && c.out < c.frames));
 
   const [a, b] = plain(first.clips);
   const cut = [a, {...b, out: 30}, {...b, in: 30, dissolve: 0}];
   await call('compose', {pid, rev: first.rev, clips: cut});
   const split = await call('clips', {pid});
-  assert.deepEqual(split.clips.map(c => [c.in, c.out]), [[0, a.out], [0, 30], [30, b.out]]);
+  assert.deepEqual(split.clips.map(c => [c.in, c.out]), [[a.in, a.out], [b.in, 30], [30, b.out]]);
 
   await assert.rejects(call('compose', {pid, rev: first.rev, clips: cut}), /changed/);
-  await assert.rejects(call('compose', {pid, rev: split.rev, clips: [{...a, out: a.out + 1}]}));
+  await assert.rejects(call('compose', {pid, rev: split.rev, clips: [{...a, out: a.out + 900}]}));
   await assert.rejects(call('compose', {pid, rev: split.rev, clips: [a, {...b, dissolve: 30}]}));
   await assert.rejects(call('compose', {pid, rev: split.rev, clips: [{...a, extra: 1}]}));
   await assert.rejects(call('compose', {pid, rev: split.rev, clips: [a, {...b, dissolve: 5, via: 'spiral'}]}), /transisi/);

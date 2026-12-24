@@ -75,7 +75,7 @@ const sorted = value => value && Object.entries(value).sort(([a], [b]) => a < b 
 export function recast(item, made, change) {
   const {graph, params} = item.scene;
   const spoken = graph.layers.flatMap(l => l.nodes).findLast(n => n.type === 'text' && n.reveal !== undefined);
-  const next = compose(spoken?.text ?? '', {...made, ...change, seconds: params.seconds});
+  const next = compose(spoken?.text ?? '', {...made, ...change, seconds: params.seconds, frames: Math.min(made.frames ?? params.seconds * 30, params.seconds * 30 - (made.inset ?? 0))});
   const scene = structuredClone(next.scene), old = graph.bindings?.find(([name]) => name === 'enter')?.[1];
   const lens = graph.direction?.lens, enter = scene.graph.bindings.find(([name]) => name === 'enter')?.[1];
   if (old?.ease && enter) enter.ease = old.ease;

@@ -1,6 +1,8 @@
 // Reusable characters. A character is only a description. styles.mjs draws the same
 // description as a stick figure, a pixel sprite, a block toy and so on.
 
+import {answer, isMood, moodFor} from './acting.mjs';
+
 export const swatches = {
   light: '#f7d3b5', tan: '#e3ac7d', brown: '#a86f45', deep: '#7a4a2e',
 };
@@ -76,20 +78,37 @@ const verbs = [
   ['scared', 'Ketakutan', 'takut ketakutan seram kaget terkejut panik scared afraid shocked'],
   ['sad', 'Sedih', 'sedih menangis nangis kecewa gagal kehilangan kesepian sakit lapar miskin sad cry crying failed lost'],
   ['cheer', 'Bersorak', 'senang bahagia gembira berhasil sukses menang bersorak hore juara bebas tertawa happy win won success'],
+  ['hug', 'Memeluk', 'memeluk dipeluk memeluknya berpelukan pelukan hug hugs hugged'],
   ['love', 'Jatuh cinta', 'jatuh-cinta cinta mencintai sayang menyayangi rindu love loves'],
   ['think', 'Berpikir', 'berpikir bermimpi bingung penasaran bertanya mencari memutuskan heran think wonder confused curious'],
   ['read', 'Membaca', 'membaca baca buku belajar surat read reading book study'],
   ['work', 'Bekerja', 'bekerja kerja mengetik laptop komputer membuat menulis merancang memperbaiki work working typing build'],
   ['sit', 'Duduk', 'duduk beristirahat istirahat menunggu sit sitting wait rest'],
-  ['point', 'Menunjuk', 'lihat melihat menunjuk menemukan perhatikan look found point see'],
+  ['point', 'Menunjuk', 'lihat melihat menoleh menunjuk menemukan perhatikan look found point see'],
   ['walk', 'Berjalan', 'berjalan jalan pergi melangkah berangkat pulang menuju berpetualang tiba datang walk walking went go journey'],
   ['wave', 'Melambai', 'halo hai selamat perkenalkan melambai jumpa hello hi welcome bye'],
   ['talk', 'Berbicara', 'berkata bilang berbicara bercerita berbisik berteriak menjawab ujar mengatakan menjelaskan said says tell talk'],
   ['idle', 'Berdiri', 'berdiri diam stand'],
 ].map(([id, label, words]) => ({id, label, words: words.split(' ')}));
+const feelings = [
+  ['shocked', 'kaget terkejut tercengang terbelalak mendadak shocked surprised suddenly'],
+  ['scared', 'takut ketakutan ngeri panik gemetar seram scared afraid terrified'],
+  ['sad', 'sedih menangis nangis kecewa kesepian sendirian kehilangan rindu murung gagal kalah hilang sad cry lonely lost'],
+  ['angry', 'marah kesal geram jengkel mengomel ngomel protes angry mad'],
+  ['love', 'jatuh-cinta cinta sayang menyukai menyayangi memeluk love loves hug'],
+  ['proud', 'bangga percaya-diri hebat juara proud'],
+  ['happy', 'senang bahagia gembira tertawa tersenyum ceria lega menang berhasil bersorak syukur happy smile laugh relieved won'],
+  ['worried', 'khawatir cemas gugup ragu bingung gelisah tersesat menunggu worried nervous unsure'],
+  ['determined', 'berani bertekad nekat semangat berjuang bangkit mencoba memutuskan harus brave determined'],
+  ['tired', 'lelah capek letih lemas mengantuk kelelahan lapar kelaparan tired hungry'],
+  ['curious', 'penasaran heran menemukan melihat mencari berpikir curious wonder'],
+  ['calm', 'tenang damai diam calm quiet'],
+].map(([id, words]) => ({id, words: words.split(' ')}));
 export const actions = verbs.map(({id, label}) => ({id, label}));
 // Everyone in the scene joins these. For the others, companions watch.
-const shared = new Set(['run', 'jump', 'dance', 'walk', 'cheer', 'sleep', 'fly', 'scared', 'wave', 'sit', 'stagger', 'flex', 'eat']);
+const shared = new Set(['run', 'jump', 'dance', 'walk', 'cheer', 'sleep', 'fly', 'scared', 'wave', 'sit', 'stagger', 'flex', 'eat', 'hug']);
+
+const strong = new Set(['walk', 'run', 'sit', 'sleep', 'fly', 'stagger', 'eat', 'work', 'read', 'dance', 'jump', 'fall', 'fight', 'flex']);
 
 const settings = [
   ['park', 'Taman', 'taman lapangan bermain park garden'],
@@ -135,7 +154,7 @@ export function persona(input) {
   if (typeof input === 'string') input = {base: input};
   const base = byId.get(input?.base);
   if (!base) throw Error('Karakter tidak ditemukan.');
-  const extra = Object.keys(input).find(k => !['base', 'name', 'colors', 'action'].includes(k));
+  const extra = Object.keys(input).find(k => !['base', 'name', 'colors', 'action', 'mood', 'prior'].includes(k));
   if (extra) throw Error('Data karakter tidak dikenal: ' + extra);
   const name = input.name === undefined || input.name === '' ? base.name : input.name;
   if (typeof name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,23}$/u.test(name.trim())) throw Error('Nama karakter maksimal 24 huruf.');
@@ -157,7 +176,8 @@ export function readActors(value) {
   if (!Array.isArray(value) || value.length > 3) throw Error('Satu adegan memuat maksimal 3 karakter.');
   return value.map(actor => {
     if (!verbs.some(v => v.id === actor?.action)) throw Error('Pilih aksi yang tersedia.');
-    return {...persona(actor), action: actor.action};
+    if (actor.mood !== undefined && !isMood(actor.mood)) throw Error('Pilih suasana hati yang tersedia.');
+    return {...persona(actor), action: actor.action, mood: actor.mood ?? moodFor(actor.action), ...(isMood(actor.prior) ? {prior: actor.prior} : {})};
   });
 }
 export const isPlace = id => settings.some(s => s.id === id);
@@ -169,12 +189,22 @@ const skies = [['rain', ['hujan', 'badai', 'gerimis', 'rain', 'storm']], ['snow'
 // Until the story names a place, what people do suggests one.
 const habit = {sleep: 'house', work: 'office', read: 'school', eat: 'kitchen'};
 
+export function verbIn(text) {
+  const find = finder(text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+[\p{L}-]+/giu, '$1'));
+  return find('jatuh-cinta') >= 0 ? 'love' : first(verbs.filter(v => strong.has(v.id) || v.id === 'hug'), find)?.id ?? null;
+}
+export const together = action => shared.has(action);
+// Words that carry the story: what is done, felt, or where.
+const telling = new Set([...verbs, ...feelings, ...settings].flatMap(entry => entry.words));
+export const tells = word => telling.has(word) || telling.has(root(word));
+
 // Reads the whole story once, so a pronoun can refer to whoever came before.
 export function direct(parts, cast = []) {
   const known = readCast(cast);
   let present = [], recent = [], place = 'park', time = 'siang', weather = 'clear', named = false;
+  const hearts = new Map();
   return parts.map((part, index) => {
-    const find = finder(part), found = [];
+    const plainly = part.replace(/tiba-tiba/gi, 'mendadak'), find = finder(plainly), sense = finder(plainly.replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+[\p{L}-]+/giu, '$1')), found = [];
     const include = (person, at) => {
       if (at >= 0 && !found.some(f => f.person.name === person.name)) found.push({person, at});
     };
@@ -192,23 +222,43 @@ export function direct(parts, cast = []) {
       include(member ?? persona(c.id), at);
     }
     found.sort((a, b) => a.at - b.at);
-    let people = found.slice(0, 3).map(f => f.person);
+    const sense_ = id => verbs.find(v => v.id === id).words.some(w => find(w) >= 0), heard = words(plainly), away = f => f.at > 0 && /^(menunggu|mencari|mencarinya|merindukan|rindu|kehilangan|memikirkan|mengingat|untuk|dari|milik|surat|foto|kursi|waiting|missing|for)$/.test(heard[f.at - 1]);
+    let people = found.filter((f, i) => !i || !away(f)).slice(0, 3).map(f => f.person);
     const plural = ['mereka', 'keduanya', 'berdua', 'bersama', 'they', 'them', 'together'].some(w => find(w) >= 0);
     if (!people.length) people = plural ? (recent.length > 1 ? recent.slice(0, 2) : known.slice(0, 2)) : present.length ? present : known.slice(0, 1);
     else if (plural && people.length === 1) people = [...people, ...recent.filter(p => p.name !== people[0].name)].slice(0, 2);
+    const gone = /\b(hilang|menghilang|lenyap|pergi selamanya|tidak ada|kosong|meninggal|tiada|gone|missing|vanished|empty)\b/i.test(part) && people.length === 1 && recent.find(p => p.name !== people[0].name);
+    if (gone) people = [gone];
+    // Nobody hugs the air.
+    if (sense_('hug') && people.length === 1) { const other = recent.find(p => p.name !== people[0].name); if (other) people = [...people, other]; }
     if (people.length) present = people;
     recent = [...people, ...recent.filter(p => !people.some(q => q.name === p.name))];
 
     const setting = first(settings, find);
     if (setting) { if (setting.id !== place) weather = 'clear'; place = setting.id; named = true; }
     const said_ = list => list.find(([, keys]) => keys.some(w => find(w) >= 0))?.[0];
+    const before_ = time;
     time = said_(hours) ?? time;
-    weather = said_(skies) ?? weather;
+    // Rain does not follow the story into the next morning by itself.
+    weather = said_(skies) ?? (time !== before_ && time !== 'malam' ? 'clear' : weather);
 
+    const moving = first(verbs.filter(v => strong.has(v.id)), sense), stirring = first(verbs.filter(v => !strong.has(v.id)), sense);
+    const love = sense('jatuh-cinta') >= 0, named_ = love ? 'love' : first(feelings, sense)?.id, felt = gone ? /kosong|meninggal|tiada|empty/i.test(part) ? 'sad' : 'shocked' : named_;
+    // A storm that suddenly comes is not a person walking in.
+    const steps = moving?.id === 'walk' && felt === 'shocked' && !/\b(berjalan|melangkah|walk)/i.test(plainly) ? undefined : moving;
     const said = /["“”]/.test(part);
-    const action = first(verbs, find)?.id ?? (said ? 'talk' : index === 0 ? 'wave' : index % 2 ? 'talk' : 'point');
+    const action = gone && !steps ? felt === 'sad' ? 'sad' : 'scared' : love ? 'love' : steps?.id ?? (felt === 'determined' && stirring?.id === 'cheer' ? 'idle' : stirring?.id) ?? (felt === 'shocked' ? 'scared' : felt ? 'idle' : null) ?? (said ? 'talk' : index === 0 ? 'wave' : index % 2 ? 'talk' : 'point');
     if (!named && people.length && habit[action]) place = habit[action];
-    return {place, time, weather, actors: people.map((person, i) => ({...person,
-      action: person.base === 'zombie' && ['idle', 'talk', 'wave', 'point', 'walk', 'run'].includes(action) ? 'stagger' : !i || shared.has(action) ? action : action === 'fight' ? 'scared' : action === 'love' ? 'love' : 'idle'}))};
+    const act = (person, i) => person.base === 'zombie' && ['idle', 'talk', 'wave', 'point', 'walk', 'run'].includes(action) ? 'stagger' : !i || shared.has(action) ? action : action === 'fight' ? 'scared' : action === 'love' ? 'love' : 'idle';
+    return {place, time, weather, felt: !!felt, actors: people.map((person, i) => {
+      const does = act(person, i), before = hearts.get(person.name);
+      // A feeling lingers for a sentence or two unless something replaces it.
+      // Curiosity does not wash away grief or fear.
+      const heavy = before && index - before.at < 3 && ['sad', 'scared', 'worried', 'shocked'].includes(before.mood);
+      const lead = ['curious', 'calm'].includes(felt) && heavy ? 'worried' : felt ?? (moodFor(does) !== 'calm' && !['point', 'wave', 'run', 'eat', 'think'].includes(does) ? moodFor(does) : before && index - before.at < 3 ? before.mood : moodFor(does));
+      const mood = does === 'sleep' ? 'calm' : i ? answer[hearts.get(people[0].name)?.mood ?? 'calm'] : lead;
+      hearts.set(person.name, {mood, at: felt || !before || mood !== before.mood ? index : before.at});
+      return {...person, action: does, mood, ...(before && before.mood !== mood ? {prior: before.mood} : {})};
+    })};
   });
 }

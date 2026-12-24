@@ -70,6 +70,7 @@ function view(c, aspect) {
     : new THREE.PerspectiveCamera(c.fov, aspect, 0.01, 10000);
   camera.position.set(c.x,c.y,c.z);
   camera.lookAt(c.tx,c.ty,c.tz);
+  if(c.roll)camera.rotateZ(c.roll);
   return camera;
 }
 

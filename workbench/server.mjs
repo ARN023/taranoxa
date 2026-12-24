@@ -81,7 +81,7 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
   const secret=randomBytes(32).toString('base64url');
   const bearer=Buffer.from('Bearer '+secret);
   const staticFiles=new Map([['/player.js',['text/javascript',await bundleCanvas(false,true)]]]);
-  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript']]){
+  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript'],['soundtrack.mjs','text/javascript'],['acting.mjs','text/javascript']]){
     staticFiles.set(path==='index.html'?'/':path==='app.html'?'/studio':'/'+path,[type,await readFile(new URL(path,import.meta.url))]);
   }
   for(const face of ['cormorant-garamond','caveat','ibm-plex-mono','source-sans-3','space-grotesk','plus-jakarta-sans']){

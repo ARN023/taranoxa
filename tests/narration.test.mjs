@@ -35,6 +35,7 @@ test('every concept composes a valid scene that samples on every ratio', () => {
   const example={saturn:'Saturnus.',blackhole:'Gravitasi kuat.',system:'Orbit planet kecil.',galaxy:'Galaksi luas.',earth:'Bumi biru.',
     moon:'Bulan purnama.',sun:'Matahari terbit.',helix:'DNA kita.',ocean:'Laut dalam.',rain:'Hujan deras.',mountain:'Gunung tinggi.',
     character:'Kamu hebat.',forest:'Hutan lebat.',city:'Kota ramai.',growth:'Harga naik.',clock:'Waktu berjalan.',network:'Jaringan internet.',
+    flower:'Bunga mekar.',letter:'Surat tua.',cake:'Kue manis.',gift:'Hadiah indah.',key:'Kunci emasnya.',lamp:'Lampu menyala.',fire:'Asap tebal.',photo:'Foto lama.',phone:'Telepon berdering.',boat:'Kapal berlayar.',umbrella:'Payung merah.',treasure:'Harta karun.',
     idea:'Ide cemerlang.',heart:'Cinta sejati.',rocket:'Roket meluncur.',number:'Ada 12 saja.',question:'Sungguh?',nova:'Zzz qqq.'};
   assert.deepEqual(Object.keys(example).sort(),[...concepts].sort());
   for (const ratio of Object.keys(layouts)) for (const [concept,sentence] of Object.entries(example)) {

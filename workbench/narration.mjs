@@ -2,12 +2,13 @@
 // are recognised from a small Indonesian and English vocabulary, and every scene is
 // ordinary graph/1 data that the studio can edit afterwards.
 import {artDirection, looks} from '../src/graph/direction.js';
+import {cues} from './acting.mjs';
 import {createCompiler} from '../src/graph/compiler.js';
 import {validateScene} from '../src/scene/spec.js';
-import {characters, direct, isPlace, persona, readActors, times, weathers} from './cast.mjs';
+import {characters, direct, isPlace, tells, together, verbIn, persona, readActors, times, weathers} from './cast.mjs';
 import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
-import {direct as shoot, joins, motion, moves, shots} from './shots.mjs';
+import {direct as shoot, handle, joins, motion, moves, shots} from './shots.mjs';
 
 // Plane units. drawPlane covers the surface, so a tall frame shows only the middle.
 export const layouts = {
@@ -25,7 +26,19 @@ const topics = [
   ['galaxy', 'galaksi galaxy semesta universe bintang star stars nebula angkasa antariksa space kosmos'],
   ['earth', 'bumi earth dunia world benua global negara'],
   ['moon', 'bulan moon lunar purnama'],
-  ['sun', 'matahari sun solar panas heat cahaya api fire energi energy'],
+  ['flower', 'bunga mawar melati flower flowers rose'],
+  ['letter', 'surat amplop pesan letter message'],
+  ['cake', 'kue kuenya roti cake bread'],
+  ['gift', 'hadiah kado gift present'],
+  ['key', 'kunci key'],
+  ['lamp', 'cahaya lampu lilin lentera senter light lantern candle'],
+  ['fire', 'api asap kebakaran gosong terbakar fire smoke'],
+  ['photo', 'foto lukisan kenangan photo picture'],
+  ['phone', 'telepon ponsel hp phone'],
+  ['boat', 'kapal perahu boat ship'],
+  ['umbrella', 'payung umbrella'],
+  ['treasure', 'harta-karun harta peti emas treasure gold'],
+  ['sun', 'matahari sun solar panas heat energi energy'],
   ['helix', 'dna gen gene genetik sel cell virus bakteri biologi molekul'],
   ['ocean', 'laut samudra ocean sea ombak wave waves air water sungai danau ikan paus'],
   ['rain', 'hujan rain badai storm awan cuaca salju banjir'],
@@ -122,6 +135,18 @@ const lights = c => [
 // Each entry returns either {solid} for a 3D world or {flat} for a 2D drawing.
 // Solids sit around the origin within a radius of about 1.7.
 const art = {
+  flower: c => ({flat: [circle(0, -30, 170, '#ffd0dc', {glow: true, opacity: .5}), stroke([[0, 130], [10, 60, -14, 20, 0, -30]], '#4f9a52', 13), path([[2, 74], [60, 20, 98, 40, 104, 66], [70, 92, 30, 96, 2, 74]], '#62b565', {closed: true}), {type: 'group', y: -46, rz: mul(.06, sin(mul('t', 1.4))), children: [...many(7, i => ({type: 'group', rz: i * tau / 7, children: [path([[0, 0], [-44, -34, -34, -96, 0, -104], [34, -96, 44, -34, 0, 0]], i % 2 ? '#ff7f9f' : '#ff96b0', {closed: true})]})), circle(0, 0, 27, '#ffd75e'), circle(-6, -6, 9, '#fff0b0')]}]}),
+  letter: () => ({flat: [{type: 'group', rz: -.06, children: [rect(-150, -88, 300, 196, '#f7ecd6', {corner: 10}), path([[-150, -80], [0, 34], [150, -80]], '#ead8b6', {closed: true}), stroke([[-148, -80], [0, 34], [148, -80]], '#c9a878', 6), circle(0, 24, 31, '#c8433f'), {type: 'text', text: '♥', x: 0, y: 37, size: 36, weight: 800, align: 'center', color: '#ffd9d0'}]}]}),
+  cake: () => ({flat: [circle(0, -90, 130, '#ffe0a0', {glow: true, opacity: .6}), rect(-140, 104, 280, 16, '#d8dee8', {corner: 8}), rect(-116, 10, 232, 98, '#e8a26a', {corner: 12}), path([[-122, 16], [-122, -26, 122, -26, 122, 16], [122, 44], [96, 72, 70, 30, 44, 44], [16, 66, -8, 34, -34, 46], [-60, 66, -92, 30, -122, 44]], '#fff2ec', {closed: true}), ...[-60, 0, 60].flatMap(x => [rect(x - 6, -78, 12, 62, '#7fc4e8', {corner: 4}), path([[x, -122], [x + 13, -98, x + 9, -84, x, -82], [x - 9, -84, x - 13, -98, x, -122]], '#ffb52e', {closed: true, sy: 1})]), ...[-86, -30, 28, 84].map(x => circle(x, 4, 9, '#e8503f'))]}),
+  gift: () => ({flat: [rect(-108, -30, 216, 144, '#e85a6a', {corner: 8}), rect(-122, -66, 244, 44, '#f27a86', {corner: 8}), rect(-18, -66, 36, 180, '#ffe08a'), path([[0, -66], [-60, -140, -118, -96, 0, -66]], '#ffe08a', {closed: true}), path([[0, -66], [60, -140, 118, -96, 0, -66]], '#ffe08a', {closed: true}), circle(0, -70, 15, '#ffc83d')]}),
+  key: () => ({flat: [circle(0, 0, 160, '#ffe9a8', {glow: true, opacity: .45}), {type: 'group', rz: add(-.5, mul(.05, sin(mul('t', 1.6)))), children: [circle(-78, 0, 50, 'none', {stroke: '#e8b43a', lineWidth: 24}), rect(-30, -12, 168, 24, '#e8b43a', {corner: 6}), rect(86, 8, 18, 40, '#e8b43a', {corner: 4}), rect(116, 8, 18, 30, '#e8b43a', {corner: 4})]}]}),
+  lamp: () => ({flat: [circle(0, 0, 215, '#ffd98a', {glow: true, opacity: add(.7, mul(.12, sin(mul('t', 7))))}), stroke([[-34, -118], [-30, -156, 30, -156, 34, -118]], '#5a4a44', 9), rect(-52, -120, 104, 22, '#5a4a44', {corner: 7}), rect(-46, -100, 92, 152, '#ffe9b0', {corner: 12, opacity: .8}), path([[0, -62], [26, -16, 20, 18, 0, 22], [-20, 18, -26, -16, 0, -62]], '#ff9a2e', {closed: true}), path([[0, -26], [13, -2, 10, 14, 0, 16], [-10, 14, -13, -2, 0, -26]], '#fff2b8', {closed: true}), rect(-58, 50, 116, 28, '#5a4a44', {corner: 7}), ...[-46, 38].map(x => rect(x, -100, 8, 152, '#5a4a44'))]}),
+  fire: () => ({flat: [...many(5, i => circle(add(-50 + i * 26, mul(14, sin(add('t', i)))), ['-', -60, ['mod', add(mul('t', 46), i * 31), 130]], 34 + i * 5, '#4a4650', {opacity: .45})), ...[[-58, .8, 0], [0, 1.2, 1], [58, .85, 2]].map(([x, k, i]) => ({type: 'group', x, y: 110, sx: k, sy: mul(k, add(1, mul(.09, sin(add(mul('t', 11), i * 2))))), children: [path([[0, 0], [-70, -20, -50, -110, 0, -178], [50, -110, 70, -20, 0, 0]], '#ff7a2a', {closed: true}), path([[0, 0], [-38, -14, -26, -66, 0, -104], [26, -66, 38, -14, 0, 0]], '#ffd75e', {closed: true})]}))]}),
+  photo: () => ({flat: [{type: 'group', rz: .05, children: [rect(-116, -128, 232, 268, '#fdf8ea', {corner: 6}), rect(-98, -110, 196, 176, '#9fd3ee'), circle(48, -66, 23, '#ffe08a'), path([[-98, 66], [-40, -20], [10, 36], [44, 4], [98, 66]], '#6fae6a', {closed: true}), circle(-26, 4, 17, '#e3ac7d'), rect(-44, 20, 36, 46, '#e8503f', {corner: 10}), circle(22, 14, 14, '#f2d0b0'), rect(6, 28, 32, 38, '#4d8fd1', {corner: 9})]}]}),
+  phone: () => ({flat: [{type: 'group', rz: mul(.05, sin(mul('t', 34))), children: [rect(-74, -138, 148, 276, '#23242e', {corner: 24}), rect(-62, -116, 124, 226, '#8fe0ff', {corner: 8}), circle(0, -18, 40, '#4fcf6a'), path([[-15, -34], [-2, -28], [-8, -12], [8, 2], [18, -6], [22, 8], [6, 14, -22, -12, -15, -34]], '#ffffff', {closed: true})]}, ...[-1, 1].flatMap(k => [0, 1].map(i => stroke([[k * (96 + i * 26), -50], [k * (112 + i * 30), 0, k * (112 + i * 30), 0, k * (96 + i * 26), 50]], '#ffd75e', 8, {opacity: ['max', 0, sin(add(mul('t', 8), -i))]})))]}),
+  boat: c => ({flat: [{type: 'group', rz: mul(.05, sin(mul('t', 1.3))), children: [rect(-5, -150, 10, 196, '#7a4b32'), path([[8, -146], [120, 14], [8, 22]], '#fff6e6', {closed: true}), path([[-10, -118], [-86, 18], [-10, 22]], '#ff9a76', {closed: true}), path([[-140, 40], [140, 40], [96, 104], [-96, 104]], '#a85a3a', {closed: true}), rect(-140, 36, 280, 14, '#c98a57', {corner: 5})]}, ...[0, 1].map(r => stroke(many(27, i => [-190 + i * 14.6, 108 + r * 24 + Math.sin(i * .6 + r) * 8]), r ? c.water : '#5fb8dc', 11, {x: mul(14, sin(add(mul('t', 1.4), r)))}))]}),
+  umbrella: () => ({flat: [stroke([[0, -80], [0, 96], [0, 134, 46, 134, 46, 100]], '#7a4b32', 11), path([[-160, 0], [-150, -130, 150, -130, 160, 0], [136, -24, 116, -24, 80, 0], [56, -24, 26, -24, 0, 0], [-26, -24, -56, -24, -80, 0], [-116, -24, -136, -24, -160, 0]], '#e8433f', {closed: true}), ...[-80, 0, 80].map(x => stroke([[x, 0], [x * .7, -60, x * .3, -96, 0, -112]], '#b82f30', 5)), circle(0, -114, 8, '#7a4b32')]}),
+  treasure: () => ({flat: [circle(0, -60, 190, '#ffe08a', {glow: true, opacity: add(.6, mul(.15, sin(mul('t', 3))))}), path([[-126, -28], [-118, -124, 118, -124, 126, -28]], '#8a5a34', {closed: true}), ...many(11, i => circle(-92 + i * 18.4, -18 - (i % 3) * 12, 17, i % 2 ? '#ffd23f' : '#ffb52e')), rect(-126, -6, 252, 116, '#a86c40', {corner: 8}), rect(-126, 22, 252, 15, '#6d4630'), rect(-20, -12, 40, 50, '#ffd75e', {corner: 6}), circle(0, 10, 7, '#6d4630')]}),
   saturn: c => ({materials: {gas: {color: '#f0c58c', texture: {type: 'mineral', tile: [2, 5], accent: '#b9805a'}, roughness: .8}},
     solid: [{type: 'group', rx: .42, rz: -.18, children: [
       ball(1, c.accent, {material: 'gas', ry: mul('t', .25)}),
@@ -233,13 +258,13 @@ const art = {
 
 // Nature and people use the runtime's own landscape and actor, which frame better
 // than anything drawn by hand.
-function living(concept, c, {look, seconds, layout, seed, shot, move, span}) {
+function living(concept, c, {look, seconds, layout, seed, shot, move, win}) {
   const person = concept === 'character';
   const intent = {seconds, seed, art: {look, quality: 'draft', haze: .45},
     subjects: [{id: 'land', kind: 'landscape', options: {grove: person ? 'canopy' : 'pine', trees: person ? 22 : 40, water: false, level: 0, gap: person ? 5 : 3}},
       ...(person ? [{id: 'hero', kind: 'actor', at: [0, 0, 1], options: {species: 'hare'}}] : [])],
     camera: {type: 'perspective', ...{close: {x: .7, y: 1.9, z: 4.6, ty: 1.05}, medium: {x: -.8, y: 2, z: 6, ty: .9}, insert: {x: 0, y: 2.4, z: 7.5, ty: .8}, high: {x: 1, y: 6, z: 7, ty: .6}}[shot] ?? {x: 0, y: 3.4, z: layout.distance * 1.15, ty: .8}, fov: 42}};
-  const lens = motion(move, shot, span);
+  const lens = motion(move, shot, win);
   intent.camera.z = ['/', intent.camera.z, lens.zoom];
   return createCompiler().intent(intent).scene;
 }
@@ -258,7 +283,8 @@ function subject(sentence, step) {
   if (!actors.length) return ['forest', 'city', 'mountain', 'ocean', 'character'].includes(concept) ? null : concept;
   if (actors.some(a => characters.find(ch => ch.id === a.base).words.includes(stem(keyword)))) return null;
   if (concept === 'rain' && step.weather === 'rain') return null;
-  if (concept === 'heart' && actors.some(a => a.action === 'love') || concept === 'rocket' && actors.some(a => a.action === 'fly')) return null;
+  // With people on screen, their faces show love better than a symbol does.
+  if (concept === 'heart' || concept === 'rocket' && actors.some(a => a.action === 'fly')) return null;
   return tag(concept);
 }
 
@@ -274,14 +300,14 @@ function filmed({figure}, o) {
   const {layers, lens} = (style.spatial ? film3d : film2d)({...o, picture, solid, ratio, reserve: marks.reduce((n, m) => n + (m.repeat ?? 1) + 8, 0)});
   if (marks.length) layers.push({space: '2d', nodes: marks});
   return {scene: {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#070617', ...(materials ? {materials} : {}),
-    bindings: [...base, ...(style.overlay ? [['detik', add(10, ['floor', 't'])]] : []), ['beat', style.step ? ['/', ['floor', mul('t', style.step)], style.step] : 't']],
+    bindings: [...base, ...o.cues, ...(style.overlay ? [['detik', add(10, ['floor', 't'])]] : []), ['beat', style.step ? ['/', ['floor', mul('t', style.step)], style.step] : 't']],
     direction: artDirection({look, quality: 'draft', haze: 0, ...(lens ? {lens} : {}), ...(style.render ? {finish: style.render} : {})}), layers}}, lens};
 }
 
 // Four decimals are far below a pixel and keep saved scenes small.
 const compact = scene => JSON.parse(JSON.stringify(scene, (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v));
 
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, span = 1, topic = null, figure: told, format = 'none', step = 1, steps = 1, day = step} = {}) {
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, format = 'none', step = 1, steps = 1, day = step} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
@@ -290,10 +316,12 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   if (!isPlace(place)) throw Error('Pilih tempat yang tersedia.');
   if (!times.some(x => x.id === time) || !weathers.some(x => x.id === weather)) throw Error('Pilih waktu dan cuaca yang tersedia.');
   if (shot !== 'stage' && !shots.some(x => x.id === shot) || !moves.some(x => x.id === move)) throw Error('Pilih shot dan gerak kamera yang tersedia.');
-  if (!Number.isInteger(angle) || angle < 0 || angle > 11 || !(span > 0 && span <= 1)) throw Error('Sudut kamera tidak valid.');
+  if (!Number.isInteger(angle) || angle < 0 || angle > 11 ) throw Error('Sudut kamera tidak valid.');
+  if (![inset, frames, start].every(Number.isInteger) || inset < 0 || start < 0 || start > 1799 || !(heat >= 0 && heat <= 1)) throw Error('Waktu adegan tidak valid.');
   if (topic !== null && !concepts.includes(topic)) throw Error('Gambar sisipan tidak dikenal.');
   // Over the shoulder needs a shoulder, and an insert needs something to show.
   if (shot === 'ots' && actors.length < 2) shot = 'medium';
+  if (shot === 'pov' && !actors.length) shot = 'wide';
   if (shot === 'insert' && !topic) shot = actors.length ? 'close' : 'wide';
   if (!formats.some(f => f.id === format)) throw Error('Pilih format yang tersedia.');
   const framing = {format, step, steps, day};
@@ -301,26 +329,37 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   // A shot may hold only half the sentence, so the sentence decides the picture.
   const concept = topic ?? seen.concept;
   const c = artDirection({look});
-  const hook = index === 0;
-  const enter = {keys: [[0, 0], [Math.min(.45, .8 / seconds), 1]], ease: 'backOut'};
-  const bindings = [['enter', enter], ['late', fade(Math.min(.5, .6 / seconds), Math.min(.8, 1.4 / seconds))], ['spin', mul('t', .7)]];
+  const hook = index === 0, end = seconds * 30 - 1, many = part.split(/\s+/).filter(Boolean).length;
+  frames = Math.max(1, Math.min(frames, seconds * 30 - inset));
+  silent ||= !many;
+  // The clip shows part of its scene. The rest lets the picture keep moving in a join.
+  const win = {from: inset / end, to: Math.min(1, (inset + frames) / end)}, at = frame => Math.min(1, Math.max(0, (inset + frame) / end));
+  // Words arrive at the speed of speech and leave a breath at the end.
+  const spoken = Math.min(frames * .8, Math.max(10, many / 3.4 * 30));
+  const enter = {keys: [[at(0), 0], [Math.max(at(0) + .01, at(15)), 1]], ease: 'backOut'};
+  const bindings = [['enter', enter], ['late', fade(at(12), Math.max(at(12) + .01, at(32)))], ['spin', mul('t', .7)]];
   const plain = w => stem(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
   const names = actors.map(a => a.name.toLowerCase().split(/\s+/).at(-1));
-  const highlight = part.split(/\s+/).find(w => names.includes(plain(w))) ?? part.split(/\s+/).find(w => plain(w) === stem(keyword));
+  const highlight = part.split(/\s+/).find(w => names.includes(plain(w))) ?? part.split(/\s+/).find(w => tells(plain(w)) || concept !== 'nova' && plain(w) === stem(keyword));
   const {color, accent = c.accent, family, shade} = style.words;
-  const many = part.split(/\s+/).length;
   // Outlined words sit on the picture itself. Two shots may share one breath of speech.
-  const words = {space: '2d', nodes: [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
+  const veil = (keys) => rect(0, 0, 1280, 720, '#04040a', {opacity: {keys, ease: 'smooth'}});
+  const words = {space: '2d', nodes: [...(silent ? [] : [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
     align: 'center', color, fit: layout.width, lines: 4, accent, stroke: shade, lineWidth: 9, ...(family ? {family} : {}), ...(highlight ? {highlight} : {}),
-    reveal: fade(0, Math.min(.8, Math.max(.2, many / 4.2 / seconds)) )}]};
+    opacity: {keys: [[Math.min(.99, at(frames - 1)), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}, reveal: fade(at(hook ? 9 : 1), Math.max(at(hook ? 9 : 1) + .02, at(spoken + (hook ? 8 : 0))))}]),
+    // The film opens out of darkness and leaves the same way.
+    ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]};
+  const timing = {inset, frames, start, heat, phase, ...(fresh ? {fresh} : {}), ...(silent ? {silent} : {}), ...(outro ? {outro} : {})};
   if (styleId !== 'kosmik' || actors.length || format !== 'none') {
-    const {scene, lens} = filmed({figure}, {ratio, look, style, actors: shot === 'insert' ? [] : actors, place, time: styleId === 'kosmik' || style.dark ? 'malam' : time, weather, shot, move, angle, span, topic: shot === 'insert' ? topic : null, seconds, seed, base: bindings, framing});
-    scene.graph.layers.push(words);
-    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, span, topic, ...(told ? {figure: told} : {}), ...(lens ? {lens} : {}), ...framing}};
+    const {scene, lens} = filmed({figure}, {ratio, look, style, actors: shot === 'insert' ? [] : actors, place, time: styleId === 'kosmik' || style.dark ? 'malam' : time, weather, shot, move, angle, seen: win, from: start / 30, cues: cues(seconds, inset, Math.round(spoken)),
+      mood: actors[0]?.mood ?? 'calm', heat, fresh, silent, topic: shot === 'insert' ? topic : null, seconds, seed, base: bindings, framing});
+    if (words.nodes.length) scene.graph.layers.push(words);
+    if (start) scene.graph.startFrame = start;
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...(lens ? {lens} : {}), ...framing}};
   }
-  const record = {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, span, topic, ...(told ? {figure: told} : {})};
+  const record = {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {})};
   if (concept === 'forest' || concept === 'character') {
-    const scene = living(concept, c, {look, seconds, layout, seed, shot, move, span});
+    const scene = living(concept, c, {look, seconds, layout, seed, shot, move, win});
     scene.graph.direction = artDirection({look, quality: 'draft', haze: .45, lens: {bloom: .3, vignette: .35}});
     scene.graph.bindings = [...(scene.graph.bindings ?? []), ...bindings];
     scene.graph.layers = [...scene.graph.layers, words];
@@ -334,7 +373,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     {type: 'particles', x: 160, y: 0, w: 960, h: 720, count: 260, radius: 1.4, speed: 3, color: '#eef0ff', opacity: .7},
   ]};
   // Each cut finds a new size and side of the subject.
-  const lens = motion(move, shot, span), size = {wide: .82, high: .9, close: 1.75, insert: 1.08, medium: 1.3}[shot] ?? 1, side = ({wide: 0, close: .55, medium: -.3}[shot] ?? 0) * (index % 2 ? -1 : 1);
+  const lens = motion(move, shot, win), size = {wide: .82, high: .9, close: 1.75, insert: 1.08, medium: 1.3}[shot] ?? 1, side = ({wide: 0, close: .55, medium: -.3}[shot] ?? 0) * (index % 2 ? -1 : 1);
   const drift = index % 2 ? [] : [-1, 1].map((k, i) => ({type: 'path', closed: true, color: '#1a1838', points: [[-120, 0], [-84, -92], [-8, -120], [84, -72], [122, 6], [70, 78], [-52, 84]], x: add(640 + k * (layout.width / 2 + 88), mul(k * 24, 'u')), y: i ? 640 : 70, rz: mul(.08 * k, 't')}));
   const stage = made.solid
     ? {space: '3d', camera: {type: 'perspective', fov: 40, x: add(side, mul(.012, lens.dx)), y: add(-layout.lift / size + ({high: 3.2, low: -1.6}[shot] ?? 0), mul(-.012, lens.dy)), z: ['/', layout.distance / size, lens.zoom],
@@ -369,11 +408,12 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
       step.place = cosmic.has(concept) ? 'space' : {forest: 'forest', city: 'city', mountain: 'mountain', ocean: 'beach'}[concept] ?? step.place;
     }
   }
-  const list = shoot(parts, steps, seconds, {room, tense: ['horor', 'cctv'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : subject});
+  const list = shoot(parts, steps, seconds, {room, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : subject});
   const scenes = list.map(({text: caption, sentence, via, frames, topic, ...step}, index) => {
-    const length = Math.ceil(frames / 30), {figure} = understand(parts[sentence]), join = joins.find(j => j.id === via);
-    return {caption, frames, seconds: length, dissolve: join.frames, ...(join.frames && via !== 'dissolve' ? {via} : {}),
-      ...compose(caption, {ratio, look, style, index: index ? from + index : from, seconds: length, seed: 101 + index, ...step, topic, ...(figure ? {figure} : {}), span: frames / (length * 30),
+    // Spare picture on both sides keeps moving through a transition.
+    const length = Math.min(10, Math.ceil((frames + handle * 2) / 30)), inset = Math.min(handle, length * 30 - frames), {figure} = understand(parts[sentence]), join = joins.find(j => j.id === via);
+    return {caption, frames, inset, seconds: length, dissolve: join.frames, ...(join.frames && via !== 'dissolve' ? {via} : {}),
+      ...compose(caption, {ratio, look, style, index: index ? from + index : from, seconds: length, seed: 101 + index, ...step, topic, ...(figure ? {figure} : {}), frames, inset,
         ...(format === 'none' ? {} : {format, day: days[sentence]}), step: from + sentence + 1, steps: from + parts.length})};
   });
   const title = parts[0].replace(/[.!?…]+$/, '').slice(0, 56);

@@ -2,18 +2,19 @@ import {finishFilm} from './film-render.mjs';
 import {renderProject} from '../tools/project-render.mjs';
 import {mixScore} from '../tools/art-score.mjs';
 import {randomUUID} from 'node:crypto';
+import {availableParallelism,freemem} from 'node:os';
 import {join} from 'node:path';
 import {execFile} from 'node:child_process';
 import {unlink} from 'node:fs/promises';
 import {publicError} from '../src/graph/session.js';
 
-function transcode(src,dst,frames,{height,fps,sound,volume,quality,surface},signal){
+function transcode(src,dst,frames,{height,fps,sound,volume,quality,surface},signal,track){
   const args=['-nostdin','-v','error','-n','-i',src];
   if(sound!=='silent')args.push('-f','s16le','-ar','48000','-ac','2','-i','pipe:0','-c:a','aac');
   if(surface||height===720&&fps===30)args.push('-c:v','copy');
   else args.push('-vf','scale=-2:'+height+',fps='+fps,'-c:v','libx264','-preset','veryfast','-crf',String({Draft:26,Balanced:20,Film:15}[quality]),'-pix_fmt','yuv420p');
   args.push('-movflags','+faststart',dst);
-  const pcm=sound==='silent'?null:mixScore({version:1,frames,events:[{type:sound,at:0,length:frames,gain:volume/300,pitch:196,fadeIn:5,fadeOut:12}]});
+  const pcm=sound==='silent'?null:sound==='film'?track:mixScore({version:1,frames,events:[{type:sound,at:0,length:frames,gain:volume/300,pitch:196,fadeIn:5,fadeOut:12}]});
   return new Promise((resolve,reject)=>{
     const child=execFile(process.env.TARANOXA_FFMPEG||'ffmpeg',args,{windowsHide:true,signal,timeout:120000},
       error=>error?reject(Error('Output conversion failed. Check FFmpeg with libx264 and AAC.')):resolve());
@@ -21,6 +22,9 @@ function transcode(src,dst,frames,{height,fps,sound,volume,quality,surface},sign
     child.stdin.end(pcm);
   });
 }
+
+// Full-size films use a few cores at once, but leave room for the rest of the computer.
+const crew=()=>Math.max(1,Math.min(3,Math.floor(availableParallelism()/2.6),Math.floor(freemem()/1.1e9)));
 
 export function queue(register){
   const jobs=new Map();
@@ -48,11 +52,11 @@ export function queue(register){
         return;
       }
       const {report}=await renderProject(dir,j.timeline,src,{signal,crf:{Draft:26,Balanced:18,Film:15}[data.quality],cacheMiB:768,
-        surface:data.surface,onProgress:({hit})=>{timer.refresh();j.framesDone++;if(hit)j.cached++}});
+        surface:data.surface,lanes:data.surface?crew():1,onProgress:({hit})=>{timer.refresh();j.framesDone++;if(hit)j.cached++}});
       signal.throwIfAborted();
       if(convert){
         j.state='encoding';
-        await transcode(src,dst,frames,data,signal);
+        await transcode(src,dst,frames,data,signal,data.sound==='film'?await j.score():undefined);
         signal.throwIfAborted();
       }
       j.artifact=await register(dst);
@@ -75,7 +79,7 @@ export function queue(register){
   return {
     submit(pid,dir,output,timeline,frames,data,format,revision,score,voice){
       if(![360,540,720].includes(data.height)||![15,24,30].includes(data.fps)||
-          !['silent','air','pad','chime'].includes(data.sound)||!Number.isInteger(data.volume)||data.volume<0||data.volume>100||
+          !['silent','air','pad','chime',...(typeof score==='function'?['film']:[])].includes(data.sound)||!Number.isInteger(data.volume)||data.volume<0||data.volume>100||
           !['Draft','Balanced','Film'].includes(data.quality))throw Error('Check output settings');
       if([...jobs.values()].filter(j=>['queued','rendering','encoding'].includes(j.state)).length>=4)throw Error('Queue full. Wait for a render.');
       if(jobs.size>=64)throw Error('Session limit reached. Restart Workbench.');

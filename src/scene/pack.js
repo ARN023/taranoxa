@@ -36,7 +36,7 @@ function describe(id, scene, asset) {
     ...(scene.asset ? {assets: [inspectPNG(asset, scene.asset)]} : {}),
     ...(scene.graph?{assets,requires:['canvas2d',...(scene.graph.layers.some(l=>l.space==='3d')?['webgl2']:[]),
       ...new Set(assets.map(a=>a.type==='image/png'?'png':a.rig?'gltf2-rig':'gltf2-static')),
-      ...describeGraph(scene).capabilities.filter(c=>['rig','pbr','motion','credits','clock','direction','journey','recipe','simulation','baked-motion','world','watercourse','proportional-gait','gradient-alpha','nebula','surface-light','orbit-gait','studio-mesh','lens','pixel','blur','text-outline'].includes(c)).map(c=>c+'-v1')]}:{}),
+      ...describeGraph(scene).capabilities.filter(c=>['rig','pbr','motion','credits','clock','direction','journey','recipe','simulation','baked-motion','world','watercourse','proportional-gait','gradient-alpha','nebula','surface-light','orbit-gait','studio-mesh','lens','pixel','blur','grading','text-outline'].includes(c)).map(c=>c+'-v1')]}:{}),
     revision: fingerprint(scene), parent: scene.parent ?? null,
     sceneSha256: createHash('sha256').update(json(scene)).digest('hex'),
     provenance: {creator: null, project: null}, license: 'NOASSERTION', distribution: 'local-only',

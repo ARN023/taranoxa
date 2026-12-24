@@ -72,7 +72,7 @@ async function quality(path, total, signal, sizeHint) {
     warnings: lowContrast.length ? ['Review low-contrast frames at full size'] : []};
 }
 
-async function produce(plan, project, target, {frame, full = false, signal, onProgress,cacheMiB,crf,surface}) {
+async function produce(plan, project, target, {frame, full = false, signal, onProgress,cacheMiB,crf,surface,lanes=1}) {
   const size=surface?{width:surface.width,height:surface.height}:{width:video.width,height:video.height};
   if(surface&&plan.shots.some(s=>!s.scene.graph))throw Error('Native format requires graph scenes');
   const started=performance.now();
@@ -85,39 +85,53 @@ async function produce(plan, project, target, {frame, full = false, signal, onPr
   const report = {...plan.summary, mode: preview ? 'preview' : 'render', range: [start, end],
     cache: {enabled: !full, hits: 0, drawn: 0, repairs: 0, skipped: 0},
     shots: plan.summary.shots.map(s => ({...s, soloDrawn: 0, soloHits: 0, overlapDrawn: 0, overlapHits: 0}))};
-  await withCanvas(bundle, async (page, browser) => {
+  await withCanvas(bundle, async (page, browser, open) => {
     report.browser = browser;
     report.renderer = await rendererID(page, browser, bundle,graphs.some(s=>s.scene.graph.layers.some(l=>l.space==='3d')),size);
     const cache = full ? null : new FrameCache(project,cacheMiB);
-    const loaded = new Set();
-    const installed=new Set(),graphAssets=new Set();
     const resources=new Map([...plan.assets].map(([hash,{bytes}])=>[hash,bytes]));
-    async function* frames() {
-      for (let i = start; i < end; i++) {
-        signal?.throwIfAborted();
-        const sources = sourcesAt(plan, i);
-        const id = frameKey(report.renderer, sources);
-        const lookup=performance.now();
-        let png = cache?.get(id);
-        timing.cacheReadMs+=performance.now()-lookup;
-        const hit = !!png;
-        if (!hit) {
-          for (const {scene,visual} of sources) {
-            if (scene.graph && !installed.has(visual)) {
-              await installGraph(page,scene,visual,resources,graphAssets);
-              installed.add(visual);
-            }
-            if (scene.asset && !loaded.has(scene.asset)) {
-              await installImage(page, scene.asset, plan.assets.get(scene.asset).bytes);
-              loaded.add(scene.asset);
-            }
+    const pages=[page];
+    while (!preview && pages.length<lanes) pages.push(await open());
+    const crew=pages.map(page=>({page,loaded:new Set(),installed:new Set(),graphAssets:new Set(),busy:Promise.resolve()}));
+    async function draw(i,{page,loaded,installed,graphAssets}) {
+      signal?.throwIfAborted();
+      const sources = sourcesAt(plan, i);
+      const id = frameKey(report.renderer, sources);
+      const lookup=performance.now();
+      let png = cache?.get(id);
+      timing.cacheReadMs+=performance.now()-lookup;
+      const hit = !!png;
+      if (!hit) {
+        for (const {scene,visual} of sources) {
+          if (scene.graph && !installed.has(visual)) {
+            await installGraph(page,scene,visual,resources,graphAssets);
+            installed.add(visual);
           }
-          const draw=performance.now();
-          png = await sampleFrame(page, sources);
-          timing.drawMs+=performance.now()-draw;
-          signal?.throwIfAborted();
-          cache?.put(id, png);
+          if (scene.asset && !loaded.has(scene.asset)) {
+            await installImage(page, scene.asset, plan.assets.get(scene.asset).bytes);
+            loaded.add(scene.asset);
+          }
         }
+        const began=performance.now();
+        png = await sampleFrame(page, sources);
+        timing.drawMs+=performance.now()-began;
+        signal?.throwIfAborted();
+        cache?.put(id, png);
+      }
+      return {png,hit,sources};
+    }
+    async function* frames() {
+      // Frames are drawn side by side but always leave in order.
+      const ahead=[], most=crew.length===1?1:crew.length*2;
+      let next=start;
+      for (let i = start; i < end; i++) {
+        while (next<end&&ahead.length<most) {
+          const lane=crew[(next-start)%crew.length],n=next++;
+          const job=lane.busy.then(()=>draw(n,lane));
+          lane.busy=job.catch(()=>{});
+          ahead.push(job);
+        }
+        const {png,hit,sources}=await ahead.shift();
         report.cache[hit ? 'hits' : 'drawn']++;
         const metric = (sources.length === 1 ? 'solo' : 'overlap') + (hit ? 'Hits' : 'Drawn');
         for (const {index} of sources) report.shots[index][metric]++;

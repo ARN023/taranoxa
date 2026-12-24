@@ -1,16 +1,25 @@
 // Ways to pass from one shot to the next. p runs from 0 to 1 across the join.
 // Every result depends only on the two images and p, so frames stay repeatable.
-export const transitions = ['whip', 'slide', 'wipe', 'zoom', 'flash', 'black', 'iris', 'glitch'];
+export const transitions = ['blend', 'focus', 'light', 'pass', 'ink', 'whip', 'rise', 'zoom', 'slide', 'wipe', 'iris', 'flash', 'black', 'glitch'];
 
-const copies = new WeakMap();
-function copyOf(canvas) {
-  let copy = copies.get(canvas);
-  if (!copy) copies.set(canvas, copy = canvas.cloneNode());
-  copy.width = canvas.width; copy.height = canvas.height;
-  copy.getContext('2d').drawImage(canvas, 0, 0);
-  return copy;
+const sheets = new WeakMap();
+function sheet(canvas, index, width = canvas.width, height = canvas.height) {
+  let list = sheets.get(canvas);
+  if (!list) sheets.set(canvas, list = []);
+  const copy = list[index] ??= canvas.cloneNode();
+  if (copy.width !== width) copy.width = width;
+  if (copy.height !== height) copy.height = height;
+  const g = copy.getContext('2d');
+  g.reset();
+  return [copy, g];
 }
-const speed = p => Math.sin(Math.PI * p);
+const clamp = x => Math.min(1, Math.max(0, x));
+const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
+// Slow, very fast, slow. Speed peaks in the middle, where the eye cannot follow.
+const rush = x => x < .5 ? 16 * x ** 5 : 1 - (-2 * x + 2) ** 5 / 2;
+const pace = x => x < .5 ? 80 * x ** 4 : 80 * (1 - x) ** 4;
+// Joins arrive already eased. Undo that so each kind can keep its own timing.
+const steady = p => .5 - Math.sin(Math.asin(1 - 2 * clamp(p)) / 3);
 
 // canvas already holds the outgoing image. incoming is the next shot at full size.
 export function mixFrame(canvas, incoming, p, via) {
@@ -22,48 +31,117 @@ export function mixFrame(canvas, incoming, p, via) {
     g.restore();
     return;
   }
-  const before = copyOf(canvas), late = p >= .5, image = late ? incoming : before;
+  const [before, bg] = sheet(canvas, 0), u = steady(p), late = u >= .5, image = late ? incoming : before;
+  bg.drawImage(canvas, 0, 0);
+  const scaled = (target, picture, k, alpha = 1) => { target.globalAlpha = alpha; target.drawImage(picture, w / 2 * (1 - k), h / 2 * (1 - k), w * k, h * k); };
   // Averaging shifted copies reads as motion blur.
-  const smear = (count, draw) => { for (let i = 0; i < count; i++) { g.globalAlpha = 1 / (i + 1); draw(count < 2 ? 0 : i / (count - 1) - .5); } g.globalAlpha = 1; };
-  const zoomed = (picture, k) => g.drawImage(picture, w / 2 * (1 - k), h / 2 * (1 - k), w * k, h * k);
-  const cover = (color, amount) => { g.globalAlpha = Math.min(1, Math.max(0, amount)); g.fillStyle = color; g.fillRect(0, 0, w, h); };
+  const smear = (target, count, draw) => { for (let i = 0; i < count; i++) { target.globalAlpha = 1 / (i + 1); draw(i / (count - 1) - .5); } target.globalAlpha = 1; };
+  const cover = (color, amount) => { g.globalAlpha = clamp(amount); g.fillStyle = color; g.fillRect(0, 0, w, h); };
+  // Keep only the part of the incoming picture that the painted mask allows.
+  const masked = paint => { const [cut, c] = sheet(canvas, 1); paint(c); c.filter = 'none'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-in'; c.drawImage(incoming, 0, 0); g.globalAlpha = 1; g.drawImage(cut, 0, 0); };
   switch (via) {
-    case 'whip': {
-      const reach = Math.round(speed(p) * w * .34);
-      smear(9, k => { const x = Math.round(-p * w + k * reach); g.drawImage(before, x, 0); g.drawImage(incoming, x + w, 0); if (x > 0) g.drawImage(before, x - w, 0); });
+    case 'blend': {
+      // Both pictures keep drifting in, so the dissolve feels like one movement.
+      const e = smooth(u);
+      g.fillStyle = '#000000'; g.fillRect(0, 0, w, h);
+      scaled(g, before, 1 + .05 * e); scaled(g, incoming, 1.05 - .05 * e, e);
       break;
     }
-    case 'slide':
-      g.drawImage(before, 0, Math.round(-p * h * .35));
-      cover('#000000', p * .45); g.globalAlpha = 1;
-      g.drawImage(incoming, 0, Math.round((1 - p) * h));
+    case 'focus': {
+      const blur = Math.sin(Math.PI * u) ** 1.4 * h * .021, k = 1.045, e = smooth((u - .3) / .4);
+      if (blur > .3) g.filter = 'blur(' + blur.toFixed(2) + 'px)';
+      const grow = 1 + (k - 1) * Math.sin(Math.PI * u) + blur * 3 / h;
+      scaled(g, before, grow); if (e > 0) scaled(g, incoming, grow, e);
       break;
-    case 'wipe': {
-      const lean = h * .3, x = p * (w + lean);
-      g.beginPath(); g.moveTo(0, 0); g.lineTo(x, 0); g.lineTo(x - lean, h); g.lineTo(0, h); g.closePath(); g.clip();
-      g.drawImage(incoming, 0, 0);
+    }
+    case 'light': {
+      const e = smooth((u - .25) / .5), glow = Math.sin(Math.PI * u) ** 1.3;
+      scaled(g, before, 1 + .03 * u); scaled(g, incoming, 1.03 - .03 * u, e);
+      g.globalCompositeOperation = 'screen'; g.globalAlpha = glow;
+      for (const [x, y, r, inner] of [[u * 1.5 - .25, .22, .95, '#ffdf9e'], [1.15 - u * 1.2, .8, .8, '#ff8a4a'], [.5, .45, .55, '#fff4d8']]) {
+        const flare = g.createRadialGradient(x * w, y * h, 0, x * w, y * h, r * h);
+        flare.addColorStop(0, inner); flare.addColorStop(.45, inner + '66'); flare.addColorStop(1, inner + '00');
+        g.fillStyle = flare; g.fillRect(0, 0, w, h);
+      }
+      break;
+    }
+    case 'pass': {
+      // Something dark crosses close to the lens and hides the cut.
+      const x = (smooth(u) * 2.5 - .75) * w, half = w * .62;
+      g.drawImage(before, 0, 0);
+      g.save(); g.beginPath(); g.rect(0, 0, clamp(x / w) * w, h); g.clip(); g.drawImage(incoming, 0, 0); g.restore();
+      const body = g.createLinearGradient(x - half, 0, x + half, 0);
+      for (const [at, alpha] of [[0, '00'], [.24, 'd8'], [.38, 'ff'], [.62, 'ff'], [.76, 'd8'], [1, '00']]) body.addColorStop(at, '#0b0a12' + alpha);
+      g.fillStyle = body; g.fillRect(x - half, 0, half * 2, h);
+      break;
+    }
+    case 'ink': {
+      g.drawImage(before, 0, 0);
+      masked(c => {
+        const grow = smooth(u * 1.04);
+        c.fillStyle = '#ffffff';
+        for (let i = 0; i < 26; i++) {
+          const a = i * 2.39996, d = Math.sqrt(i / 26) * .62, delay = i / 26 * .42, r = smooth((grow - delay) / (1 - delay)) * h * (.2 + (i * 37 % 11) / 60);
+          if (r < 1) continue;
+          const x = w * .5 + Math.cos(a) * d * h * .62, y = h * .44 + Math.sin(a) * d * h, blob = c.createRadialGradient(x, y, r * .72, x, y, r);
+          blob.addColorStop(0, '#ffffffff'); blob.addColorStop(1, '#ffffff00');
+          c.fillStyle = blob; c.fillRect(x - r, y - r, r * 2, r * 2);
+        }
+        if (u > .82) { c.globalAlpha = smooth((u - .82) / .18); c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h); }
+      });
+      break;
+    }
+    case 'whip': case 'rise': {
+      const upright = via === 'rise', size = upright ? h : w, at = rush(u) * size, reach = pace(u) / 5 * size * .32;
+      // Squeeze along the movement until neighbouring copies are one pixel apart, so
+      // the streak is continuous. Slow ends stay at full sharpness.
+      const count = 25, q = Math.max(1, Math.ceil(reach / count)), span = Math.ceil(size / q), [strip, c] = sheet(canvas, 1, upright ? w : span, upright ? span : h);
+      const place = (picture, offset) => upright ? c.drawImage(picture, 0, offset / q, w, h / q) : c.drawImage(picture, offset / q, 0, w / q, h);
+      smear(c, count, k => { const d = -at + k * reach; place(before, d); place(incoming, d + size); if (d > 0) place(before, d - size); if (d + size < 0) place(incoming, d + size * 2); });
+      g.drawImage(strip, 0, 0, upright ? w : span * q, upright ? span * q : h);
       break;
     }
     case 'zoom': {
-      const k = late ? 1 + (1 - p) * 1.5 : 1 + p * 1.7;
-      smear(7, s => zoomed(image, k * (1 + (s + .5) * speed(p) * .22)));
+      const e = smooth((u - .36) / .28), blur = pace(u) / 5 * .3, half = blur > .04 ? 2 : 1, [soft, c] = sheet(canvas, 1, Math.ceil(w / half), Math.ceil(h / half)), W = w / half, H = h / half;
+      const near = (picture, k) => c.drawImage(picture, W / 2 * (1 - k), H / 2 * (1 - k), W * k, H * k);
+      smear(c, 19, k => near(before, (1 + rush(clamp(u * 1.5)) * .9) * (1 + (k + .5) * blur)));
+      g.drawImage(soft, 0, 0, W * half, H * half);
+      if (e > 0) { c.clearRect(0, 0, W, H); smear(c, 19, k => near(incoming, (1.5 - .5 * rush(clamp(u * 1.5 - .5))) * (1 + (k + .5) * blur))); g.globalAlpha = e; g.drawImage(soft, 0, 0, W * half, H * half); }
       break;
     }
-    case 'flash': g.drawImage(image, 0, 0); cover('#ffffff', 1 - Math.abs(2 * p - 1)); break;
-    case 'black': g.drawImage(image, 0, 0); cover('#000000', 1.25 * (1 - Math.abs(2 * p - 1))); break;
+    case 'slide': {
+      const e = rush(u) * .5 + smooth(u) * .5;
+      g.drawImage(before, 0, Math.round(-e * h * .32));
+      cover('#000000', e * .5); g.globalAlpha = 1;
+      g.shadowColor = '#000000aa'; g.shadowBlur = h * .05;
+      g.drawImage(incoming, 0, Math.round((1 - e) * h));
+      break;
+    }
+    case 'wipe': {
+      g.drawImage(before, 0, 0);
+      masked(c => {
+        const e = smooth(u), soft = .16, at = e * (1 + soft * 2) - soft, edge = c.createLinearGradient(0, h * .08, w, h * -.08 + h * .16);
+        edge.addColorStop(0, '#ffffff'); edge.addColorStop(clamp(at - soft), '#ffffff'); edge.addColorStop(clamp(at + soft), '#ffffff00'); edge.addColorStop(1, at - soft >= 1 ? '#ffffff' : '#ffffff00');
+        c.fillStyle = edge; c.fillRect(0, 0, w, h);
+      });
+      break;
+    }
+    case 'flash': g.drawImage(image, 0, 0); cover('#fffaf0', (1 - Math.abs(2 * u - 1)) ** 1.5 * 1.15); break;
+    // Out, a breath of darkness, then in.
+    case 'black': g.drawImage(image, 0, 0); cover('#000000', smooth((1 - Math.abs(2 * u - 1)) * 1.3)); break;
     case 'iris': {
-      g.fillStyle = '#000000'; g.fillRect(0, 0, w, h);
-      g.beginPath(); g.arc(w / 2, h * .4, Math.hypot(w, h) * .62 * Math.abs(2 * p - 1), 0, 2 * Math.PI); g.clip();
+      const open = smooth(Math.abs(2 * u - 1)), r = Math.hypot(w, h) * .66 * open, hole = g.createRadialGradient(w / 2, h * .4, r * .86, w / 2, h * .4, Math.max(1, r));
       g.drawImage(image, 0, 0);
+      if (open < 1) { hole.addColorStop(0, '#00000000'); hole.addColorStop(1, '#000000ff'); g.fillStyle = hole; g.fillRect(0, 0, w, h); }
       break;
     }
     case 'glitch': {
-      const rows = 18, step = Math.ceil(h / rows), beat = Math.floor(p * 6);
+      const rows = 18, step = Math.ceil(h / rows), beat = Math.floor(u * 6), jump = Math.sin(Math.PI * u);
       for (let i = 0; i < rows; i++) {
         const noise = Math.sin(i * 127.1 + beat * 311.7) * 43758.5453, r = noise - Math.floor(noise);
-        g.drawImage(r < p ? incoming : before, 0, i * step, w, step, Math.round((r - .5) * speed(p) * w * .3), i * step, w, step);
+        g.drawImage(r < u ? incoming : before, 0, i * step, w, step, Math.round((r - .5) * jump * w * .3), i * step, w, step);
       }
-      g.globalAlpha = .28 * speed(p); g.fillStyle = beat % 2 ? '#00f0ff' : '#ff2d6a';
+      g.globalAlpha = .28 * jump; g.fillStyle = beat % 2 ? '#00f0ff' : '#ff2d6a';
       for (let i = beat % 3; i < rows; i += 3) g.fillRect(0, i * step, w, Math.ceil(step / 3));
       break;
     }
