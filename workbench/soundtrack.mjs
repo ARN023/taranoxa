@@ -11,7 +11,7 @@ function dice(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>
 // Places ---------------------------------------------------------------------------
 // Each bed names its layers and how loud they are.
 const beds = {
-  park: {wind: .5, birds: .8}, village: {wind: .5, birds: 1}, forest: {wind: .8, birds: .9}, mountain: {wind: 1.2, birds: .3}, plain: {wind: .7}, beach: {sea: 1.2, wind: .4}, villa: {sea: .5, wind: .2}, city: {city: 1, wind: .2}, shop: {crowd: 1, city: .3},
+  park: {wind: .5, birds: .8}, village: {wind: .5, birds: 1}, forest: {wind: .8, birds: .9}, mountain: {wind: 1.2, birds: .3}, plain: {wind: .7}, beach: {sea: 1.2, wind: .4}, villa: {sea: .5, wind: .2}, city: {city: 1, wind: .2}, town: {city: .25, wind: .3, birds: .7}, shop: {crowd: 1, city: .3},
   castle: {wind: .7, fire: .7}, egypt: {wind: 1.1}, ruins: {wind: 1.2, fire: .8}, space: {drone: 1}, orbit: {drone: .9}, water: {sea: .22, drone: .5, simmer: .3}, moss: {wind: .3, simmer: .3, birds: .3}, lab: {room: 1, simmer: .5, keys: .12}, house: {room: 1, clock: .7}, kitchen: {room: 1, simmer: .8}, school: {room: 1, clock: .5, crowd: .22}, office: {room: 1, keys: .7},
 };
 const indoor = new Set(['house', 'kitchen', 'school', 'office', 'lab']);
@@ -178,6 +178,9 @@ export async function soundtrack(clips, {hz = 48000, music = true, ambience = tr
     const chime = (at, gain, f) => play(at, 1.3, gain, .3, .7, t => (Math.sin(tau * f * t) + .4 * Math.sin(tau * f * 2.76 * t) * Math.exp(-t * 5)) * Math.exp(-t * 3.4));
     for (const [n, c] of clips.entries()) {
       const m = made(c), at = second(c.start), length = second(c.length), text = (c.text ?? '').toLowerCase(), actor = m.actors?.[0], place = placeOf(c), pace = paceOf(moodOf(c)), near = {close: .7, eyes: .4, wide: .5, high: .6, insert: .3}[m.shot] ?? 1;
+      // Hard breathing, as in training videos.
+      const said = text.split(/\s+/).filter(Boolean), talk = Math.min(length * .8, said.length / 3.4);
+      said.forEach((word, i) => { if (/^h[ua]s+[!.,]*$/.test(word)) whoosh(at + .04 + i / said.length * talk, .24, .5, 420, 1250); });
       if (c.dissolve && n) {
         const half = c.dissolve / 30, join = at - half;
         const side = {whip: .5, sweep: -.5}[c.via] ?? 0;
@@ -186,6 +189,15 @@ export async function soundtrack(clips, {hz = 48000, music = true, ambience = tr
         if (['zoom', 'pull'].includes(c.via)) whoosh(join - .1, half * 2 + .24, .42, 140, 1500);
         if (['dive', 'emerge'].includes(c.via)) { whoosh(join - .12, half * 2 + .4, .44, 110, 980); thump(at, .22, 42); }
         if (c.via === 'fade') { thump(at - .1, .3, 36); for (const [i, f] of [880, 1318, 1760].entries()) chime(at - .2 + i * .16, .016, f); }
+        // Still joins have a quiet voice of their own.
+        if (c.via === 'ripple') for (const [i, f] of [620, 830, 1100].entries()) play(join + .06 + i * .13, .22, .09, (i - 1) * .3, .6, t => Math.sin(tau * (f + 900 * t) * t) * Math.exp(-t * 17));
+        if (c.via === 'halo') { whoosh(join, half * 2 + .2, .16, 240, 900); chime(join + half * .8, .010, 1760); }
+        if (c.via === 'mist') whoosh(join - .1, half * 2 + .4, .22, 160, 620);
+        if (c.via === 'dust' || c.via === 'star') for (let i = 0; i < 9; i++) chime(join + i * half * .17, .007, 1500 + hash(c.via + i + n) % 2400);
+        if (c.via === 'paper') { const x = hiss(hash('paper' + n)), h = highpass(1500); play(join + half * .3, half * 1.5, .30, .15, .12, t => h(x()) * (.35 + .65 * Math.abs(Math.sin(t * 61) * Math.sin(t * 23))) * Math.sin(Math.PI * Math.min(1, t / (half * 1.5)))); }
+        if (c.via === 'burn') { whoosh(join, half * 2 + .2, .34, 120, 700); const x = hiss(hash('burn' + n)), h = highpass(2200); play(join, half * 2, .22, 0, .15, t => (x() > .92 ? 1 : 0) * h(x()) * Math.sin(Math.PI * Math.min(1, t / (half * 2)))); }
+        if (c.via === 'strips') for (let i = 0; i < 6; i++) knock(join + .05 + i * half * .22, .05, 520 + i * 40, 70);
+        if (c.via === 'blocks') for (let i = 0; i < 8; i++) knock(join + .04 + i * half * .19, .09, 170 + hash('b' + i + n) % 160, 46);
         if (c.via === 'light') for (const [i, f] of [1318, 1760, 2093, 2637].entries()) chime(join + i * .08, .022, f);
         if (['black', 'iris'].includes(c.via)) thump(join, .3, 40);
         if (c.via === 'flash') { thump(at, .6, 48); whoosh(at, .5, .4, 900, 5200); }

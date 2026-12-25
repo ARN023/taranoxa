@@ -1,14 +1,24 @@
 # TARANOXA Community Workbench
 
-TARANOXA is a local-first, programmable animation and video workbench for educators, independent creators and developers. Build a procedural 2D diagram or 3D scene, arrange it into a short film, and render it on your own machine. Keep the source editable so a collaborator can revise a label, reuse a shot or render a new cut.
+TARANOXA is a local-first animation and video workbench for educators, independent creators and developers. Write a few sentences and the studio turns them into an animated vertical video, or build a procedural 2D diagram or 3D scene yourself. Everything renders on your own machine, and the source stays editable, so a collaborator can revise a label, reuse a shot or render a new cut.
 
 **Version 0.4.0-alpha.10** · [Apache-2.0](LICENSE) · [Panduan Bahasa Indonesia](docs/mulai.md)
 
 [![Windows and Linux CI](https://github.com/ARN023/taranoxa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ARN023/taranoxa/actions/workflows/ci.yml?query=branch%3Amain)
 
-![The Workshop with the Meridian procedural scene, storyboard, timeline and inspector](docs/workbench-demo.jpg)
+![Six built-in stories: a galaxy, a block town, a cat in the rain, a water bear in moss, a runner drawn as a comic, and a paper cut-out living room](docs/studio-styles.jpg)
 
-See the [release page](https://github.com/ARN023/taranoxa/releases/tag/v0.4.0-alpha.10) for a two-second silent render of Meridian.
+## The studio
+
+`npm start` opens the studio. Type or paste a narration, and each sentence becomes one to three shots with a cast, a place, a camera and a transition. Every choice can be changed on the timeline before you export an MP4 at up to 1080 × 1920.
+
+- **21 styles**, from painted science documentary to stickman, comic, clay, pixel art and a block town.
+- **49 characters, 22 places and 49 story templates**, plus characters you save yourself.
+- **32 transitions**, chosen to fit the story. Most keep the picture still, and camera moves are used sparingly.
+- **Sound made on your computer**: a score, the air of each place and effects in time with the picture.
+- **Your own voice.** Drop in a recording and the film is cut to it, without a network. ElevenLabs is optional, needs your own key and asks before every paid request.
+
+The interface is in Indonesian. See the [studio guide](docs/studio.md). These features are on `main` and are newer than the last tagged release. The [changelog](CHANGELOG.md) lists them.
 
 ## Try an editable scene
 
@@ -21,7 +31,11 @@ npm start
 
 On Windows you can also double-click **Start TARANOXA.cmd**. Keep the terminal running while you work and stop it with Ctrl+C when finished.
 
-The launcher opens the [studio](docs/studio.md), where a few sentences become an editable vertical video. For the walkthrough below, choose **Studio klasik** at the top right.
+The launcher opens the [studio](docs/studio.md). For the walkthrough below, choose **Studio klasik** at the top right.
+
+![The Workshop with the Meridian procedural scene, storyboard, timeline and inspector](docs/workbench-demo.jpg)
+
+See the [release page](https://github.com/ARN023/taranoxa/releases/tag/v0.4.0-alpha.10) for a two-second silent render of Meridian.
 
 1. Open **The Workshop** and choose **Meridian**. The [example source](examples/meridian.json) is included.
 2. Play the two-second scene. Change a setting in **Inspector**, then choose **Save version** to keep the edit as a new revision.
@@ -44,6 +58,7 @@ A rendered clip is hard to revise once it is separated from the scene that produ
 
 ## Workflows
 
+- **Tell a story.** Turn a narration or a recording into an animated short, then restyle, recast or recut it. [Studio guide](docs/studio.md)
 - **Edit and render.** Use the storyboard, timeline and inspector to arrange clips, revise a shot and render MP4. The local revision library keeps earlier scene versions available. [Workbench guide](docs/workbench.md)
 - **Build with code.** Use the CLI or runtime dispatcher with procedural 2D scenes, 3D scene graphs, reusable components and recipes. [Runtime API](docs/intent.md) · [Scene graphs](docs/graph.md) · [Recipes](docs/recipes.md)
 - **Reuse scenes.** Use ScenePack to move supported editable scenes between local projects. [ScenePack format and limits](docs/scenepack.md)

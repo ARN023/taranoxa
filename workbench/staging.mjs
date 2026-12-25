@@ -212,6 +212,19 @@ function world(place, L, {mass, block}) {
     plain: () => grass(16, L.floor),
     park: () => { ring(11, 5.5, 8, tree, 1.3); ring(12, 13, 18, i => tree(i + 20, blend(s.far, s.leaf, .5)), 1.3); put(-1.9, -1.5, .9, box(0, .5, 0, 1.7, .1, .5, '#b9794a'), box(0, .85, -.24, 1.7, .4, .08, '#c98a57'), box(-.7, .25, 0, .1, .5, .4, '#4a4f5c'), box(.7, .25, 0, .1, .5, .4, '#4a4f5c')); put(2, -1.8, .4, lampPost); put(-3.8, 2.4, .4, lampPost); grass(20, s.ground); },
     village: () => { ring(6, 8, 10, house, 2.6); ring(8, 6, 13, i => i % 2 ? palm(i) : tree(i), 1.2); for (let i = -5; i < 6; i++) if (Math.abs(i) > 1) put(i * 1.1, -2.7, .4, box(0, .4, 0, .1, .8, .1, '#a8744a'), box(0, .6, 0, 1.1, .1, .05, '#b98458'), box(0, .32, 0, 1.1, .1, .05, '#b98458')); grass(16, s.ground); },
+    town: () => {
+      const wall = ['#ff9f8a', '#ffd97a', '#9fd8c4', '#a9c4f2', '#f6b7d2', '#f3ead7'], roof = ['#a8443a', '#7d5a3c', '#3f6f78', '#4a5590', '#8a4a6a', '#6b6f7d'], lit = s.night ? {emissive: '#ffb84a'} : {};
+      const home = i => group([box(0, 1.55, 0, 3.7, 3.1, 3, wall[i % 6]), ...[0, 1, 2, 3].map(j => box(0, 3.25 + j * .36, 0, 4.3 - j * 1, .38, 3.5 - j * .16, roof[(i * 5 + 1) % 6])), box(0, 1.05, 1.53, .92, 2.1, .1, '#ffffff'), box(0, 1, 1.56, .76, 1.96, .1, roof[(i + 2) % 6]), box(.24, 1, 1.63, .08, .08, .06, '#ffd84a'), box(0, .1, 1.9, 1.3, .2, .8, '#c9c7bd'),
+        ...[-1.22, 1.22].flatMap(x => [box(x, 1.75, 1.52, .98, 1.02, .08, '#ffffff'), box(x, 1.75, 1.56, .82, .86, .08, s.night ? '#ffd97a' : '#8fd0f0', lit), box(x, 1.75, 1.61, .06, .86, .03, '#ffffff'), box(x, 1.75, 1.61, .82, .06, .03, '#ffffff')]), box(1.2, 4.5, -.3, .5, 1, .5, '#b5674f')]);
+      for (let i = -4; i < 5; i++) { put(i * 4.9 + .9, -6.6, 2.4, home(i + 8)); put(i * 4.9 - 1.2, 11, 2.4, group([home(i + 11)], {ry: Math.PI})); put(i * 4.9 - 1.55, -5.2, .8, group([box(0, .75, 0, .32, 1.5, .32, '#7a5238'), box(0, 2.1, 0, 1.5, 1.3, 1.5, s.leaf), box(0, 2.95, 0, .95, .7, .95, blend(s.leaf, '#ffffff', .12))])); }
+      put(0, -3.1, .1, box(0, .07, 0, 60, .14, 2.5, '#d3d2ca'), box(0, .06, 1.3, 60, .16, .16, '#efeee6')); put(0, 3.4, .1, box(0, .015, 0, 60, .03, 8.6, '#6b7080')); put(0, 8.1, .1, box(0, .07, 0, 60, .14, 1.2, '#d3d2ca'));
+      for (let i = -7; i < 8; i++) put(i * 2.4, 3.6, .1, box(0, .04, 0, 1.2, .03, .16, '#ffe07a'));
+      for (const x of [-7.6, -2.75, 6.6, 12]) put(x, -2.3, .4, lampPost);
+      for (let i = -14; i < 15; i++) if (i % 5) put(i * .98 + .4, -4.45, .3, box(0, .42, 0, .14, .84, .1, '#ffffff'), box(0, .55, 0, .98, .1, .06, '#ffffff'));
+      put(2.5, -2.45, .4, box(0, .5, 0, .1, 1, .1, '#5a4a40'), box(0, 1.12, .05, .42, .36, .62, '#d8453a'), box(.25, 1.3, .1, .06, .22, .1, '#ffd84a'));
+      put(-5.1, -2.5, .5, box(-.6, .9, 0, .12, 1.8, .12, '#6a4a38'), box(.6, .9, 0, .12, 1.8, .12, '#6a4a38'), box(0, 1.55, .03, 1.7, .8, .1, '#2f7a55'), box(0, 1.55, .09, 1.54, .64, .02, '#3b9468'), box(0, 1.66, .11, 1.1, .1, .02, '#ffffff'), box(0, 1.45, .11, .8, .08, .02, '#ffffff'));
+      put(8.6, .9, 1.3, box(0, .55, 0, 2.7, .6, 1.2, '#f0b030'), box(-.1, 1.05, 0, 1.5, .5, 1.08, '#bfe4f2'), box(-.1, 1.33, 0, 1.4, .1, 1.06, '#f0b030'), ...[-.85, .85].flatMap(x => [-.6, .6].map(z => box(x, .3, z, .52, .52, .16, '#23242e'))));
+    },
     forest: () => { ring(16, 3.6, 7, i => i % 3 ? fir(i) : tree(i), 1.1); ring(14, 9, 14, i => fir(i + 9, blend(s.far, s.leaf, .5)), 1.1); put(-1.7, -1.1, .7, mass(0, .24, 0, 1.6, .46, .46, '#7a5238')); put(1.6, -1.2, .3, mass(0, .2, 0, .14, .4, .14, '#f6ead2'), mass(0, .45, 0, .5, .3, .5, '#d8453a')); grass(18, s.leaf); },
     mountain: () => { ring(8, 17, 21, i => group([cone(4.5, 5.6, 9, blend(s.far, '#3a4660', (i % 2) * .2)), cone(8, 1.35, 2.2, '#ffffff')]), 5); ring(12, 5, 9, fir, 1.1); ring(6, 2.4, 4, i => rock(i, '#8d93a3', 1 + roll(i) * .7), .7); grass(12, s.ground); },
     city: () => { for (let i = -5; i < 6; i++) { put(i * 3.3, -6.4 - roll(i + 9), 1.9, block3(i + 6)); put(i * 3.3, 8.5, 1.9, group([block3(i + 13)], {ry: Math.PI})); } for (const [i, x] of [-11, 11].entries()) put(x, -1, 1.9, group([block3(i + 30)], {ry: i ? -tau / 4 : tau / 4})); put(0, -3.6, .2, box(0, .06, 0, 40, .14, 2.6, '#b9bccb')); for (const x of [-2.6, 3, 8, -8]) put(x, -2.6, .4, lampPost); for (let i = -6; i < 7; i++) put(i * 1.9, 1.7, .1, box(0, .02, 0, .9, .03, .14, '#f3f1e6')); put(-4.4, -2.1, 1, box(0, .5, 0, 2, .5, .9, '#e0503f'), box(0, .9, 0, 1.1, .45, .8, '#cfeaf5'), ...[-.6, .6].map(x => mass(x, .24, .42, .42, .42, .2, '#23242e'))); put(1.9, -2.4, .3, mass(0, .4, 0, .4, .8, .4, '#3f7a5f')); },
@@ -269,7 +282,7 @@ export function film3d({place, look, time, weather, style, shot, move, angle, ac
   // With company, stand on the side the speaker looks toward.
   else if (actors.length > 1 && focusX) yaw = facing(0) * (.22 + Math.abs(yaw) * .45);
   const pitch = {low: -.3, high: 1.02, wide: .2, insert: 0, dutch: -.12, back: .1, pov: .06}[shot] ?? .04, tripod = {from: seen.from, span: Math.max(.05, seen.to - seen.from)};
-  const aim = eye - (360 - at - (framing.format === 'none' || floorShot ? 0 : 30)) / 720 * tall, swing = move === 'left' ? .42 : move === 'right' ? -.42 : 0;
+  const aim = eye - (360 - at - (framing.format === 'none' || floorShot ? 0 : 30)) / 720 * tall, swing = move === 'left' ? .16 : move === 'right' ? -.16 : 0;
   const around = swing ? add(yaw, mul(swing, add(-.5, ['clamp', ['/', ['-', 'u', tripod.from], tripod.span], -.3, 1.3]))) : yaw, away = mul(distance, ['/', 1, M.zoom]);
   const nudge = move === 'left' || move === 'right' ? 0 : mul(.0042, M.dx), lift = mul(-.0062, M.dy);
   const flat = Math.cos(pitch), rise = Math.max(.16, aim + Math.sin(pitch) * distance);
@@ -293,9 +306,9 @@ export function film3d({place, look, time, weather, style, shot, move, angle, ac
   const layers = [{space: '2d', nodes: paintAll(flatSky)}, stage], over = [];
   if (picture) over.push(circle(640, 268, 240, '#ffffff', {glow: true, opacity: .45}), group([picture], {x: 640, y: 268, sx: M.zoom, sy: M.zoom}));
   if (lead && !picture && !solid && ['full', 'wide', 'medium', 'close', 'track', 'low'].includes(shot) && style.marks) over.push(...mark2d(lead, {style, x: 640 + (focusX ? 0 : sideways[0] * gap * 720 / tall), floor: at + eye * 720 / tall, scale: 7.2 / tall, dir: 1, reach: half - 62}));
-  if (!style.lens) over.push(...L.air.filter(n => n.type !== 'path'));
-  over.push(...atmosphere(L, mood, 'none', {...style, depth: !style.lens && !style.tint}, lt).front, ...weatherOf(weather), ...grade(L, heat, style));
-  layers.push(...colour(mood, heat, style, L.s.night), {space: '2d', nodes: over});
-  const near = tightShots.includes(shot) || shot === 'insert';
+  if (!style.lens && !style.clean) over.push(...L.air.filter(n => n.type !== 'path'));
+  over.push(...atmosphere(L, mood, 'none', {...style, depth: !style.lens && !style.tint && !style.clean}, lt).front, ...weatherOf(weather), ...(style.clean ? [] : grade(L, heat, style)));
+  layers.push(...(style.clean ? [] : colour(mood, heat, style, L.s.night)), ...(over.length ? [{space: '2d', nodes: over}] : []));
+  const near = !style.clean && tightShots.includes(shot) || shot === 'insert';
   return {layers, ...(place === 'orbit' ? {materials: {globe: {color: '#ffffff', texture: {type: 'oceanic', seed: 9, tile: [3, 2]}, roughness: .7}}} : {}), lens: style.lens ?? (near && !solid ? {focus: shot === 'eyes' ? .4 : shot === 'close' ? .5 : .36, vignette: .2 + heat * .15} : undefined)};
 }

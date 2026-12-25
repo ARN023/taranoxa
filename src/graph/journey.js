@@ -1,4 +1,4 @@
-// Passing from one shot to the next as a camera would. Both shots share one movement:
+// Joins that need the scene itself. Most of them are camera moves: both shots share one movement,
 // the lens speeds up in the first, the pictures change while it is fastest, and it comes
 // to rest in the second. The move happens inside each scene, so near and far things part
 // from each other. u runs evenly from 0 to 1 across the join.
@@ -13,22 +13,23 @@ const dolly = reach => ({out: u => at({zoom: Math.exp(reach * glide(u))}), in: u
 const pan = (x, y, mixed = [.32, .68]) => ({out: (u, f) => at({x: x * f.w * glide(u), y: y * f.h * glide(u)}), in: (u, f) => at({x: -x * f.w * (1 - glide(u)), y: -y * f.h * (1 - glide(u))}), shift: (u, f) => [x * f.w * speed(u), y * f.h * speed(u)], mix: u => smooth(...mixed, u)});
 
 export const journeys = {
-  // One slow push that never stops.
-  blend: {...dolly(.13), mix: u => smooth(.14, .86, u), gentle: true},
-  // A short step sideways, for a new view of the same thing.
-  glide: {...pan(.12, 0, [.16, .84]), gentle: true},
-  zoom: dolly(.78), pull: dolly(-.62),
-  whip: pan(1.05, 0), sweep: pan(-1.05, 0), rise: pan(0, -.86, [.36, .64]), descend: pan(0, .86, [.36, .64]),
-  orbit: {out: (u, f) => at({roll: .30 * glide(u), x: .42 * f.w * glide(u), zoom: 1 + .22 * glide(u)}), in: (u, f) => at({roll: -.30 * (1 - glide(u)), x: -.42 * f.w * (1 - glide(u)), zoom: 1 + .22 * (1 - glide(u))}), shift: (u, f) => [.42 * f.w * speed(u), 0], spin: u => .30 * speed(u), mix: u => smooth(.3, .7, u)},
+  // Film dissolving into film. Nothing travels.
+  blend: {out: () => still, in: () => still, mix: u => smooth(.10, .90, u)},
+  // One slow push that never stops, and a short step sideways.
+  drift: {...dolly(.10), mix: u => smooth(.14, .86, u), gentle: true},
+  glide: {...pan(.09, 0, [.16, .84]), gentle: true},
+  zoom: dolly(.46), pull: dolly(-.38),
+  whip: pan(.72, 0), sweep: pan(-.72, 0), rise: pan(0, -.46, [.32, .68]), descend: pan(0, .46, [.32, .68]),
+  orbit: {out: (u, f) => at({roll: .12 * glide(u), x: .26 * f.w * glide(u), zoom: 1 + .10 * glide(u)}), in: (u, f) => at({roll: -.12 * (1 - glide(u)), x: -.26 * f.w * (1 - glide(u)), zoom: 1 + .10 * (1 - glide(u))}), shift: (u, f) => [.26 * f.w * speed(u), 0], spin: u => .12 * speed(u), mix: u => smooth(.3, .7, u)},
   // The lens lets go of one subject and finds the next.
-  focus: {out: u => at({focus: 1.25 * glide(clamp(u * 1.25)), zoom: 1 + .035 * glide(u)}), in: u => at({focus: 1.25 * (1 - glide(clamp(u * 1.25 - .25))), zoom: 1.035 - .035 * glide(u)}), soft: u => Math.sin(Math.PI * u) ** 1.6, mix: u => smooth(.32, .68, u), gentle: true, breath: u => at({focus: 1.1 * Math.sin(Math.PI * u) ** 2})},
+  focus: {out: u => at({focus: 1.25 * glide(clamp(u * 1.25))}), in: u => at({focus: 1.25 * (1 - glide(clamp(u * 1.25 - .25)))}), soft: u => Math.sin(Math.PI * u) ** 1.6, mix: u => smooth(.32, .68, u)},
   // Into the subject, where another world opens. The way out runs backwards.
-  dive: {out: u => at({zoom: Math.exp(1.5 * smooth(0, .92, u) ** 1.5)}), in: u => at({zoom: .56 + .44 * smooth(.18, 1, u) ** .8}), radial: u => 1.1 * speed(u) * (1 - smooth(.5, .95, u)), opens: 1, hole: u => smooth(.08, .94, u), mix: u => smooth(.02, .3, u)},
-  emerge: {out: u => at({zoom: 1 - .52 * smooth(0, .86, u)}), in: u => at({zoom: Math.exp(.85 * (1 - smooth(.08, 1, u)))}), radial: u => -.55 * speed(u) * smooth(.05, .5, u), opens: -1, hole: u => .62 * (1 - smooth(.04, .94, u)), mix: u => smooth(.02, .22, u)},
+  dive: {out: u => at({zoom: Math.exp(.62 * smooth(0, .92, u) ** 1.5)}), in: u => at({zoom: .78 + .22 * smooth(.18, 1, u) ** .8}), radial: u => .42 * speed(u) * (1 - smooth(.5, .95, u)), opens: 1, hole: u => smooth(.08, .94, u), mix: u => smooth(.02, .3, u)},
+  emerge: {out: u => at({zoom: 1 - .24 * smooth(0, .86, u)}), in: u => at({zoom: Math.exp(.34 * (1 - smooth(.08, 1, u)))}), radial: u => -.22 * speed(u) * smooth(.05, .5, u), opens: -1, hole: u => .62 * (1 - smooth(.04, .94, u)), mix: u => smooth(.02, .22, u)},
   // A warm beam crosses the frame and leaves the next picture behind it.
-  light: {...dolly(.09), radial: () => 0, mix: u => u, beam: u => u},
+  light: {out: () => still, in: () => still, mix: u => u, beam: u => u},
   // The light goes down on the last picture while the closing card is already there.
-  fade: {out: u => at({zoom: 1 + .07 * glide(u)}), in: u => at({zoom: 1.05 - .05 * glide(u)}), dim: u => 1 - smooth(0, .66, u), mix: u => smooth(.24, .8, u)},
+  fade: {out: u => at({zoom: 1 + .02 * glide(u)}), in: u => at({zoom: 1.02 - .02 * glide(u)}), dim: u => 1 - smooth(0, .66, u), mix: u => smooth(.24, .8, u)},
 };
 // Words never travel with the lens. The old line leaves before the new one arrives.
 export const lettering = (via, u) => via === 'fade' ? [1 - smooth(.04, .42, u), smooth(.1, .5, u)] : [1 - smooth(.2, .5, u), smooth(.46, .78, u)];

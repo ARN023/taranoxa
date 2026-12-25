@@ -1,8 +1,8 @@
 // Ways to pass from one shot to the next. p runs from 0 to 1 across the join.
 // Every result depends only on the two images and p, so frames stay repeatable.
-export const transitions = ['blend', 'glide', 'zoom', 'pull', 'whip', 'sweep', 'rise', 'descend', 'orbit', 'focus', 'dive', 'emerge', 'fade', 'light', 'pass', 'ink', 'slide', 'wipe', 'iris', 'flash', 'black', 'glitch'];
+export const transitions = ['blend', 'halo', 'ripple', 'ink', 'dust', 'paper', 'mist', 'star', 'strips', 'blocks', 'burn', 'drift', 'glide', 'zoom', 'pull', 'whip', 'sweep', 'rise', 'descend', 'orbit', 'focus', 'dive', 'emerge', 'fade', 'light', 'pass', 'slide', 'wipe', 'iris', 'flash', 'black', 'glitch'];
 // Without a scene to move through, these come closest.
-const plain = {glide: 'blend', pull: 'blend', sweep: 'whip', descend: 'rise', orbit: 'whip', dive: 'zoom', emerge: 'blend', fade: 'black'};
+const plain = {halo: 'blend', ripple: 'blend', dust: 'ink', paper: 'wipe', mist: 'blend', star: 'blend', strips: 'wipe', blocks: 'blend', burn: 'ink', drift: 'blend', glide: 'blend', pull: 'blend', sweep: 'whip', descend: 'rise', orbit: 'whip', dive: 'zoom', emerge: 'blend', fade: 'black'};
 
 const sheets = new WeakMap();
 function sheet(canvas, index, width = canvas.width, height = canvas.height) {

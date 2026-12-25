@@ -46,7 +46,8 @@ void main(){
 }`;
 
 let upload;
-export function drawTogether(canvas, after, {mix = 0, radial = 0, spin = 0, soft = 0, shift = [0, 0], hole = 0, opens = 0, dim = 1, beam = -1, lenses = [], centre = [.5, .42]}) {
+// Loads two finished pictures, runs one shader over them and puts the result on the canvas.
+export function fill(canvas, after, set, key, source) {
   const {width: W, height: H} = canvas, S = studio(), {gl} = S;
   if (S.canvas.width !== W) S.canvas.width = W;
   if (S.canvas.height !== H) S.canvas.height = H;
@@ -54,13 +55,19 @@ export function drawTogether(canvas, after, {mix = 0, radial = 0, spin = 0, soft
   gl.disable(gl.BLEND); gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, true);
   [canvas, after].forEach((picture, i) => { gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, upload[i]); gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, picture); });
   gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
-  const p = S.build('join', screen, () => join);
+  const p = S.build(key, screen, () => source);
   gl.bindFramebuffer(gl.FRAMEBUFFER, null); gl.viewport(0, 0, W, H); gl.useProgram(p.program);
-  image(S, p, 'uA', 0, upload[0]); image(S, p, 'uB', 1, upload[1]);
-  const scale = Math.max(W / 1280, H / 720), lens = l => l ? [l.zoom, l.x * scale, l.y * scale, l.roll] : [1, 0, 0, 0];
-  gl.uniform2f(p.at('uSize'), W, H); gl.uniform2f(p.at('uShift'), shift[0], -shift[1]); gl.uniform2f(p.at('uCentre'), centre[0], 1 - centre[1]);
-  gl.uniform4f(p.at('M'), mix, radial, spin, soft); gl.uniform4f(p.at('K'), hole * 1.33 - .08, opens, dim, H);
-  gl.uniform4fv(p.at('uLens[0]'), [...lens(lenses[0]), ...lens(lenses[1])]); gl.uniform1f(p.at('uBeam'), beam);
+  image(S, p, 'uA', 0, upload[0]); image(S, p, 'uB', 1, upload[1]); gl.uniform2f(p.at('uSize'), W, H);
+  set(p);
   gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   const g = canvas.getContext('2d'); g.reset(); g.drawImage(S.canvas, 0, 0);
+}
+export function drawTogether(canvas, after, {mix = 0, radial = 0, spin = 0, soft = 0, shift = [0, 0], hole = 0, opens = 0, dim = 1, beam = -1, lenses = [], centre = [.5, .42]}) {
+  const {width: W, height: H} = canvas, scale = Math.max(W / 1280, H / 720), lens = l => l ? [l.zoom, l.x * scale, l.y * scale, l.roll] : [1, 0, 0, 0];
+  fill(canvas, after, p => {
+    const {gl} = studio();
+    gl.uniform2f(p.at('uShift'), shift[0], -shift[1]); gl.uniform2f(p.at('uCentre'), centre[0], 1 - centre[1]);
+    gl.uniform4f(p.at('M'), mix, radial, spin, soft); gl.uniform4f(p.at('K'), hole * 1.33 - .08, opens, dim, H);
+    gl.uniform4fv(p.at('uLens[0]'), [...lens(lenses[0]), ...lens(lenses[1])]); gl.uniform1f(p.at('uBeam'), beam);
+  }, 'join', join);
 }

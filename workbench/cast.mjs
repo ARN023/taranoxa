@@ -67,7 +67,7 @@ const byId = new Map(characters.map(c => [c.id, c]));
 const verbs = [
   ['scold', 'Marah', 'marah mengomel ngomel kesal protes membentak memarahi angry mad scold'],
   ['stagger', 'Berjalan zombi', 'terinfeksi menghantui infected'],
-  ['flex', 'Pamer otot', 'otot pamer kuat berotot nge-gym flex strong muscle'],
+  ['flex', 'Pamer otot', 'huss otot pamer kuat berotot nge-gym flex strong muscle'],
   ['eat', 'Makan atau minum', 'makan memakan minum meminum mengunyah jajan eat eating drink drinking'],
   ['sleep', 'Tidur', 'tidur tertidur mengantuk ngantuk lelap sleep sleeping asleep'],
   ['run', 'Berlari', 'lari berlari kabur mengejar dikejar bergegas buru-buru run running ran chase'],
@@ -126,6 +126,7 @@ const settings = [
   ['office', 'Kantor', 'kantor rapat office meeting perusahaan startup'],
   ['city', 'Kota', 'kota jalanan jakarta gedung city street'],
   ['village', 'Desa', 'desa sawah kampung ladang village farm'],
+  ['town', 'Kota kecil', 'gang kompleks komplek perumahan tetangga trotoar town suburb neighborhood'],
   ['forest', 'Hutan', 'hutan rimba pohon forest jungle woods'],
   ['mountain', 'Gunung', 'gunung bukit puncak lembah mountain hill'],
   ['beach', 'Pantai', 'pantai laut pulau kapal samudra beach sea island ocean'],

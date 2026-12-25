@@ -401,7 +401,8 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, play 
   const joint = (limbPose, left, x0, y0, lengths, width, colors, end, bendSign) => {
     const [swing, out, bend, wideBend = 0] = limbPose, s = left ? -1 : 1;
     const part = (length, size, color, extra = []) => clear ? [...xray([...segment(length, size, color), ...extra]), {type: 'cylinder', y: -length / 2, height: length * .9, radius: .03, top: .03, color: bone, roughness: .6}, mass(0, 0, 0, .1, .09, .1, bone), mass(0, -length, 0, .1, .09, .1, bone)] : [...segment(length, size, color), ...extra];
-    return group([...part(lengths[0], width, colors[0]), group(part(lengths[1], width * .96, colors[1], end), {y: -lengths[0], rx: mul(bendSign, bend), rz: mul(s, wideBend)})],
+    const hinge = style.stiff ? .12 : 1;
+    return group([...part(lengths[0], width, colors[0]), group(part(lengths[1], width * (style.stiff ? 1 : .96), colors[1], end), {y: -lengths[0], rx: mul(bendSign * hinge, bend), rz: mul(s * hinge, wideBend)})],
       {x: s * x0, y: y0, rx: neg(swing), rz: mul(s, out)});
   };
   const shoe = blend(look.bottom, '#000000', .45);
@@ -496,6 +497,7 @@ export const styles = [
   {id: 'stickman', marks: true, sketch: true, name: 'Stickman', about: 'Orang garis di kertas buku tulis.', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#26262e', boil: true, shadow: '#26262e',
     theme: {sky: ['#fffdf5', '#fbf6e6'], paper: ruled, empty: true}, scenery: hollow('#fffdf5', c => blend(c, '#5b6070', .55)), words: {color: '#26262e', accent: '#e0452f', shade: '#fffdf5'}},
   {id: 'balok', name: 'Balok', about: 'Tokoh dan dunia dari balok 3D.', figure: 'box', look: 'jade', words: white},
+  {id: 'kota', locked: true, clean: true, stiff: true, big: true, home: 'town', name: 'Di kota ini', about: 'Kota balok dengan satu aturan aneh. Kamera diam, teks besar di tengah.', figure: 'box', look: 'jade', light: 1.16, words: {color: '#ffffff', accent: '#ffe14a', shade: '#0b0b14'}},
   {id: 'piksel', cel: true, marks: true, name: 'Piksel', about: 'Permainan retro dengan kotak piksel.', figure: 'solid', look: 'jade', pixel: 4, step: 10, all: inked('#1d1a2b', 4), words: {...white, family: 'mono'}},
   {id: 'retro', marks: true, name: 'Konsol hijau', about: 'Empat warna hijau seperti konsol genggam lama.', figure: 'solid', look: 'jade', pixel: 5, step: 8, all: n => inked('#0f380f', 4)(n).flatMap(tinted(green)), tint: green, bright: '#0f380f', words: {color: '#eaf5b0', accent: '#ffffff', shade: '#0f380f', family: 'mono'}},
   {id: 'kertas', depth: true, relief: true, gloss: .02, thin: .34, name: 'Guntingan kertas', about: 'Potongan kertas berlapis yang bergerak patah-patah.', figure: 'solid', look: 'ochre', step: 12, wrap: cut, words: white},
@@ -528,8 +530,8 @@ export const styleOf = id => {
   return style;
 };
 
-// Formats that short videos repeat: a day counter, a life bar, POV or a series.
-export const formats = [{id: 'none', name: 'Biasa'}, {id: 'day', name: 'Hari 1, 2, 3'}, {id: 'survive', name: 'Bertahan hidup'}, {id: 'pov', name: 'POV'}, {id: 'episode', name: 'Bersambung'}];
+// Formats that short videos repeat: the rule of a strange town, a day counter, a life bar, POV or a series.
+export const formats = [{id: 'none', name: 'Biasa'}, {id: 'town', name: 'Di kota ini'}, {id: 'day', name: 'Hari 1, 2, 3'}, {id: 'survive', name: 'Bertahan hidup'}, {id: 'pov', name: 'POV'}, {id: 'episode', name: 'Bersambung'}];
 export function badge({format, step, steps, day}, style) {
   if (format === 'none') return [];
   const plate = (w, h, y = 82) => rect(640 - w / 2, y, w, h, '#d8352a', {corner: 9}), say = (text, y, size) => label(text, 640, y, size, '#ffffff');
@@ -539,6 +541,8 @@ export function badge({format, step, steps, day}, style) {
       const left = k => steps < 2 ? 1 : 1 - .86 * Math.max(0, k) / (steps - 1), now = left(step - 1);
       return [rect(530, 80, 220, 58, '#15161f', {corner: 10}), say('HARI ' + day, 105, 21), rect(546, 115, 188, 13, '#3b3f4d', {corner: 6}), rect(546, 115, 188, 13, now > .6 ? '#4fcf6a' : now > .3 ? '#ffc83d' : '#ff4a3d', {corner: 6, w: ['mix', 188 * left(step - 2), 188 * now, 'late']})];
     },
+    // A street sign. The last scene promises more.
+    town: () => step === steps && steps > 2 ? [plate(176, 42), say('BAGIAN 2?', 111, 26)] : [rect(549, 78, 182, 46, '#ffffff', {corner: 10}), rect(552, 81, 176, 40, '#2f7a55', {corner: 8}), say('DI KOTA INI', 109, 23)],
     pov: () => [plate(96, 42), say('POV', 113, 28)],
     episode: () => step === steps && steps > 1 ? [plate(204, 40), say('BERSAMBUNG…', 110, 23)] : [plate(148, 40), say('BAGIAN 1', 110, 24)],
   };

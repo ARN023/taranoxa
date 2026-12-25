@@ -1,5 +1,7 @@
 # Studio
 
+![Six built-in stories in six styles](studio-styles.jpg)
+
 The launcher opens the studio. It turns narration into an editable timeline and exports it as MP4. The interface is in Indonesian. The classic Workshop and guided films stay available under **Studio klasik**.
 
 ## From narration to video
@@ -14,13 +16,15 @@ The studio picks a picture by matching Indonesian and English keywords. It does 
 
 ## Styles
 
-Twenty styles draw the same story: Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+Twenty-one styles draw the same story: Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
 
-All shapes are drawn for this project from graph primitives. Balok is an original block design. It is not affiliated with Roblox, Minecraft or any other game.
+All shapes are drawn for this project from graph primitives. Balok and Di kota ini are original block designs. They are not affiliated with Roblox, Minecraft or any other game.
 
 The **Lagi viral** templates follow story formats that were common in AI short videos in 2026: fruit drama, scolding food, "what happens to your body", numbered zombie days, survival with a life bar, historical POV, night camera, town rules and "what if". They reuse the format only. The characters, names and scripts are original.
 
-**Format** adds a repeating element: a day counter, a life bar that drains, a POV tag, or a part number that ends on "Bersambung". Writing "Hari 3" in a sentence sets the counter. CCTV scenes are drawings. Do not present them as real footage.
+**Di kota ini** follows a short video format: one strange rule in the first line, a camera that stays put, straight cuts, and large words in the middle that light up as they are said. The rule then turns on the one who tells it. Six original stories come with it. The figures, the street and the sounds are TARANOXA's own.
+
+**Format** adds a repeating element: a town sign, a day counter, a life bar that drains, a POV tag, or a part number that ends on "Bersambung". Writing "Hari 3" in a sentence sets the counter. CCTV scenes are drawings. Do not present them as real footage.
 
 ### Sinematik 2.5D
 
@@ -53,7 +57,9 @@ Feelings are read apart from actions, so *Budi berjalan sedih* is a slow walk wi
 
 **Kamera** changes the shot size, the camera move and which side of the place is in view. **Klip → Transisi** chooses how a shot begins. Named transitions keep both shots moving, so narrated clips carry half a second of spare picture on each side. Trimming past it is allowed.
 
-Thirteen transitions are camera moves: a push that never stops, a small slide, moving in or out, turning left or right, tilting up or down, circling, shifting focus, diving into a subject, coming back out through the lens, and dimming to the closing card. The first shot speeds up and the second one slows down at the same pace, so both read as one move. In Sinematik 2.5D the camera moves inside the painting. When two shots show the same subject, it travels from one framing to the next without a dissolve. In other styles the finished picture moves, and its reflection fills the edges.
+The list has four groups. **Lembut** holds dissolves, light, mist, a soft circle and a change of focus. **Unik** holds water rings, ink, stardust, a star, torn paper, burning film, slats and blocks. **Seru** suits comedy. In all of these both pictures stay where they are. **Kamera** holds eleven moves in which the first shot speeds up and the second slows down at the same pace.
+
+The studio picks from a small family that fits the place and the feeling, never uses the same transition twice in a row, and moves the camera at most about once in nine shots. Inside a shot the camera moves gently, so long films are easy to watch.
 
 The header, captions and labels stay still during a transition. The old line fades before the new one appears.
 
@@ -102,7 +108,7 @@ Write the name in a sentence and the character appears. Role words such as guru,
 
 > Mochi berlari ke sekolah. Dia terjatuh! Raja Surya tertawa di istana.
 
-There are 29 actions, from walking and sleeping to shrinking and drifting, and 21 places, including Earth orbit, a laboratory, under water and a forest of moss. Objects such as a letter, a satellite or a microscope are drawn when the story names them, or chosen under **Kamera → Benda sisipan**. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
+There are 29 actions, from walking and sleeping to shrinking and drifting, and 22 places, including Earth orbit, a laboratory, under water and a forest of moss. Objects such as a letter, a satellite or a microscope are drawn when the story names them, or chosen under **Kamera → Benda sisipan**. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
 
 ## Timeline
 

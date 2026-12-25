@@ -388,11 +388,21 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   const {color, accent = c.accent, family, shade} = style.words;
   // Outlined words sit on the picture itself. Two shots may share one breath of speech.
   const veil = (keys) => rect(0, 0, 1280, 720, '#04040a', {opacity: {keys, ease: 'smooth'}});
-  const words = {space: '2d', overlay: true, nodes: [...(silent ? [] : [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
+  const chant = () => {
+    const list = part.split(/\s+/).filter(Boolean), when = list.map((_, i) => timed ? Math.max(0, said[i] - 2) : Math.round(1 + spoken * i / many)), groups = [], room = {'9:16': 13, '1:1': 18, '16:9': 24}[ratio];
+    list.forEach((w, i) => { const g = groups.at(-1); if (g && g.length < 3 && g.reduce((n, k) => n + list[k].length + 1, w.length) <= room && !/[.,!?…:;]$/.test(list[g.at(-1)])) g.push(i); else groups.push([i]); });
+    const step = (from, to) => ({keys: [[Math.min(.99, at(from)), 0], [Math.min(.992, at(from) + .001), 1], [Math.min(.996, Math.max(at(to), at(from) + .002)), 1], [Math.min(1, Math.max(at(to), at(from) + .002) + .001), 0]]});
+    return groups.flatMap((g, k) => {
+      const until = groups[k + 1] ? when[groups[k + 1][0]] : frames + 4, pop = {keys: [[Math.min(.98, at(when[g[0]])), .82], [Math.min(.99, at(when[g[0]] + 4) + .0005), 1]], ease: 'backOut'};
+      return g.map((i, n) => ({type: 'text', text: g.map(q => list[q]).join(' '), x: 640, y: layout.caption - 74, size: Math.round(layout.size * 1.42), weight: 800, align: 'center', color, fit: layout.width + 60, lines: 2, accent, stroke: shade, lineWidth: 12, highlight: list[i], sx: pop, sy: pop,
+        opacity: step(when[i], n < g.length - 1 ? when[g[n + 1]] : until), ...(n ? {} : {reveal: 1})}));
+    });
+  };
+  const words = {space: '2d', overlay: true, nodes: [...(silent ? [] : style.big ? chant() : [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
     align: 'center', color, fit: layout.width, lines: 4, accent, stroke: shade, lineWidth: 9, ...(family ? {family} : {}), ...(highlight ? {highlight} : {}),
     opacity: {keys: [[Math.min(.99, at(frames - 1)), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}, reveal: timed ? heard() : fade(at(hook ? 9 : 1), Math.max(at(hook ? 9 : 1) + .02, at(spoken + (hook ? 8 : 0))))}]),
     // The film opens out of darkness and leaves the same way.
-    ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]};
+    ...(hook && !style.locked ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]};
   const timing = {inset, frames, start, heat, phase, ...(fresh ? {fresh} : {}), ...(silent ? {silent} : {}), ...(outro ? {outro} : {}), ...(said ? {said} : {}), ...(speech !== null ? {speech} : {}), ...(series ? {series} : {}), ...(label ? {label} : {})};
   if (style.matte) {
     // A plate for what can be painted. Everything else is drawn flat and given relief.
@@ -492,6 +502,15 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   const steps = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(parts, cast, {voiceover: !!clocks || !!styleOf(style).matte});
   if (!cosmicOnly) for (const [i, step] of steps.entries()) {
     if (style === 'kosmik' && step.place === 'park') step.place = 'space';
+    // Some styles have a home. It stands in wherever the text names no other place.
+    const {home} = styleOf(style);
+    if (home) {
+      if (['park', 'city'].includes(step.place)) step.place = home;
+      // The first line is told out in the street. Later, people sleep in their own beds.
+      const asleep = step.actors[0]?.action === 'sleep';
+      if (!i) { step.place = home; if (asleep) step.actors = step.actors.map(a => ({...a, action: 'idle'})); }
+      else if (asleep && step.place === home) step.place = 'house';
+    }
     if (styleOf(style).matte && step.actors.some(isBear) && !painted.has(step.place)) step.place = 'water';
     if (understand(parts[i]).concept === 'brand' && parts[i].split(/\s+/).length < 3) { step.actors = []; step.place = 'orbit'; }
     else if (clocks && subject(parts[i], step) === 'number') step.actors = [];
@@ -504,8 +523,8 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   }
   // Between two subjects the last one stays in view, seen from elsewhere.
   let held = null;
-  const inView = (sentence, step) => { const topic = subject(sentence, step); if (!styleOf(style).matte || step.actors?.length || topic === 'number' || topic === 'brand') return topic; if (topic && hasPlate(topic)) return held = topic; return painted.has(step.place) && held ? held : topic; };
-  const list = shoot(parts, steps, seconds, {room, clocks, flowing: !!styleOf(style).matte, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
+  const inView = (sentence, step) => { const topic = subject(sentence, step); if (styleOf(style).locked && step.actors?.length) return null; if (!styleOf(style).matte || step.actors?.length || topic === 'number' || topic === 'brand') return topic; if (topic && hasPlate(topic)) return held = topic; return painted.has(step.place) && held ? held : topic; };
+  const list = shoot(parts, steps, seconds, {room, clocks, flowing: !!styleOf(style).matte, locked: !!styleOf(style).locked, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
   // A short shot shares its length between the join before it and the one after.
   const fit = index => Math.min(joins.find(j => j.id === list[index].via).frames, ...[list[index - 1], list[index]].map(s => s ? Math.floor(s.frames / 2) : 0));
   const scenes = list.map(({text: caption, sentence, via, frames, topic, ...step}, index) => {

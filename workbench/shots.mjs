@@ -15,11 +15,10 @@ export const moves = [
 // How long each transition takes, in frames either side of the cut.
 export const joins = [
   {id: 'cut', name: 'Potong langsung', frames: 0},
-  {id: 'blend', name: 'Kamera terus melaju', frames: 14, group: 'Kamera'}, {id: 'glide', name: 'Geser halus', frames: 10, group: 'Kamera'}, {id: 'zoom', name: 'Maju menembus', frames: 13, group: 'Kamera'}, {id: 'pull', name: 'Mundur menjauh', frames: 13, group: 'Kamera'},
-  {id: 'whip', name: 'Menoleh ke kanan', frames: 15, group: 'Kamera'}, {id: 'sweep', name: 'Menoleh ke kiri', frames: 15, group: 'Kamera'}, {id: 'rise', name: 'Mendongak', frames: 15, group: 'Kamera'}, {id: 'descend', name: 'Menunduk', frames: 15, group: 'Kamera'},
-  {id: 'orbit', name: 'Mengitari', frames: 15, group: 'Kamera'}, {id: 'focus', name: 'Pindah fokus', frames: 13, group: 'Kamera'}, {id: 'dive', name: 'Menyelam ke dalam', frames: 15, group: 'Kamera'}, {id: 'emerge', name: 'Keluar dari lensa', frames: 15, group: 'Kamera'}, {id: 'fade', name: 'Meredup ke penutup', frames: 15, group: 'Kamera'},
-  {id: 'light', name: 'Cahaya', frames: 12, group: 'Efek'}, {id: 'pass', name: 'Objek lewat', frames: 9, group: 'Efek'}, {id: 'ink', name: 'Tinta', frames: 12, group: 'Efek'}, {id: 'slide', name: 'Geser naik', frames: 10, group: 'Efek'}, {id: 'wipe', name: 'Sapu lembut', frames: 11, group: 'Efek'}, {id: 'iris', name: 'Lingkaran', frames: 13, group: 'Efek'},
-  {id: 'flash', name: 'Kilat', frames: 6, group: 'Efek'}, {id: 'black', name: 'Gelap sejenak', frames: 14, group: 'Efek'}, {id: 'glitch', name: 'Glitch', frames: 5, group: 'Efek'}, {id: 'dissolve', name: 'Melebur sederhana', frames: 10, group: 'Efek'},
+  {id: 'blend', name: 'Melebur film', frames: 12, group: 'Lembut'}, {id: 'halo', name: 'Lingkaran cahaya', frames: 14, group: 'Lembut'}, {id: 'light', name: 'Sorot cahaya', frames: 14, group: 'Lembut'}, {id: 'mist', name: 'Kabut', frames: 15, group: 'Lembut'}, {id: 'focus', name: 'Pindah fokus', frames: 12, group: 'Lembut'}, {id: 'fade', name: 'Meredup ke penutup', frames: 15, group: 'Lembut'}, {id: 'black', name: 'Gelap sejenak', frames: 14, group: 'Lembut'}, {id: 'dissolve', name: 'Melebur sederhana', frames: 10, group: 'Lembut'},
+  {id: 'ripple', name: 'Riak air', frames: 15, group: 'Unik'}, {id: 'ink', name: 'Tinta', frames: 14, group: 'Unik'}, {id: 'dust', name: 'Debu bintang', frames: 15, group: 'Unik'}, {id: 'star', name: 'Bintang', frames: 13, group: 'Unik'}, {id: 'paper', name: 'Sobekan kertas', frames: 12, group: 'Unik'}, {id: 'burn', name: 'Film terbakar', frames: 14, group: 'Unik'}, {id: 'strips', name: 'Bilah', frames: 13, group: 'Unik'}, {id: 'blocks', name: 'Balok', frames: 12, group: 'Unik'},
+  {id: 'wipe', name: 'Sapu lembut', frames: 11, group: 'Seru'}, {id: 'iris', name: 'Lingkaran kartun', frames: 13, group: 'Seru'}, {id: 'slide', name: 'Geser naik', frames: 10, group: 'Seru'}, {id: 'pass', name: 'Objek lewat', frames: 9, group: 'Seru'}, {id: 'flash', name: 'Kilat', frames: 6, group: 'Seru'}, {id: 'glitch', name: 'Glitch', frames: 5, group: 'Seru'},
+  {id: 'drift', name: 'Kamera melaju pelan', frames: 14, group: 'Kamera'}, {id: 'glide', name: 'Geser halus', frames: 11, group: 'Kamera'}, {id: 'zoom', name: 'Maju', frames: 14, group: 'Kamera'}, {id: 'pull', name: 'Mundur', frames: 14, group: 'Kamera'}, {id: 'whip', name: 'Menoleh ke kanan', frames: 15, group: 'Kamera'}, {id: 'sweep', name: 'Menoleh ke kiri', frames: 15, group: 'Kamera'}, {id: 'rise', name: 'Mendongak', frames: 15, group: 'Kamera'}, {id: 'descend', name: 'Menunduk', frames: 15, group: 'Kamera'}, {id: 'orbit', name: 'Mengitari', frames: 15, group: 'Kamera'}, {id: 'dive', name: 'Menyelam ke dalam', frames: 15, group: 'Kamera'}, {id: 'emerge', name: 'Keluar dari lensa', frames: 15, group: 'Kamera'},
 ];
 // Spare picture either side of a cut, so nothing freezes inside a transition.
 export const handle = 15;
@@ -73,31 +72,50 @@ const swayed = {sad: ['push', 'still', 'pull'], scared: ['shake', 'crash', 'push
 const calm = {wide: ['push', 'right', 'sink', 'left'], full: ['push', 'left', 'right'], medium: ['push', 'still', 'right'], close: ['push', 'still'], eyes: ['push'], low: ['rise', 'push'], high: ['sink', 'push'], dutch: ['push', 'shake'], ots: ['push', 'right', 'left'], back: ['push', 'rise'], pov: ['push', 'right'], track: ['still'], insert: ['push', 'pull']};
 const travel = new Set(['run', 'walk', 'stagger', 'fly']);
 const tempo = {sad: 1.28, love: 1.2, tired: 1.25, calm: 1.05, worried: 1.1, curious: 1.05, proud: 1.1, happy: 1, determined: .95, angry: .94, scared: .92, shocked: .9};
-// Joins by feeling. A straight cut stays the rule inside a scene.
-// How big the world in a place is. A leap between scales is a journey of its own.
+// Joins are chosen once the whole film is planned. Each world has a small family of them,
+// so a film looks like one film, and the one used longest ago comes next, so it never
+// repeats itself. Pictures stay still in most of them. The camera moves only now and then.
+const families = {
+  sea: ['ripple', 'light', 'halo', 'ink', 'blend', 'focus'], sky: ['dust', 'light', 'halo', 'star', 'blend', 'focus'], land: ['light', 'mist', 'ink', 'halo', 'blend', 'focus'], lab: ['focus', 'light', 'strips', 'halo', 'blend', 'paper'],
+  story: ['light', 'halo', 'paper', 'blend', 'strips', 'mist'], tender: ['blend', 'light', 'mist', 'halo', 'focus'], tense: ['black', 'ink', 'mist', 'burn', 'focus'], comic: ['star', 'paper', 'slide', 'strips', 'wipe', 'iris'], town: ['blocks', 'wipe', 'black', 'strips'],
+};
+const worlds = {water: 'sea', beach: 'sea', sea: 'sea', ocean: 'sea', space: 'sky', orbit: 'sky', moon: 'sky', moss: 'land', forest: 'land', park: 'land', mountain: 'land', field: 'land', lab: 'lab', office: 'lab'};
+// These show both pictures at once. Two views of one subject would look like a double.
+const doubling = new Set(['blend', 'light', 'wipe']);
+const travelling = new Set(['drift', 'glide', 'zoom', 'pull', 'whip', 'sweep', 'rise', 'descend', 'orbit', 'dive', 'emerge']);
+// How big the world in a place is. A leap between scales deserves a journey.
 const breadth = {water: 0, moss: 1, lab: 2, orbit: 5, space: 6};
-function joinFor({arrives, jumped, heat, mood, previous, tense, comic, from, to}, turns) {
-  if (arrives) {
-    const leap = (breadth[to] ?? 3) - (breadth[from] ?? 3);
-    if (from && leap <= -3) return 'dive';
-    if (from && leap >= 3) return 'emerge';
-    if (tense) return ['black', 'zoom', 'pass'][turns % 3];
-    if (['sad', 'tired'].includes(mood)) return ['blend', 'pull', 'focus'][turns % 3];
-    if (['love', 'proud'].includes(mood)) return ['light', 'blend', 'rise'][turns % 3];
-    if (heat > .72) return ['whip', 'zoom', 'orbit'][turns % 3];
-    if (comic) return ['iris', 'whip', 'wipe', 'sweep'][turns % 4];
-    return ['zoom', 'whip', 'orbit', 'rise', 'pull', 'sweep', 'descend'][turns % 7];
-  }
-  if (jumped) return tense ? 'black' : ['sad', 'tired', 'calm', 'worried'].includes(mood) ? ['blend', 'focus', 'pull'][turns % 3] : ['focus', 'blend', 'light'][turns % 3];
-  // A sudden change of heart may dissolve or strike.
-  return mood === 'shocked' && previous !== 'shocked' ? 'flash' : 'cut';
+function join(list, {tense, comic, flowing, locked}) {
+  const used = new Map(), start = Array.from(list[0]?.text ?? '').reduce((n, ch) => n * 31 + ch.charCodeAt(0) >>> 0, 7);
+  let rested = 0, moves = 0;
+  const next = (family, twice) => {
+    const deck = families[family], fit = deck.filter(id => !(twice && doubling.has(id))), age = id => used.get(id) ?? -100 + (deck.indexOf(id) - start % deck.length + deck.length) % deck.length;
+    return fit.reduce((best, id) => age(id) < age(best) ? id : best);
+  };
+  list.forEach((shot, i) => {
+    const {link, mood, heat, topic, place} = shot, before = list[i - 1], lead = shot.actors?.[0]?.base, twice = !!before && (topic ? topic === before.topic : !!lead && lead === before.actors?.[0]?.base && !before.topic);
+    delete shot.link;
+    const leap = before ? (breadth[place] ?? 3) - (breadth[before.place] ?? 3) : 0;
+    let via = 'cut';
+    if (i && topic === 'brand' && flowing) via = 'fade';
+    else if (i && link === 'struck' && !flowing) via = 'flash';
+    else if (i && (link === 'arrives' || link === 'jumped' || flowing)) {
+      // Three things must hold for a camera move: a real journey, a long rest and few before it.
+      const journey = link === 'arrives' && (Math.abs(leap) >= 3 || heat > .6), closer = flowing && twice && link !== 'arrives';
+      if ((journey || closer) && !locked && !tense && rested >= 5 && moves < list.length / 9) via = closer ? 'drift' : leap <= -3 ? 'dive' : leap >= 3 ? 'emerge' : ['drift', 'pull', 'zoom'][moves % 3];
+      else via = next(locked ? 'town' : tense ? 'tense' : comic ? 'comic' : ['sad', 'tired', 'love'].includes(mood) ? 'tender' : worlds[place] ?? 'story', twice);
+    }
+    if (via !== 'cut') used.set(via, i);
+    if (travelling.has(via)) { rested = 0; moves++; } else rested++;
+    shot.via = via;
+  });
+  return list;
 }
 
 // steps: one per sentence with actors, place, time and weather. topicOf says what a sentence is about.
-export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf = () => '', verbOf = () => null, together = () => false, tense = false, comic = false, room = 32, limit = 60, clocks = null, flowing = false} = {}) {
+export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf = () => '', verbOf = () => null, together = () => false, tense = false, comic = false, room = 32, limit = 60, clocks = null, flowing = false, locked = false} = {}) {
   const list = [], seen = new Map(), shape = arc(sentences, steps);
-  const closeness = size => ({wide: 0, back: 0, high: 1, pov: 1, full: 1, track: 1, low: 2, medium: 2, ots: 2, dutch: 3, close: 4, eyes: 5}[size] ?? 2);
-  let last = {}, turns = 0, views = 0, spare = room - sentences.length, quiet = clocks ? 0 : Math.min(3, Math.floor(sentences.length / 2));
+  let last = {}, spare = room - sentences.length, quiet = clocks ? 0 : Math.min(3, Math.floor(sentences.length / 2));
   sentences.forEach((sentence, index) => {
     const step = steps[index], {actors = []} = step, lead = actors[0], action = lead?.action, mood = lead?.mood ?? 'calm', {heat, turn, phase, last: ends} = shape[index];
     const topic = topicOf(sentence, step), words = sentence.split(/\s+/).length, still = ['sad', 'love', 'tired'].includes(mood) && !travel.has(action);
@@ -113,6 +131,7 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
     if (action === 'idle' && actors.length === 1 && heat > .4) wanted = ['close', 'medium', 'eyes'];
     if (arrives && actors.length && !(travel.has(action) && index)) wanted.unshift('wide');
     const last_ = () => sizes.at(-1) ?? list.at(-1)?.shot;
+    if (locked) wanted = wanted.map(size => ({dutch: 'close', eyes: 'close', high: 'full', ots: 'medium', track: 'full', low: 'medium'}[size] ?? size));
     for (const [beat] of beats.entries()) {
       // Someone looks, then we see what they see.
       // The thing is shown while it is being named, but never before a new place is.
@@ -137,25 +156,18 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
       // Odd and even views look from opposite sides. A subject on screen is not turned around.
       if (flowing && list.length && actors[0] && actors[0].base === list.at(-1).actors?.[0]?.base && angle % 2 !== list.at(-1).angle % 2) angle++;
       // Shot and reverse shot: the second one looks at the listener.
-      const change = beat && lead ? verbOf(text) : null, doing = change && change !== action && !(change === 'hug' && actors.length < 2) ? actors.map((a, i) => !i || together(change) ? {...a, action: change, mood: ['hug', 'love'].includes(change) ? 'love' : a.mood, prior: undefined} : a) : actors;
+      const change = beat && lead ? verbOf(text) : null, doing = change && change !== action && !(change === 'hug' && actors.length < 2) && !(locked && change === 'sleep') ? actors.map((a, i) => !i || together(change) ? {...a, action: change, mood: ['hug', 'love'].includes(change) ? 'love' : a.mood, prior: undefined} : a) : actors;
       const order = shot === 'ots' && beat % 2 ? [doing[1], doing[0], ...doing.slice(2)] : doing;
-      let via = index && !beat ? joinFor({arrives, jumped, heat, mood, previous: last.actors?.[0]?.mood, tense, comic, from: last.place, to: step.place}, turns) : 'cut';
-      if (via !== 'cut') turns++;
-      // In a flowing film the camera never lets go. Small steps lead between views of one place.
-      const passed = list.at(-1);
-      // A new subject is reached by travelling to it.
-      if (flowing && via === 'cut' && !beat && topic && passed?.topic && topic !== passed.topic) via = ['zoom', 'orbit', 'whip', 'pull', 'rise', 'sweep'][turns++ % 6];
-      if (flowing && via === 'cut' && list.length) { const before = passed.shot; via = shot === 'insert' || before === 'insert' ? ['blend', 'focus'][views++ % 2] : closeness(shot) > closeness(before) ? 'blend' : 'glide'; }
-      if (flowing && topic === 'brand') via = 'fade';
+      const link = !index || beat ? 'step' : arrives ? 'arrives' : jumped ? 'jumped' : mood === 'shocked' && last.actors?.[0]?.mood !== 'shocked' ? 'struck' : 'next';
       // Performances begin where the last shot left them, except when a new feeling arrives.
       const fresh = doing !== actors || !beat && !!lead && (last.actors?.find(a => a.name === lead.name)?.action !== action || !!lead.prior);
-      list.push({...base, actors: order, text, topic: shot === 'insert' || !actors.length ? topic : null, shot, move: !index && !beat ? 'sink' : options[(index + beat) % options.length], angle: angle % 6, via, frames, start: spent, fresh, ...voice});
+      list.push({...base, actors: order, text, topic: shot === 'insert' || !actors.length ? topic : null, shot, move: locked ? heat > .8 && !beat ? 'push' : 'still' : !index && !beat ? 'sink' : options[(index + beat) % options.length], angle: angle % 6, link, frames, start: spent, fresh, ...voice});
       spent += frames;
     });
     // After a strong or turning line, hold on a face and let it land.
     if (lead && spare > 0 && quiet > 0 && !ends && action !== 'sleep' && (phase === 'peak' || turn || heat > .8 && ['sad', 'scared', 'shocked', 'love', 'angry'].includes(mood)) && action !== 'run' && (sizes.at(-1) === 'insert' || !['close', 'eyes'].includes(sizes.at(-1)))) {
       const other = actors.length > 1 && !['ots'].includes(sizes.at(-1)) ? [actors[1], actors[0], ...actors.slice(2)] : actors;
-      list.push({...base, actors: other, text: '', shot: 'close', move: 'push', angle: ((seen.get(step.place) ?? 0) + beats.length) % 6, via: flowing ? 'blend' : 'cut', frames: heat > .8 ? 32 : 40, start: spent, fresh: false, silent: true});
+      list.push({...base, actors: other, text: '', shot: 'close', move: 'push', angle: ((seen.get(step.place) ?? 0) + beats.length) % 6, link: 'step', frames: heat > .8 ? 32 : 40, start: spent, fresh: false, silent: true});
       spare--; quiet--;
     }
     seen.set(step.place, (seen.get(step.place) ?? 0) + beats.length);
@@ -167,15 +179,15 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
     // The voice sets the length. The last picture stays a little longer, then goes dark.
     const end = list.at(-1), tail = Math.min(50, limit * 30 - end.speech - end.frames, 270 - end.frames);
     end.frames += Math.max(0, tail); end.outro = true;
-    return list;
+    return join(list, {tense, comic, flowing, locked});
   }
-  if (spare > 0 && sentences.length > 2 && final.actors?.length) list.push({...final, sentence: sentences.length - 1, heat: .3, phase: 'after', topic: null, text: '', shot: ['sleep', 'fall'].includes(final.actors[0].action) || list.at(-1).shot === 'back' ? 'wide' : 'back', move: 'pull', angle: (seen.get(final.place) ?? 0) % 6, via: flowing ? 'pull' : 'cut', frames: 54, start: 0, fresh: false, silent: true, outro: true});
+  if (spare > 0 && sentences.length > 2 && final.actors?.length) list.push({...final, sentence: sentences.length - 1, heat: .3, phase: 'after', topic: null, text: '', shot: ['sleep', 'fall'].includes(final.actors[0].action) || list.at(-1).shot === 'back' ? 'wide' : 'back', move: 'pull', angle: (seen.get(final.place) ?? 0) % 6, link: 'step', frames: 54, start: 0, fresh: false, silent: true, outro: true});
   else if (list.length) list.at(-1).outro = true;
   // Never run past the limit. Trim evenly, and drop silent holds first.
   const length = () => list.reduce((n, x) => n + x.frames, 0);
   for (let i = list.length - 1; i > 0 && length() > limit * 30; i--) if (list[i].silent && !list[i].outro) list.splice(i, 1);
   if (length() > limit * 30) { const k = limit * 30 / length(); for (const x of list) x.frames = Math.max(20, Math.floor(x.frames * k)); }
-  return list;
+  return join(list, {tense, comic, flowing, locked});
 }
 
 // Framing -------------------------------------------------------------------------
@@ -199,17 +211,17 @@ export function motion(move, shot, seen = {from: 0, to: 1}) {
   const glide = add(mul(.62, u), mul(.38, {keys: [[Math.max(0, from), 0], [Math.min(1, Math.max(from + .05, to)), 1]], ease: 'smooth'}));
   const reach = shot === 'wide' || shot === 'insert' || shot === 'back' ? 1 : shot === 'eyes' ? .4 : .7, cant = cantOf(shot);
   // Nobody holds a camera perfectly still.
-  const float = {dx: add(mul(1.5, sin(mul('t', .83))), mul(.8, sin(mul('t', 1.9)))), dy: add(mul(1.3, sin(mul('t', .71))), mul(.7, sin(mul('t', 2.3))))};
+  const float = {dx: mul(1.1, sin(mul('t', .83))), dy: mul(.9, sin(mul('t', .71)))};
   const calmly = {zoom: add(1, mul(glide, .04)), dx: float.dx, dy: float.dy, roll: cant};
   const swing = {left: 1, right: -1}[move];
   switch (move) {
-    case 'push': return {...calmly, zoom: add(1, mul(glide, .3 * reach))};
-    case 'pull': return {...calmly, zoom: add(1 + .36 * reach, mul(glide, -.36 * reach))};
-    case 'left': case 'right': return {...calmly, dx: add(float.dx, mul(swing * 96 * reach, add(-.5, glide))), zoom: 1.04};
-    case 'rise': return {...calmly, dy: add(float.dy, mul(84 * reach, add(-.6, glide))), zoom: 1.03};
-    case 'sink': return {...calmly, dy: add(float.dy, mul(-96 * reach, add(-.75, glide))), zoom: add(1.02, mul(glide, .1))};
-    case 'crash': return {...calmly, zoom: add(1, {keys: [[Math.max(0, from), 0], [Math.min(.95, from + (to - from) * .3), .3], [1, .37]], ease: 'out'}), dx: mul(2.2, sin(mul('t', 31))), dy: mul(1.8, sin(mul('t', 27)))};
-    case 'shake': return {zoom: 1.06, dx: add(mul(5.5, sin(mul('t', 7.3))), mul(2.6, sin(mul('t', 17.1)))), dy: add(mul(4.4, sin(mul('t', 8.9))), mul(2.1, sin(mul('t', 19.7)))), roll: add(cant, mul(.013, sin(mul('t', 6.1))))};
+    case 'push': return {...calmly, zoom: add(1, mul(glide, .13 * reach))};
+    case 'pull': return {...calmly, zoom: add(1 + .15 * reach, mul(glide, -.15 * reach))};
+    case 'left': case 'right': return {...calmly, dx: add(float.dx, mul(swing * 38 * reach, add(-.5, glide))), zoom: 1.04};
+    case 'rise': return {...calmly, dy: add(float.dy, mul(34 * reach, add(-.6, glide))), zoom: 1.03};
+    case 'sink': return {...calmly, dy: add(float.dy, mul(-40 * reach, add(-.75, glide))), zoom: add(1.02, mul(glide, .05))};
+    case 'crash': return {...calmly, zoom: add(1, {keys: [[Math.max(0, from), 0], [Math.min(.95, from + (to - from) * .34), .17], [1, .21]], ease: 'smooth'})};
+    case 'shake': return {zoom: 1.06, dx: add(mul(2.6, sin(mul('t', 4.7))), mul(.8, sin(mul('t', 11.3)))), dy: add(mul(2, sin(mul('t', 5.3))), mul(.7, sin(mul('t', 12.7)))), roll: add(cant, mul(.005, sin(mul('t', 3.9))))};
     default: return calmly;
   }
 }

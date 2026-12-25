@@ -8,6 +8,7 @@ export {curve} from './expression.js';
 import {glide,journeys,lettering,meet,roomy} from './journey.js';
 import {sampleGraph} from './sample.js';
 import {drawTogether} from './matte/join.js';
+import {drawReveal,reveals} from './matte/reveal.js';
 import {mixFrame as mix,steady} from '../scene/transition.js';
 
 const sheets=[];
@@ -25,14 +26,14 @@ export function drawJoin(canvas,before,after) {
   if(!move){
     if(both){drawGraph(canvas,before.scene,before.frame,{part});drawGraph(next,after.scene,after.frame,{part})}
     else{drawFrame(canvas,before.scene,before.frame,before.image);drawFrame(next,after.scene,after.frame,after.image)}
-    mix(canvas,next,alpha,via);
+    if(both&&reveals.includes(via))drawReveal(canvas,next,via,u,{seed:1+after.scene.graph.seed%13});
+    else mix(canvas,next,alpha,via);
   }else{
     const f={w:canvas.width/scale,h:canvas.height/scale},e=move.mix(u),{opens=0}=move,hole=move.hole?.(u)??0,pace=.8/span;
     const met=move.gentle?meet(sampleGraph(before.scene,before.frame),sampleGraph(after.scene,after.frame),glide(u)):null;
     if(met){
-      const lens=move.breath?.(u);
-      drawGraph(canvas,before.scene,before.frame,{part,lens,given:met.before});
-      drawGraph(next,after.scene,after.frame,{part,lens,given:met.after});
+      drawGraph(canvas,before.scene,before.frame,{part,given:met.before});
+      drawGraph(next,after.scene,after.frame,{part,given:met.after});
       drawTogether(canvas,next,{mix:e});
     }else{
       const wanted=[move.out(u,f),move.in(u,f)],lenses=wanted.map((lens,i)=>roomy([before,after][i].scene)?null:lens);

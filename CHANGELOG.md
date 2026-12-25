@@ -2,24 +2,43 @@
 
 ## Unreleased
 
+### Studio
+
+- Add a studio that the launcher now opens: narration becomes editable scenes matched by Indonesian and English keywords, with a timeline for trim, split, reorder, dissolve and undo, lens and easing controls, templates, and full-size MP4 export. The classic Workshop remains at Studio klasik.
+- Add 21 styles, 49 reusable characters with 29 actions and 22 places, 49 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
+- Film stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
+- Give characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, and lighting and colour that follow the feeling.
+- Add the Sinematik 2.5D style with scientific lettering, a series identity and a closing card. Space subjects in Kosmik and the 3D styles are repainted.
+- Add the Di kota ini style, format and town, with six original stories built on one strange rule, a locked camera and large words that light up.
+
+### Transitions
+
+- Add ten transitions in which both pictures stay still: water rings, a soft circle, ink, stardust, torn paper, mist, a star, slats, blocks and burning film. Dissolve and light are redrawn as well.
+- Add eleven camera transitions that carry one movement through both shots, with motion blur in linear light.
+- Choose transitions from a small family that fits the place and the feeling. The same one never comes twice in a row, the camera travels at most about once in nine shots, and it moves less inside a shot.
+- Keep lettering still during transitions, and let the closing card appear while the last picture dims.
+
+### Sound and voice
+
+- Add generated sound: a score, the air of each place, effects in time with the picture, and an optional wordless voice.
+- Add a narration room. Build a film from your own recording, timed on this computer, or from an ElevenLabs voice after one approval. It includes script notes, voice directions for Eleven v4 and a writing brief.
+
+### Engine
+
 - Add matte layers: galaxies, nebulae, stars, planets, black holes, cells, water, moss, a water bear and a spacecraft painted per pixel with height, light, depth of field, bloom and film grading. Scenes choose from built-in plates and cannot supply shaders.
 - Add relief to 2D layers, which gives any flat drawing volume, a rim light and a cast shadow.
-- Add the Sinematik 2.5D style with scientific lettering, a series identity and a closing card. Space subjects in Kosmik and the 3D styles are repainted.
-- Add thirteen camera transitions that carry one movement through both shots, with motion blur in linear light. Painted scenes are travelled through, and two views of the same subject join without a dissolve. Lettering no longer moves or blurs, the light transition is a soft beam, and the closing card appears while the last picture dims.
-- Add twenty studio styles, 49 reusable characters with 29 actions and 21 places, 43 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
-- Film studio stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
-- Give studio characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, lighting and colour that follow the feeling, and smoother transitions that keep both shots moving.
-- Add generated sound to the studio: a score, the air of each place, effects in time with the picture, and an optional wordless voice.
-- Add a narration room to the studio. Build a film from your own recording, timed on this computer, or from an ElevenLabs voice after one approval. It includes script notes, voice directions for Eleven v4 and a writing brief.
-- Check each stored scene revision in full once per session. Every read still verifies its hash. Changing one shot in a 24-shot project took 0.25 seconds instead of 2.
-- Draw full-size studio exports on up to three pages at once. Output is identical to a single page.
-- Add shade, mix and animated blur to graph layers, and roll to cameras.
-- Add an optional pixel size or blur on graph layers, outlined text, and named transitions between project shots.
-- Add a studio that the launcher now opens: narration becomes editable scenes matched by Indonesian and English keywords, with a timeline for trim, split, reorder, dissolve and undo, lens and easing controls, templates, and full-size MP4 export. The classic Workshop remains at Studio klasik.
-- Bundle Space Grotesk and Plus Jakarta Sans under SIL OFL 1.1. The license audit now also accepts a package notice that names its copyright holder when no separate upstream OFL file is kept.
+- Add `overlay` to 2D graph layers for lettering that stays with the frame.
+- Add shade, mix, pixel size and animated blur to graph layers, outlined text, roll to cameras, and named transitions between project shots.
 - Add optional art.lens effects for 3D worlds: supersampling, depth of field, bloom, grade, vignette and grain, with clean, soft and film presets. Scenes without a lens render as before.
 - Add backIn, backOut, backInOut, elasticOut, bounceOut, spring and cubic bezier keyframe easing, and accept it on the grow action.
+- Draw full-size studio exports on up to three pages at once.
+- Check each stored scene revision in full once per session. Every read still verifies its hash. Changing one shot in a 24-shot project took 0.25 seconds instead of 2.
+
+### Setup and tests
+
+- Bundle Space Grotesk and Plus Jakarta Sans under SIL OFL 1.1. The license audit now also accepts a package notice that names its copyright holder when no separate upstream OFL file is kept.
 - Document the first offline render in English and Indonesian, with a feedback form for setup and rendering problems.
+- Let `npm test` pass without FFmpeg. The two voice tests that need it are skipped with a reason, and CI runs them after installing it.
 - Verify playback across a shot boundary with a controlled browser clock. Exercise guided 3D export and art-direction revisions with the fast-draft preset on software-rendered CI runners.
 
 ## 0.4.0-alpha.10

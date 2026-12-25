@@ -303,7 +303,7 @@ function drawRight() {
       fields.filter(f => f.label === 'Text').map(f => '<label class="field"><span>Teks di layar</span>' + input(f) + '</label>').join('') +
       (duration ? '<label class="field"><span>Durasi adegan (detik)</span>' + input(duration) + '</label>' : '') +
       '<p class="muted">Terpakai ' + (clip.in / 30).toFixed(1) + '–' + (clip.out / 30).toFixed(1) + ' dtk dari ' + clip.frames / 30 + ' dtk. Seret tepi klip untuk memangkas.</p>' +
-      (S.selected ? '<label class="field"><span>Transisi dari klip sebelumnya</span><select id="via">' + S.kit.joins.map(j => '<option value="' + j.id + '"' + (j.id === joinOf(clip) ? ' selected' : '') + '>' + esc(j.name) + '</option>').join('') + '</select></label>' : '') +
+      (S.selected ? '<label class="field"><span>Transisi dari klip sebelumnya</span><select id="via">' + ['', ...new Set(S.kit.joins.flatMap(j => j.group ?? []))].map(g => { const list = S.kit.joins.filter(j => (j.group ?? '') === g).map(j => '<option value="' + j.id + '"' + (j.id === joinOf(clip) ? ' selected' : '') + '>' + esc(j.name) + '</option>').join(''); return g ? '<optgroup label="' + esc(g) + '">' + list + '</optgroup>' : list; }).join('') + '</select></label>' : '') +
       '<details><summary>Semua properti (' + fields.length + ')</summary>' + fields.filter(f => f.label !== 'Text' && f !== duration).map(f =>
         '<label class="prop"><span title="' + esc(f.group + ' · ' + f.label) + '">' + esc(f.group.split(' · ')[0] + ' ' + f.label) + '</span>' + input(f) + '</label>').join('') + '</details>';
   }

@@ -11,6 +11,27 @@ import {stories} from '../workbench/stories.mjs';
 const frame = {w: 405, h: 720}, rest = {zoom: 1, x: 0, y: 0, roll: 0, focus: 0};
 const near = (a, b, slack, note) => { for (const key of Object.keys(b)) assert(Math.abs(a[key] - b[key]) <= slack, note + ' ' + key + ' ' + a[key]); };
 
+test('most joins stand still, never repeat, and the camera travels only now and then', () => {
+  const moving = new Set(['drift', 'glide', 'zoom', 'pull', 'whip', 'sweep', 'rise', 'descend', 'orbit', 'dive', 'emerge']);
+  for (const story of stories.filter((_, i) => i % 3 === 0)) for (const style of ['sinema', 'kertas']) {
+    const vias = storyboard(story.text, {...story, style}).scenes.map(s => s.via).filter(Boolean), at = vias.flatMap((v, i) => moving.has(v) ? [i] : []);
+    assert(at.length <= Math.ceil(vias.length / 6), story.id + ' moves ' + at.length + ' of ' + vias.length);
+    for (let i = 1; i < at.length; i++) assert(at[i] - at[i - 1] > 3, story.id + ' rests between moves');
+    vias.forEach((v, i) => assert(!i || v !== vias[i - 1], story.id + ' repeats ' + v));
+    if (vias.length > 8) assert(new Set(vias).size >= 5, story.id + ' varies: ' + [...new Set(vias)]);
+  }
+});
+test('the town keeps its camera still and says its rule in the street', () => {
+  const town = stories.filter(s => s.format === 'town');
+  assert(town.length >= 6);
+  for (const story of town) {
+    const {scenes} = storyboard(story.text, story);
+    assert.match(story.text, /^Di kota ini, /); assert.equal(scenes[0].made.place, 'town', story.id);
+    assert(scenes.every(s => ['still', 'push', 'pull'].includes(s.made.move)), story.id); assert(scenes.filter(s => s.made.move === 'still').length > scenes.length / 2, story.id);
+    // The whole line can be read back from its groups of words.
+    for (const s of scenes) assert.equal(s.scene.graph.layers.flatMap(l => l.nodes).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' '), s.caption, story.id);
+  }
+});
 test('a camera move leaves from rest, never jumps and comes to rest', () => {
   for (const [id, move] of Object.entries(journeys)) {
     near(move.out(0, frame), rest, 1e-9, id + ' out'); near(move.in(1, frame), rest, 1e-9, id + ' in');
@@ -25,7 +46,7 @@ test('a camera move leaves from rest, never jumps and comes to rest', () => {
 });
 test('both shots share one speed while the pictures change', () => {
   const step = 1e-4, rate = (f, key) => key === 'zoom' ? Math.log(f(.5 + step).zoom / f(.5 - step).zoom) : f(.5 + step)[key] - f(.5 - step)[key];
-  for (const id of ['blend', 'glide', 'zoom', 'pull', 'whip', 'sweep', 'rise', 'descend']) for (const key of ['zoom', 'x', 'y']) assert(Math.abs(rate(u => journeys[id].out(u, frame), key) - rate(u => journeys[id].in(u, frame), key)) < 1e-6, id + ' ' + key);
+  for (const id of ['drift', 'glide', 'zoom', 'pull', 'whip', 'sweep', 'rise', 'descend']) for (const key of ['zoom', 'x', 'y']) assert(Math.abs(rate(u => journeys[id].out(u, frame), key) - rate(u => journeys[id].in(u, frame), key)) < 1e-6, id + ' ' + key);
 });
 test('the studio offers every transition once, and each fits its handles', () => {
   const ids = joins.map(j => j.id);
