@@ -36,6 +36,12 @@ try {
   await page.locator('[data-act="right"][data-arg="actor"]').click(); const before = told.length; await page.locator('[data-stage="action:0"]').selectOption('wave'); await settle(); await page.waitForTimeout(1500); await settle(); assert.ok(told.slice(before).every(t => !/dari [5-9]/.test(t)));
   assert.deepEqual(errors, []);
   await shot('wajah');
+  // The modern city: a described person and a described place, both shuffled from the panel.
+  await act('[data-act="home"]'); await page.locator('#idea').waitFor(); await settle(); await act('[data-act="pickStyle"][data-arg="kini"]'); await page.locator('#idea').fill('Sore itu Ani menunggu di stasiun.'); await act('[data-act="create"]'); await page.locator('#canvas').waitFor({timeout: 600000}); await settle();
+  await page.locator('[data-act="right"][data-arg="actor"]').click(); const idle = async () => { await page.waitForTimeout(900); await settle(); }, plain = await look(40); assert.ok(plain.spread > 90, 'someone is in the picture'); assert.equal(await page.locator('[data-dress="sex"]').first().inputValue(), 'f', 'Ani is played by a woman');
+  await page.locator('[data-act="reroll"]').first().click(); await idle(); const other = await look(40); assert.notEqual(other.url, plain.url, 'someone new'); await shot('orang-baru');
+  await page.locator('[data-act="redecorate"]').click(); await idle(); const moved = await look(40); assert.notEqual(moved.url, other.url, 'a new station'); await page.locator('[data-dress="cut"]').first().selectOption('bob'); await idle(); assert.notEqual((await look(40)).url, moved.url, 'a new haircut');
+  assert.equal(await page.locator('[data-dress="cut"]').first().inputValue(), 'bob'); assert.deepEqual(errors, []); await shot('tempat-baru');
   await page.close();
   // The same path as the export button, for one frame at full size.
   const shelf = catalog(root, async () => ({}), () => {}, () => ({})), made = await shelf.action({op: 'narrate', text: 'Pengembara: Ibu.', style: 'kabut', ratio: '9:16', look: 'ochre', cast: [], format: 'none'}), pid = made.id ?? made.pid, {clips} = await shelf.action({op: 'clips', pid}), folder = join(root, pid), lib = new SceneLibrary(folder), plan = planProject(lib, [clips[0].ref], null); lib.close();

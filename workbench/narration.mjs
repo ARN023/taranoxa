@@ -559,6 +559,8 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
       // The new places have names of their own. One story keeps one number, so a place looks the same each time.
       if (theme) { shot.scenery = {kind: shot.place, seed: own + Object.keys(spots).indexOf(shot.place)}; shot.place = 'plain'; shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)})); }
       const first = shot.sentence !== line, {speaker, label} = told_?.[shot.sentence] ?? {}; line = shot.sentence;
+      // People who are talking are cut like a conversation: nothing dissolves between two lines.
+      const before = list[list.indexOf(shot) - 1]; if (speaker && before && told_[before.sentence]?.speaker && JSON.stringify(before.scenery ?? before.place) === JSON.stringify(shot.scenery ?? shot.place) && before.time === shot.time) shot.via = 'cut';
       if (speaker && !shot.silent) shot.speaker = speaker[0].toUpperCase() + speaker.slice(1);
       if (label && first) shot.label = label;
       else if (!theme && shot.place === 'town' && !entered.has('town') && !shot.silent) { shot.card = cards.town; entered.add('town'); }

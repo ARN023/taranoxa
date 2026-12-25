@@ -90,6 +90,8 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
   for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript'],['soundtrack.mjs','text/javascript'],['acting.mjs','text/javascript'],['speech.mjs','text/javascript'],['cast.mjs','text/javascript'],['delivery.mjs','text/javascript']]){
     staticFiles.set(path==='index.html'?'/':path==='app.html'?'/studio':'/'+path,[type,await readFile(new URL(path,import.meta.url))]);
   }
+  // The cast list checks described people, in the page as well as here.
+  staticFiles.set('/src/realm/look.js',['text/javascript',await readFile(new URL('../src/realm/look.js',import.meta.url))]);
   for(const face of ['cormorant-garamond','caveat','ibm-plex-mono','source-sans-3','space-grotesk','plus-jakarta-sans']){
     const path='/press/'+face+'.woff2';
     staticFiles.set(path,['font/woff2',await readFile(new URL('.'+path,import.meta.url))]);

@@ -188,7 +188,7 @@ async function drawCasting() {
     '<div class="row">' + Object.entries(colorNames).map(([k, n]) => '<label class="tint"><input type="color" data-tint="' + k + '" value="' + (c.colors?.[k] ?? base.colors[k]) + '">' + n + '</label>').join('') + '</div>' +
     '<div class="row" style="margin-top:14px"><button class="primary" data-act="useCast">Pakai di cerita</button><button data-act="savePersona">' + (c.id ? 'Simpan perubahan' : 'Simpan ke Karakter saya') + '</button>' + (c.id ? '<button class="quiet" data-act="deletePersona">Hapus</button>' : '') + '</div></div></div>';
 }
-const chosenPerson = () => ({base: S.casting.base, name: $('#person').value.trim(), ...(S.casting.colors ? {colors: S.casting.colors} : {})});
+const chosenPerson = () => ({base: S.casting.base, name: $('#person').value.trim(), ...(S.casting.colors ? {colors: S.casting.colors} : {}), ...(S.casting.look ? {look: S.casting.look} : {})});
 
 // The people of Negeri Kabut are sewn on this computer the first time they are needed.
 async function realm(body) {
@@ -368,7 +368,7 @@ function dressForm(a) {
     '<select data-dress="sex" data-who="' + name + '" aria-label="Pemeran ' + name + '"><option value="m"' + (sex === 'm' ? ' selected' : '') + '>Cowok</option><option value="f"' + (sex === 'f' ? ' selected' : '') + '>Cewek</option></select>' +
     '<select data-dress="outfit" data-who="' + name + '" aria-label="Setelan ' + name + '"><option value="">Ganti setelan…</option>' + sets.map(o => '<option value="' + o.id + '">' + esc(o.name) + '</option>').join('') + '</select>' +
     '<select data-dress="cut" data-who="' + name + '" aria-label="Rambut ' + name + '">' + (a.look?.hair ? '' : '<option value="">Pilih rambut…</option>') + S.kit.cuts.map(c => '<option value="' + c.id + '"' + (c.id === a.look?.hair?.cut ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' +
-    '<label><input type="color" data-dress="dye" data-who="' + name + '" value="' + (a.look?.hair?.color ?? '#1a1311') + '">Warna rambut</label><label><input type="color" data-dress="top" data-who="' + name + '" value="' + (a.look?.wear[0]?.color ?? '#39424f') + '">Warna baju</label></div>';
+    '<label><input type="color" data-dress="dye" data-who="' + name + '" value="' + (a.look?.hair?.color ?? '#1a1311') + '">Warna rambut</label><label><input type="color" data-dress="top" data-who="' + name + '" value="' + (a.look?.wear[0]?.color ?? '#39424f') + '">Warna baju</label><button class="quiet" data-act="keepLook" data-arg="' + name + '">Simpan ke Karakter saya</button></div>';
 }
 const dress = (who, change) => mutate(() => call('dress', {rev: S.data.rev, name: who, ...change}));
 const roll = () => Math.floor(Math.random() * 90000);
@@ -742,6 +742,8 @@ const actions = {
   addActor: () => { const {actors} = S.data.clips[S.selected].made, next = S.people.find(p => !actors.some(a => a.name === p.name)); restage({actors: [...actors, {...next, action: 'idle'}]}); },
   dropActor: i => restage({actors: S.data.clips[S.selected].made.actors.filter((_, n) => n !== Number(i))}),
   reroll: who => dress(who, {shuffle: roll()}),
+  // A person worth keeping can play in other stories.
+  keepLook: who => run(async () => { const a = S.data.clips[S.selected].made.actors.find(a => a.name === who), old = S.kit.personas.find(p => p.name.toLowerCase() === who.toLowerCase()); await call('savePersona', {...(old ? {id: old.id} : {}), persona: {base: a.base, name: a.name, ...(a.colors ? {colors: a.colors} : {}), look: a.look}}); S.kit = {...S.kit, personas: (await call('studioKit')).personas}; notify(who + ' tersimpan di Karakter saya.'); }),
   redecorate: () => mutate(() => call('redecorate', {rev: S.data.rev, index: S.selected, seed: roll()})),
   applySeries: () => restage({series: Object.values(series).some(Boolean) ? {...series} : null}, true),
   camera: arg => { const [key, value] = arg.split(':'); restage({[key]: key === 'angle' ? Number(value) : value}); },

@@ -128,6 +128,8 @@ test('places are described by checked settings, and stories pick them', () => {
   assert.equal(at[0].place.kind, 'station'); assert.equal(at[0].place.hour, 'dusk'); const talk = at.filter(s => /Besok|Boleh/.test(s.caption)); assert.ok(talk.length); for (const s of talk) assert.deepEqual([s.place.kind, s.place.hour], ['station', 'dusk'], 'talk does not move anyone'); assert.deepEqual([at.at(-2).place.kind, at.at(-2).place.hour], ['cafe', 'night']);
   const looks = new Map(); for (const s of at) for (const a of s.made.actors) { if (looks.has(a.name)) assert.deepEqual(a.look, looks.get(a.name), 'one person, one look'); looks.set(a.name, a.look); } assert.equal(looks.get('Ani').sex, 'f'); assert.notEqual(outfitOf(looks.get('Ani')), outfitOf(looks.get('Budi')), 'nobody matches');
   assert.ok(at.every(s => s.cast.every(c => c.person && !c.who)));
+  // Names the narrator mentions are played by people of their own, together when both are meant.
+  const told = storyboard('Budi berlari di taman. Rina mengejarnya. Mereka tertawa.', {style: 'kini'}).scenes, find = words => told.find(s => s.caption.includes(words)).made.actors.map(a => a.name + a.look.sex); assert.deepEqual([find('berlari'), find('mengejarnya'), find('tertawa').sort()], [['Budim'], ['Rinaf'], ['Budim', 'Rinaf']]);
 });
 
 test('one person changes clothes in every clip, and one street everywhere it is seen', async () => {
