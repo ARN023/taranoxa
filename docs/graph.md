@@ -84,6 +84,40 @@ Read [solar](../examples/graph/solar.json), [slider crank](../examples/graph/ass
 
 graph/1 extends [ScenePack](scenepack.md) with a canonical graph scene up to 128 KiB and at most four assets at 2 MiB each. STORE entries use fixed digest filenames with .bin for models and .png for images. Models use a bounded glTF 2.0 subset with TRS transforms, triangle meshes, material factors and one embedded buffer. The [motion extension](motion.md) also supports a single skin and an optional joint animation, procedural skeletons, and named materials with graph-managed textures. External resources, images inside glTF, extensions, scripts and shaders are rejected. Node transforms, materials and cameras can be animated by graph expressions. The [PNG limits and project CLI](phase4.md) remain applicable. Archive hashes check integrity, not publisher identity. Review model names, copyright fields and embedded content before local export.
 
-Limits include eight layers, eight lights, 1,000 expanded nodes, 4,096 path or grid points, 5,000 particles, depth 12, 400,000 expanded expression operations per frame and 250,000 imported triangles per scene. The library samples all local frames before saving. Slider edits are sampled on demand. Browser, driver, OS and fonts can affect output. These illustrative diagrams do not claim calibrated physical or biological simulation.
+Limits include ten layers, eight lights, 1,000 expanded nodes, 4,096 path or grid points, 5,000 particles, depth 12, 400,000 expanded expression operations per frame and 250,000 imported triangles per scene. The library samples all local frames before saving. Slider edits are sampled on demand. Browser, driver, OS and fonts can affect output. These illustrative diagrams do not claim calibrated physical or biological simulation.
 
 Run npm test, npm run test:graph, npm run test:project and npm run demo:atlas. The last command creates a fresh output directory, generates seven packs in library A, imports them into B, exports seven interactive HTML files and renders a 792-frame project with six eight-frame crossfades. See tests/graph-e2e.mjs for executable examples of interactive patches, multi-asset exchange and cross-project reuse.
+
+## Matte plates
+
+A layer with `space: "matte"` paints subjects per pixel on the GPU: height, light, translucency, dust and glass. A scene chooses a plate and its numbers. The shaders are part of the engine and a scene cannot supply its own.
+
+```json
+{"space": "matte",
+ "view": {"zoom": ["+", 1, ["*", 0.2, "u"]], "aperture": 0.3},
+ "grade": {"exposure": 1, "bloom": 0.5, "vignette": 0.35},
+ "nodes": [
+  {"type": "cosmos", "density": 0.5, "z": 40},
+  {"type": "galaxy", "x": 640, "y": 280, "size": 240, "tilt": 0.9, "spin": ["*", 0.1, "t"]}]}
+```
+
+| Plate | Paints |
+| --- | --- |
+| `cosmos` | Lit nebula, dark dust, a band of the Milky Way and stars |
+| `galaxy` | A disc with thickness: old stars, young arms, absorbing dust, a bulge |
+| `star` | Granulation, spots, limb darkening, prominences and corona |
+| `planet` | `kind` earth, moon, mars, gas, ice or molten, with clouds, air and rings |
+| `hole` | A black hole that bends the light of its own disc |
+| `rock` | An asteroid, or a comet with two tails |
+| `bear` | A water bear that walks, or dries into a tun with `dry` |
+| `cell`, `helix`, `drop`, `dish`, `fluid`, `moss` | Life and glass under a lens |
+| `probe` | A research capsule in metal and foil with a hatch, `open` |
+| `dust` | Points of light out of focus |
+
+`x`, `y` and `size` describe a plate as a neutral camera sees it. `z` sets how much of each camera move reaches it, and `aperture` softens whatever is away from `focus`. A drop refracts the plates listed before it. Numbers may be expressions, and are held inside the range given in `src/graph/matte/spec.js`. A scene may hold one matte layer with up to 16 plates.
+
+These are illustrations. The continents are rough outlines, and textures, spots and clouds are invented. Say so when the subject is real.
+
+A 2D layer accepts `relief` with `depth`, `side`, `key`, `rim`, `shadow`, and optional `gloss` and `cast`. It raises the drawing from its own outline, lights it and lets it cast a shadow.
+
+Matte and relief need WebGL 2 with float render targets. A frame repeats exactly on the same computer and browser. Another GPU may differ slightly.

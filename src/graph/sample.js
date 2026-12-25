@@ -1,6 +1,7 @@
 import {evaluate,overshoots,random} from './expression.js';
 import {numeric} from './schema.js';
 import {applyMotion} from './motion.js';
+import {gradeFields,plates,viewFields} from './matte/spec.js';
 
 const defaults={x:0,y:0,z:0,rx:0,ry:0,rz:0,sx:1,sy:1,sz:1,color:'#ffffff',opacity:1};
 const materials={emissive:'#000000',metalness:0,roughness:0.52,wireframe:false,unlit:false};
@@ -106,9 +107,13 @@ export function sampleGraph(scene,frame,fps=30,offset=0) {
     }
     return output;
   }
+  // Overshooting eases may leave a plate's range for a frame. Hold them at its edge.
+  const settle=(given,fields)=>{const out={};for(const key in fields){const {value,lo,hi}=fields[key];const n=given[key]===undefined?value:evaluate(given[key],global);if(!Number.isFinite(n))throw Error('Graph sample out of range: '+key);out[key]=Math.min(hi,Math.max(lo,n))}return out};
   return graph.layers.map(layer=>{
+    if(layer.space==='matte')return {space:'matte',time:global.t,view:settle(layer.view??{},viewFields),grade:settle(layer.grade??{},gradeFields),...layer.mix?{mix:layer.mix}:{},
+      nodes:layer.nodes.map(node=>({type:node.type,...node.kind?{kind:node.kind}:{},...plates[node.type].colors,...Object.fromEntries(['color','accent','warm','glow'].filter(k=>node[k]).map(k=>[k,node[k]])),...settle(node,plates[node.type].fields)}))};
     const nodes=expand(layer.nodes,global,layer.space);
-    const blocks={...layer.pixel?{pixel:layer.pixel}:{},...layer.blur?{blur:Math.min(40,Math.max(0,evaluate(layer.blur,global)))}:{},...layer.shade?{shade:layer.shade}:{},...layer.mix?{mix:layer.mix}:{}};
+    const blocks={...layer.pixel?{pixel:layer.pixel}:{},...layer.blur?{blur:Math.min(40,Math.max(0,evaluate(layer.blur,global)))}:{},...layer.shade?{shade:layer.shade}:{},...layer.relief?{relief:layer.relief}:{},...layer.mix?{mix:layer.mix}:{}};
     if (layer.space==='2d') return {space:'2d',nodes,...blocks};
     const camera=numbers(layer.camera,global,{x:0,y:0,z:10,tx:0,ty:0,tz:0,fov:45,span:10},wild);
     within(camera.fov,1,175,'fov'); within(camera.span,0.01,1e4,'span');

@@ -18,7 +18,7 @@ import {dependencies} from '../src/graph/schema.js';
 import {editor,change} from './editor.mjs';
 import * as Director from './directed.mjs';
 import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
-import {compose,inserts,storyboard} from './narration.mjs';
+import {compose,inserts,readSeries,storyboard} from './narration.mjs';
 import {actions,characters,persona,places,readCast,times,weathers} from './cast.mjs';
 import {joins,moves,shots} from './shots.mjs';
 import {moods} from './acting.mjs';
@@ -122,10 +122,11 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
     const take=q.take?takes.get(q.take):null;
     if(take&&p?.refs.length)throw Error('Narasi bersuara menyusun videonya dari awal. Buat proyek baru dari Beranda.');
     if(take)q={...q,text:spokenText(take.script)};
-    const board=storyboard(q.text,{...(take?{speech:{words:take.words,seconds:take.seconds}}:{}),ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',format:q.format??kept.format??'none',from:p?.refs.length?staged(p.id,p.refs.at(-1))?.step??p.refs.length:0,room:32-(p?.refs.length??0),cast});
+    const board=storyboard(q.text,{...(take?{speech:{words:take.words,seconds:take.seconds}}:{}),ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',format:q.format??kept.format??'none',from:p?.refs.length?staged(p.id,p.refs.at(-1))?.step??p.refs.length:0,room:32-(p?.refs.length??0),cast,series:readSeries(q.series===undefined?kept.series:q.series)});
     const id=p?.id??randomUUID(),dir=p?locate(id):folder(join(root,id));
     const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look,style:board.style,format:board.format,cast}};
     if(take)book.studio={...book.studio,take:take.id};
+    if(!p&&q.series&&readSeries(q.series))book.studio={...book.studio,series:readSeries(q.series)};
     const rows=[];
     if(p&&book.studio&&q.cast)book.studio.cast=cast;
     if(book.film)throw Error('Film terpandu memakai waktu tetap. Buat proyek baru.');
@@ -480,7 +481,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
         case 'clips':{
           const book=journal(p),spec=p.refs.length?planProject(lib,p.refs,book):{shots:[]};
           return {rev:p.rev,title:p.title,film:!!book.film,narration:book.concept??'',
-            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:book.studio?.cast??[],take:voiceOf(book),
+            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:book.studio?.cast??[],take:voiceOf(book),series:book.studio?.series??null,
             clips:spec.shots.map((shot,i)=>{
               const {scene}=get(shot.ref),{caption='',purpose='',notes=''}=book.shots[i];
               return {ref:shot.ref,in:shot.in,out:shot.out,dissolve:shot.dissolve??0,via:shot.via??null,caption,purpose,notes,made:staged(pid,shot.ref),
@@ -521,7 +522,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
           if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
           const book=journal(p),refs=p.refs.slice(),{index,set}=q;
           if(book.film)throw Error('Film terpandu memakai waktu tetap.');
-          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','time','weather','shot','move','angle','format','topic'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
+          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','time','weather','shot','move','angle','format','topic','label','series'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
           const chosen=index===undefined?refs.map((_,i)=>i).filter(i=>staged(pid,refs[i])):[index];
           if(!chosen.length||chosen.some(i=>!refs[i]||!staged(pid,refs[i])))throw Error('Hanya adegan dari naskah yang bisa digambar ulang.');
           for(const i of chosen){
@@ -531,7 +532,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
             stage(pid,saved.ref,next.made);
             refs[i]=saved.ref;
           }
-          if(index===undefined&&book.studio)for(const k of ['style','look'])if(set[k])book.studio[k]=set[k];
+          if(index===undefined&&book.studio)for(const k of ['style','look','series'])if(set[k])book.studio[k]=k==='series'?readSeries(set[k]):set[k];
           await compileProject(lib,planProject(lib,refs,book));
           return commit(p,refs,book);
         }

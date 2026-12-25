@@ -14,13 +14,24 @@ The studio picks a picture by matching Indonesian and English keywords. It does 
 
 ## Styles
 
-Nineteen styles draw the same story: Kosmik, Kartun, Stickman, Balok (3D blocks), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+Twenty styles draw the same story: Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
 
 All shapes are drawn for this project from graph primitives. Balok is an original block design. It is not affiliated with Roblox, Minecraft or any other game.
 
 The **Lagi viral** templates follow story formats that were common in AI short videos in 2026: fruit drama, scolding food, "what happens to your body", numbered zombie days, survival with a life bar, historical POV, night camera, town rules and "what if". They reuse the format only. The characters, names and scripts are original.
 
 **Format** adds a repeating element: a day counter, a life bar that drains, a POV tag, or a part number that ends on "Bersambung". Writing "Hari 3" in a sentence sets the counter. CCTV scenes are drawings. Do not present them as real footage.
+
+### Sinematik 2.5D
+
+This style is made for science and mystery narration. Space, planets, cells, water, moss and the water bear are painted per pixel with relief, soft shadows, translucent skin, metal, glass and depth of field. People and everyday places keep their flat drawing, raised and lit like a model. Captions are small, on a soft band.
+
+- **Identitas seri** sets the label in the header, and the name and line on the closing card. Mention *Taranoxa* alone in the last sentence, or choose **Bintang TARANOXA**, to end on the card.
+- **Kamera → Label di layar** adds a short label. Write `10 HARI | TERPAPAR RUANG HAMPA` for a large label with a small note.
+- Names after *disebut* or *namanya adalah* appear as a title when they are spoken.
+- The header always says that a picture is an illustration, a reconstruction or a simulation. Keep it when the subject is real.
+
+Kosmik and the 3D styles use the same painted sky, planets, galaxies and objects. Kartun and Guntingan kertas are now raised and lit as well.
 
 ## How a story is filmed
 
@@ -87,7 +98,7 @@ Write the name in a sentence and the character appears. Role words such as guru,
 
 > Mochi berlari ke sekolah. Dia terjatuh! Raja Surya tertawa di istana.
 
-There are 29 actions, from walking and sleeping to shrinking and drifting, and 20 places, including Earth orbit, a laboratory and a forest of moss. Objects such as a letter, a satellite or a microscope are drawn when the story names them, or chosen under **Kamera → Benda sisipan**. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
+There are 29 actions, from walking and sleeping to shrinking and drifting, and 21 places, including Earth orbit, a laboratory, under water and a forest of moss. Objects such as a letter, a satellite or a microscope are drawn when the story names them, or chosen under **Kamera → Benda sisipan**. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
 
 ## Timeline
 

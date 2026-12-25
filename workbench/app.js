@@ -60,6 +60,11 @@ async function mixdown() {
 }
 function hush() { try { playing?.stop(); } catch {} playing = null; }
 const pictures = new Map();
+const series = {tag: '', name: '', line: ''};
+try { Object.assign(series, JSON.parse(localStorage.getItem('series') ?? '{}')); } catch {}
+const seriesName = {tag: ['Label seri', 'FILE 014', 22], name: ['Nama di penutup', 'TARANOXA', 18], line: ['Kalimat di bawah nama', 'Beyond the known', 40]};
+const seriesForm = () => '<div class="series">' + Object.entries(seriesName).map(([k, [name, hint, most]]) => '<label class="field"><span>' + name + '</span><input type="text" data-series="' + k + '" maxlength="' + most + '" placeholder="' + hint + '" value="' + esc(series[k]) + '"></label>').join('') + '</div>';
+const chosenSeries = style => style === 'sinema' && Object.values(series).some(Boolean) ? {...series} : undefined;
 
 let toastTimer;
 function notify(message, bad = false) {
@@ -143,7 +148,7 @@ function drawHome() {
     (S.health.ffmpeg && S.health.ffprobe && S.health.browser ? '' : '<p class="banner">Ekspor MP4 butuh Chrome atau Edge serta FFmpeg (dengan libx264) dan FFprobe. Lengkapi dulu, lalu jalankan ulang TARANOXA.</p>') +
     '<div class="ask"><textarea id="idea" maxlength="1500" aria-label="Narasi" placeholder="Contoh: Sore itu Budi berjalan pulang sendirian. Tiba-tiba hujan turun. Budi melihat seekor kucing kedinginan.">' + esc(S.idea) + '</textarea>' +
     '<div class="strip" id="styles" role="group" aria-label="Gaya">' + styleCards(S.style, 'pickStyle') + '</div>' +
-    '<div class="row people" aria-label="Pemeran">' + S.cast.map((p, i) => '<span class="person">' + faceOf(S.style, p) + '<b>' + esc(named(p).name) + '</b><button class="quiet" data-act="dropCast" data-arg="' + i + '" aria-label="Hapus ' + esc(named(p).name) + '">✕</button></span>').join('') +
+    (S.style === 'sinema' ? seriesForm() : '') + '<div class="row people" aria-label="Pemeran">' + S.cast.map((p, i) => '<span class="person">' + faceOf(S.style, p) + '<b>' + esc(named(p).name) + '</b><button class="quiet" data-act="dropCast" data-arg="' + i + '" aria-label="Hapus ' + esc(named(p).name) + '">✕</button></span>').join('') +
     (S.cast.length < 6 ? '<button data-act="castDialog">+ Tambah pemeran</button>' : '') + (S.cast.length ? '' : '<span class="muted">Opsional. Sebut namanya di cerita, lalu tokohnya muncul dan beraksi.</span>') + '</div>' +
     '<div class="row"><div class="seg" role="group" aria-label="Rasio">' + ['9:16', '1:1', '16:9'].map(r => '<button data-act="pickRatio" data-arg="' + r + '" class="' + (r === S.ratio ? 'on' : '') + '">' + r + '</button>').join('') + '</div>' +
     '<div class="chips" role="group" aria-label="Nuansa">' + looks.map(l => '<button data-act="pickLook" data-arg="' + l + '" class="' + (l === S.look ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
@@ -273,7 +278,7 @@ function drawLeft() {
     (S.data.narration ? '<h3>Narasi awal</h3><p class="muted">' + esc(S.data.narration) + '</p>' : '');
   if (S.left === 'cast') box.innerHTML = '<h2>Tokoh dan gaya</h2><div class="row people">' + S.data.cast.map(p => '<span class="person">' + faceOf(S.data.style, p) + '<b>' + esc(p.name) + '</b></span>').join('') +
     (S.data.cast.length ? '' : '<p class="muted">Belum ada. Tambahkan supaya naskah berikutnya mengenali namanya.</p>') + '</div>' + (S.data.cast.length < 6 ? '<button data-act="castDialog" style="margin-top:8px">+ Tambah pemeran</button>' : '') +
-    '<h3>Gaya semua adegan</h3><div class="grid">' + styleCards(S.data.style, 'restyleAll') + '</div>';
+    (S.data.style === 'sinema' ? '<h3>Identitas seri</h3>' + seriesForm() + '<button data-act="applySeries">Pakai di semua adegan</button>' : '') + '<h3>Gaya semua adegan</h3><div class="grid">' + styleCards(S.data.style, 'restyleAll') + '</div>';
   if (S.left === 'template') box.innerHTML = '<h2>Template cerita</h2>' + groupChips() + '<p class="muted" style="margin:8px 0">Ditambahkan di akhir lini masa.</p><div class="grid">' + storyCards('appendTemplate') + '</div>';
   if (S.left === 'sample') box.innerHTML = '<h2>Adegan contoh</h2><div class="grid">' + S.home.starters.map(([id, name, kind]) =>
     '<button class="card" data-act="starter" data-arg="' + id + '"><img alt="" src="/' + id + '.jpg"><b>' + esc(name) + '</b><small>' + esc(kind) + '</small></button>').join('') + '</div>';
@@ -295,24 +300,24 @@ function drawRight() {
       : '<input type="' + f.type + '" data-field="' + f.i + '" value="' + esc(f.value) + '"' + (f.type === 'number' ? ' min="' + f.min + '" max="' + f.max + '" step="' + f.step + '"' : '') + '>';
     const duration = fields.find(f => f.label === 'Duration (s)');
     body = '<label class="field"><span>Judul klip</span><input type="text" id="caption" maxlength="64" value="' + esc(clip.caption) + '"></label>' +
-      fields.filter(f => f.type === 'text').map(f => '<label class="field"><span>Teks di layar</span>' + input(f) + '</label>').join('') +
+      fields.filter(f => f.label === 'Text').map(f => '<label class="field"><span>Teks di layar</span>' + input(f) + '</label>').join('') +
       (duration ? '<label class="field"><span>Durasi adegan (detik)</span>' + input(duration) + '</label>' : '') +
       '<p class="muted">Terpakai ' + (clip.in / 30).toFixed(1) + '–' + (clip.out / 30).toFixed(1) + ' dtk dari ' + clip.frames / 30 + ' dtk. Seret tepi klip untuk memangkas.</p>' +
       (S.selected ? '<label class="field"><span>Transisi dari klip sebelumnya</span><select id="via">' + S.kit.joins.map(j => '<option value="' + j.id + '"' + (j.id === joinOf(clip) ? ' selected' : '') + '>' + esc(j.name) + '</option>').join('') + '</select></label>' : '') +
-      '<details><summary>Semua properti (' + fields.length + ')</summary>' + fields.filter(f => f.type !== 'text' && f !== duration).map(f =>
+      '<details><summary>Semua properti (' + fields.length + ')</summary>' + fields.filter(f => f.label !== 'Text' && f !== duration).map(f =>
         '<label class="prop"><span title="' + esc(f.group + ' · ' + f.label) + '">' + esc(f.group.split(' · ')[0] + ' ' + f.label) + '</span>' + input(f) + '</label>').join('') + '</details>';
   }
   if (S.right === 'camera') body = clip.made ? cameraForm(clip.made) : '<p class="muted">Kamera hanya bisa diatur pada adegan yang dibuat dari naskah.</p>';
   if (S.right === 'actor') body = clip.made ? stageForm(clip.made) : '<p class="muted">Tokoh hanya bisa diatur pada adegan yang dibuat dari naskah.</p>';
   if (S.right === 'lens') {
-    if (!graph?.layers.some(l => l.space === '3d')) body = '<p class="muted">Efek lensa hanya berlaku pada adegan 3D. Klip ini adegan 2D.</p>';
+    if (!graph?.layers.some(l => ['3d', 'matte'].includes(l.space))) body = '<p class="muted">Efek lensa berlaku pada adegan 3D dan lukisan 2.5D. Klip ini gambar datar.</p>';
     else {
-      const lens = graph.direction?.lens ?? {};
+      const lens = lensOf(graph);
       body = '<h3>Preset</h3><div class="chips">' + ['mati', 'clean', 'soft', 'film'].map(p => '<button data-act="preset" data-arg="' + p + '">' + p + '</button>').join('') + '</div><h3>Atur sendiri</h3>' +
         [['focus', 'Fokus'], ['bloom', 'Bloom'], ['grain', 'Grain'], ['vignette', 'Vignette']].map(([k, n]) =>
           '<label class="slider"><span>' + n + '</span><input type="range" min="0" max="1" step=".01" data-lens="' + k + '" value="' + (lens[k] ?? 0) + '"><span class="num">' + (lens[k] ?? 0) + '</span></label>').join('') +
-        '<label class="check"><input type="checkbox" id="smooth"' + (lens.smooth ? ' checked' : '') + '>Tepi halus (render lebih lama)</label>' +
-        '<p class="muted">Pratinjau Ringan melewati tepi halus dan fokus. Ekspor selalu penuh.</p>';
+        (matteOf(graph) ? '' : '<label class="check"><input type="checkbox" id="smooth"' + (lens.smooth ? ' checked' : '') + '>Tepi halus (render lebih lama)</label>' +
+        '<p class="muted">Pratinjau Ringan melewati tepi halus dan fokus. Ekspor selalu penuh.</p>');
     }
   }
   if (S.right === 'motion') {
@@ -324,6 +329,9 @@ function drawRight() {
     '<button role="tab" aria-selected="' + (k === S.right) + '" data-act="right" data-arg="' + k + '" class="' + (k === S.right ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' + body;
 }
 
+// Painted scenes keep the same settings in their own layer.
+const matteOf = graph => graph?.layers.find(l => l.space === 'matte');
+const lensOf = graph => { const m = matteOf(graph); if (!m) return graph?.direction?.lens ?? {}; const {exposure, bloom, ...rest} = m.grade ?? {}, a = m.view?.aperture; return {...rest, ...(bloom ? {bloom: +(bloom / 1.2).toFixed(2)} : {}), ...(typeof a === 'number' ? {focus: Math.min(1, +(a / .9).toFixed(2))} : {})}; };
 // Who is on stage, what they do and where. Every change redraws the scene.
 function stageForm(made) {
   const known = new Map();
@@ -345,7 +353,8 @@ function cameraForm(made) {
   const chips = (key, list, value) => '<div class="chips">' + list.map(x => '<button data-act="camera" data-arg="' + key + ':' + x.id + '" class="' + (x.id === value ? 'on' : '') + '" aria-pressed="' + (x.id === value) + '">' + esc(x.name) + '</button>').join('') + '</div>';
   const usable = S.kit.shots.filter(x => (x.id !== 'ots' || made.actors.length > 1) && (x.id !== 'insert' || made.topic) && (!['track', 'eyes', 'dutch', 'back', 'pov', 'close', 'medium'].includes(x.id) || made.actors.length));
   const thing = '<h3>Benda sisipan</h3><select data-stage="topic" aria-label="Benda sisipan"><option value="">Tidak ada, tampilkan tokoh</option>' + S.kit.inserts.map(x => '<option value="' + x.id + '"' + (made.shot === 'insert' && x.id === made.topic ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>';
-  return thing + '<h3>Ukuran gambar</h3>' + chips('shot', usable, made.shot) + '<h3>Gerak kamera</h3>' + chips('move', S.kit.moves, made.move) +
+  const words = made.style === 'sinema' ? '<h3>Label di layar</h3><input type="text" data-stage="label" maxlength="60" value="' + esc(made.label ?? '') + '" placeholder="10 HARI | TERPAPAR RUANG HAMPA"><p class="muted">Tanda | memisahkan label besar dan keterangan kecil.</p>' : '';
+  return thing + words + '<h3>Ukuran gambar</h3>' + chips('shot', usable, made.shot) + '<h3>Gerak kamera</h3>' + chips('move', S.kit.moves, made.move) +
     '<h3>Sisi lokasi</h3>' + chips('angle', [0, 1, 2, 3, 4, 5].map(id => ({id, name: String(id + 1)})), (made.angle ?? 0) % 6);
 }
 const restage = (set, all) => {
@@ -530,7 +539,7 @@ const narrate = (text, more = {}) => mutate(() => call('narrate', {text, ratio: 
 async function create(text) {
   await run(async () => {
     notify('Menyusun adegan…');
-    const {id} = await call('narrate', {text, ratio: S.ratio, look: S.look, style: S.style, format: S.format, cast: S.cast.map(({base, name, colors}) => ({base, name, colors}))});
+    const {id} = await call('narrate', {text, ratio: S.ratio, look: S.look, style: S.style, format: S.format, series: chosenSeries(S.style), cast: S.cast.map(({base, name, colors}) => ({base, name, colors}))});
     S.idea = ''; S.cast = []; S.format = 'none'; S.selected = 0;
     await openProject(id);
     notify('Storyboard siap. Semua bisa diubah.');
@@ -658,7 +667,7 @@ const actions = {
   filmTake: () => run(async () => {
     const editing = S.view === 'editor', cast = editing ? S.data.cast : S.cast;
     hush(); modal.close(); notify('Menyusun adegan mengikuti suara…');
-    const {id} = await call('narrate', {pid: undefined, take: V.take, ratio: editing ? S.data.ratio : S.ratio, look: editing ? S.data.look : S.look, style: editing ? S.data.style : S.style, format: editing ? 'none' : S.format, cast: cast.map(({base, name, colors}) => ({base, name, colors}))});
+    const {id} = await call('narrate', {pid: undefined, take: V.take, ratio: editing ? S.data.ratio : S.ratio, look: editing ? S.data.look : S.look, style: editing ? S.data.style : S.style, format: editing ? 'none' : S.format, series: chosenSeries(editing ? S.data.style : S.style), cast: cast.map(({base, name, colors}) => ({base, name, colors}))});
     if (!editing) { S.idea = ''; S.cast = []; S.format = 'none'; }
     await openProject(id);
     notify('Storyboard siap. Gambar dan teksnya mengikuti narator.');
@@ -695,6 +704,7 @@ const actions = {
   dropCast: i => { S.cast.splice(Number(i), 1); drawHome(); },
   addActor: () => { const {actors} = S.data.clips[S.selected].made, next = S.people.find(p => !actors.some(a => a.name === p.name)); restage({actors: [...actors, {...next, action: 'idle'}]}); },
   dropActor: i => restage({actors: S.data.clips[S.selected].made.actors.filter((_, n) => n !== Number(i))}),
+  applySeries: () => restage({series: Object.values(series).some(Boolean) ? {...series} : null}, true),
   camera: arg => { const [key, value] = arg.split(':'); restage({[key]: key === 'angle' ? Number(value) : value}); },
   restyleAll: id => restage({style: id, look: S.kit.styles.find(x => x.id === id).look}, true),
   create: () => create($('#idea').value),
@@ -760,13 +770,15 @@ document.addEventListener('click', event => {
 });
 document.addEventListener('change', event => {
   const t = event.target;
-  if (t.dataset.sound) { sound[t.dataset.sound] = t.checked; try { localStorage.setItem('sound', JSON.stringify(sound)); } catch {} if (S.playing) stop(); }
+  if (t.dataset.series) { series[t.dataset.series] = t.value.trim(); try { localStorage.setItem('series', JSON.stringify(series)); } catch {} }
+  else if (t.dataset.sound) { sound[t.dataset.sound] = t.checked; try { localStorage.setItem('sound', JSON.stringify(sound)); } catch {} if (S.playing) stop(); }
   else if (t.dataset.tint) { S.casting.name = $('#person').value; S.casting.colors = {...S.casting.colors, [t.dataset.tint]: t.value}; run(drawCasting); }
   else if (t.dataset.stage) {
     const [key, i] = t.dataset.stage.split(':'), {actors} = S.data.clips[S.selected].made;
     if (key === 'who') restage({actors: actors.map((a, n) => n === Number(i) ? {...S.people[t.value], action: a.action, mood: a.mood} : a)});
     else if (key === 'mood') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, mood: t.value, prior: undefined} : a)});
     else if (key === 'action') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, action: t.value, mood: undefined, prior: undefined} : a)});
+    else if (key === 'label') restage({label: t.value.trim() || null});
     else if (key === 'topic') restage(t.value ? {shot: 'insert', topic: t.value} : {shot: actors.length ? 'medium' : 'wide', topic: null});
     else restage({[key]: t.value});
   }
@@ -777,8 +789,8 @@ document.addEventListener('change', event => {
   else if (t.dataset.lens !== undefined || t.id === 'smooth') {
     const lens = {};
     document.querySelectorAll('[data-lens]').forEach(el => { if (Number(el.value) > 0) lens[el.dataset.lens] = Number(el.value); });
-    if ($('#smooth').checked) lens.smooth = true;
-    const extra = S.data.clips[S.selected].item.scene.graph.direction?.lens ?? {};
+    if ($('#smooth')?.checked) lens.smooth = true;
+    const extra = lensOf(S.data.clips[S.selected].item.scene.graph);
     for (const key of ['saturation', 'contrast', 'warmth']) if (extra[key] !== undefined) lens[key] = extra[key];
     restyle({lens: Object.keys(lens).length ? lens : null});
   }
@@ -874,6 +886,7 @@ modal.addEventListener('close', () => { if (modal.classList.contains('voice')) h
 
 run(async () => {
   if (!token) throw Error('Buka TARANOXA dari peluncur (Start TARANOXA atau npm start).');
+  await Promise.all(['700 40px "Plus Jakarta Sans"', '500 12px "IBM Plex Mono"'].map(f => document.fonts.load(f)));
   await document.fonts.ready;
   await goHome();
 });

@@ -157,6 +157,12 @@ test('recordings are kept, reused, matched again and protected while in use', as
     await app.action({op: 'restage', pid, rev: clips.rev, index: 1, set: {shot: 'insert', topic: 'drop'}});
     const after = await app.action({op: 'clips', pid});
     assert.deepEqual([after.clips[1].made.speech, after.clips[1].made.said, after.clips[1].made.topic], [clips.clips[1].made.speech, clips.clips[1].made.said, 'drop']);
+    // In the cinematic style captions change by phrase. Redrawing a shot keeps every word.
+    const words = async id => { const {clips: list} = await app.action({op: 'clips', pid: id}), out = []; for (const c of list) { const {scene} = await app.action({op: 'scene', pid: id, ref: c.ref}); out.push(scene.graph.layers.flatMap(l => l.nodes).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' ')); } return out.filter(Boolean).join(' '); };
+    const {id: film} = await app.action({op: 'narrate', take: take.id, ratio: '9:16', look: 'jade', style: 'sinema'}); let seen = await app.action({op: 'clips', pid: film});
+    assert.equal(await words(film), story);
+    for (let i = 0; i < seen.clips.length; i++) { await app.action({op: 'restage', pid: film, rev: seen.rev, index: i, set: {place: 'space', angle: 2, label: 'CATATAN'}}); seen = await app.action({op: 'clips', pid: film}); }
+    assert.equal(await words(film), story, 'no word is lost'); assert(seen.clips.every((c, i) => c.made.said.length === c.caption.split(' ').length));
     await assert.rejects(app.action({op: 'narrate', pid, take: take.id}), /proyek baru/);
     await assert.rejects(app.action({op: 'takeDrop', id: take.id}), /masih dipakai/);
     assert.equal((await app.action({op: 'takeRetime', id: made.id, script: story.replace('deras', 'lebat')})).text.includes('lebat'), true);

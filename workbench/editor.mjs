@@ -1,3 +1,4 @@
+import {gradeFields,plates,viewFields} from '../src/graph/matte/spec.js';
 import {parameterGuide,validateScene} from '../src/scene/spec.js';
 import {sampleGraph} from '../src/graph/sample.js';
 
@@ -42,7 +43,7 @@ export function editor(scene){
         continue;
       }
       if(n.type==='text'){
-        add(group,'Text',n,'text',0,0,0,undefined,'text');
+        add(group,n.family==='plex'||n.family==='grotesk'&&n.reveal===undefined?'Label':'Text',n,'text',0,0,0,undefined,'text');
         add(group,'Size',n,'size',1,240,1,24);
       }
       if(depth<1||n.id||n.type==='text'){
@@ -59,7 +60,12 @@ export function editor(scene){
     if(layer.camera)for(const k of ['x','y','z','tx','ty','tz','fov','span'])
       add('Camera',k.toUpperCase(),layer.camera,k,['fov','span'].includes(k)?.1:-1000,k==='fov'?150:1000,.1);
   }
-  for(const layer of g.layers)walk(layer.nodes,layer.space==='3d');
+  for(const layer of g.layers){
+    if(layer.space!=='matte'){walk(layer.nodes,layer.space==='3d');continue}
+    for(const [kind,target,spec] of [['Kamera',layer.view,viewFields],['Warna film',layer.grade,gradeFields],...layer.nodes.map(n=>[n.type,n,plates[n.type].fields])])
+      for(const key in target)if(spec[key]&&typeof target[key]==='number')add(kind,key,target,key,spec[key].lo,spec[key].hi,.01,spec[key].value);
+    for(const n of layer.nodes)for(const key of Object.keys(plates[n.type].colors))if(n[key])color(n.type,key,n,key);
+  }
   return fields;
 }
 

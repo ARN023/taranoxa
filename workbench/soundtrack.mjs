@@ -12,7 +12,7 @@ function dice(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>
 // Each bed names its layers and how loud they are.
 const beds = {
   park: {wind: .5, birds: .8}, village: {wind: .5, birds: 1}, forest: {wind: .8, birds: .9}, mountain: {wind: 1.2, birds: .3}, plain: {wind: .7}, beach: {sea: 1.2, wind: .4}, villa: {sea: .5, wind: .2}, city: {city: 1, wind: .2}, shop: {crowd: 1, city: .3},
-  castle: {wind: .7, fire: .7}, egypt: {wind: 1.1}, ruins: {wind: 1.2, fire: .8}, space: {drone: 1}, orbit: {drone: .9}, moss: {wind: .3, simmer: .3, birds: .3}, lab: {room: 1, simmer: .5, keys: .12}, house: {room: 1, clock: .7}, kitchen: {room: 1, simmer: .8}, school: {room: 1, clock: .5, crowd: .22}, office: {room: 1, keys: .7},
+  castle: {wind: .7, fire: .7}, egypt: {wind: 1.1}, ruins: {wind: 1.2, fire: .8}, space: {drone: 1}, orbit: {drone: .9}, water: {sea: .22, drone: .5, simmer: .3}, moss: {wind: .3, simmer: .3, birds: .3}, lab: {room: 1, simmer: .5, keys: .12}, house: {room: 1, clock: .7}, kitchen: {room: 1, simmer: .8}, school: {room: 1, clock: .5, crowd: .22}, office: {room: 1, keys: .7},
 };
 const indoor = new Set(['house', 'kitchen', 'school', 'office', 'lab']);
 

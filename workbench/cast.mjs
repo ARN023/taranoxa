@@ -133,6 +133,7 @@ const settings = [
   ['orbit', 'Orbit Bumi', 'orbit mengorbit hampa satelit wahana satellite vacuum'],
   ['lab', 'Laboratorium', 'laboratorium lab mikroskop eksperimen percobaan laboratory microscope experiment'],
   ['moss', 'Hutan lumut', 'lumut moss mikroskopis'],
+  ['water', 'Dalam air', 'mikroba plankton bakteri mikroorganisme microbe'],
   ['space', 'Luar angkasa', 'angkasa antariksa galaksi planet saturnus mars jupiter bintang bulan roket space galaxy star moon'],
   ['shop', 'Pasar', 'pasar toko warung kedai market shop store'],
   ['plain', 'Polos', ''],
@@ -198,7 +199,7 @@ const skies = [['rain', ['hujan', 'badai', 'gerimis', 'rain', 'storm']], ['snow'
 const habit = {sleep: 'house', work: 'office', read: 'school', eat: 'kitchen'};
 
 export function verbIn(text) {
-  const find = finder(text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+(?:(?:perlu|usah|harus|akan|bisa|dapat|boleh|pernah|need to|have to|can)\s+)?[\p{L}-]+/giu, '$1'));
+  const find = finder(text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|berhenti|don't|not|never|without|stop)\s+(?:(?:perlu|usah|harus|akan|bisa|dapat|boleh|pernah|need to|have to|can)\s+)?[\p{L}-]+/giu, '$1'));
   return find('jatuh-cinta') >= 0 ? 'love' : first(verbs.filter(v => strong.has(v.id) || v.id === 'hug'), find)?.id ?? null;
 }
 export const feelingIn = text => { const plainly = text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+[\p{L}-]+/giu, '$1'); return first(feelings, finder(plainly))?.id ?? null; };
@@ -213,7 +214,7 @@ export function direct(parts, cast = [], {voiceover = false} = {}) {
   let present = [], recent = [], place = 'park', time = 'siang', weather = 'clear', named = false;
   const hearts = new Map(), curled = new Set();
   return parts.map((part, index) => {
-    const plainly = part.replace(/tiba-tiba/gi, 'mendadak'), find = finder(plainly), sense = finder(plainly.replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+(?:(?:perlu|usah|harus|akan|bisa|dapat|boleh|pernah|need to|have to|can)\s+)?[\p{L}-]+/giu, '$1')), found = [];
+    const plainly = part.replace(/tiba-tiba/gi, 'mendadak'), find = finder(plainly), sense = finder(plainly.replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|berhenti|don't|not|never|without|stop)\s+(?:(?:perlu|usah|harus|akan|bisa|dapat|boleh|pernah|need to|have to|can)\s+)?[\p{L}-]+/giu, '$1')), found = [];
     const include = (person, at) => {
       if (at >= 0 && !found.some(f => f.person.name === person.name)) found.push({person, at});
     };
@@ -262,7 +263,7 @@ export function direct(parts, cast = [], {voiceover = false} = {}) {
     if (!named && people.length && habit[action]) place = habit[action];
     if (action === 'shrink') people.slice(0, 1).forEach(q => curled.add(q.name)); else if (action === 'grow') people.forEach(q => curled.delete(q.name));
     // Nothing stands or walks where there is no ground.
-    const settle = (person, does) => ['idle', 'talk', 'wave', 'point', 'think', 'walk'].includes(does) ? curled.has(person.name) && does === 'idle' ? 'ball' : place === 'orbit' ? 'float' : does : does;
+    const settle = (person, does) => ['idle', 'talk', 'wave', 'point', 'think', 'walk'].includes(does) ? curled.has(person.name) && does === 'idle' ? 'ball' : ['orbit', 'water'].includes(place) ? 'float' : does : does;
     const act = (person, i) => settle(person, acts(person, i));
     const acts = (person, i) => person.base === 'zombie' && ['idle', 'talk', 'wave', 'point', 'walk', 'run'].includes(action) ? 'stagger' : !i || shared.has(action) ? action : action === 'fight' ? 'scared' : action === 'love' ? 'love' : 'idle';
     return {place, time, weather, felt: !!felt, actors: people.map((person, i) => {

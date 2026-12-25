@@ -4,11 +4,11 @@ import {existsSync} from 'node:fs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {join} from 'node:path';
-import {writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {bundleCanvas} from './scene-bundle.mjs';
 import {video} from '../src/scene/spec.js';
-import {dependencies} from '../src/graph/schema.js';
+import {dependencies,describeGraph} from '../src/graph/schema.js';
 
 export function browserPath() {
   const configured = process.env.TARANOXA_CHROMIUM;
@@ -84,7 +84,14 @@ export async function installImage(page, hash, bytes) {
   }, {hash, data: bytes.toString('base64')});
 }
 
+// Lettering uses the two bundled families, so a film looks the same on every computer.
+const typefaces=[['Plus Jakarta Sans','plus-jakarta-sans','200 800'],['IBM Plex Mono','ibm-plex-mono','400 600']];
+async function installTypefaces(page) {
+  const files=await Promise.all(typefaces.map(async([family,file,weight])=>[family,weight,(await readFile(new URL('../workbench/press/'+file+'.woff2',import.meta.url))).toString('base64')]));
+  await page.evaluate(async files=>{for(const [family,weight,data] of files){const face=new FontFace(family,'url(data:font/woff2;base64,'+data+')',{weight});document.fonts.add(await face.load())}},files);
+}
 export async function installGraph(page, scene, visual, assets, loaded=new Set()) {
+  if (!loaded.has('typefaces')&&describeGraph(scene).capabilities.includes('typeface')) {loaded.add('typefaces');await installTypefaces(page);}
   await page.evaluate(({scene,visual})=>{
     (window.sceneGraphs??=new Map()).set(visual,scene);
   },{scene,visual});

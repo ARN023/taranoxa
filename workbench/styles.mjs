@@ -487,15 +487,18 @@ const dots = color => half => [circle(0, 0, half / 58, color, {repeat: 216, x: [
 const board = () => [rect(0, 0, 1280, 720, '#24483c'), ...Array.from({length: 9}, (_, i) => oval(200 + i * 113, 90 + (i * 197) % 560, 150, 34, '#ffffff', {opacity: .035, rz: -.25}))];
 
 const white = {color: '#ffffff', shade: '#05040f'};
+// Film light: people and places sink toward night blue, so the key and the rim carry them.
+const cinema = c => { const v = luma(c), k = v > .8 ? .26 : .10 + .10 * v; return blend(c, v > .8 ? '#8f8a78' : '#14202e', k); };
 export const styles = [
-  {id: 'kosmik', depth: true, name: 'Kosmik', about: 'Gaya bawaan TARANOXA dengan langit bintang.', figure: 'solid', look: 'twilight', words: white},
-  {id: 'kartun', depth: true, name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},
+  {id: 'sinema', matte: true, relief: true, depth: true, name: 'Sinematik 2.5D', about: 'Ilustrasi dokumenter gelap dengan relief, cahaya, dan kedalaman lensa.', figure: 'solid', look: 'jade', scenery: tinted(c => blend(cinema(c), '#122234', .16)), all: tinted(cinema), gloss: .34, words: {color: '#f1ece0', accent: '#e8c78a', shade: '#060b10'}},
+  {id: 'kosmik', depth: true, relief: true, gloss: .3, name: 'Kosmik', about: 'Gaya bawaan TARANOXA dengan langit bintang.', figure: 'solid', look: 'twilight', words: white},
+  {id: 'kartun', depth: true, relief: true, gloss: .16, name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},
   {id: 'stickman', marks: true, sketch: true, name: 'Stickman', about: 'Orang garis di kertas buku tulis.', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#26262e', boil: true, shadow: '#26262e',
     theme: {sky: ['#fffdf5', '#fbf6e6'], paper: ruled, empty: true}, scenery: hollow('#fffdf5', c => blend(c, '#5b6070', .55)), words: {color: '#26262e', accent: '#e0452f', shade: '#fffdf5'}},
   {id: 'balok', name: 'Balok', about: 'Tokoh dan dunia dari balok 3D.', figure: 'box', look: 'jade', words: white},
   {id: 'piksel', cel: true, marks: true, name: 'Piksel', about: 'Permainan retro dengan kotak piksel.', figure: 'solid', look: 'jade', pixel: 4, step: 10, all: inked('#1d1a2b', 4), words: {...white, family: 'mono'}},
   {id: 'retro', marks: true, name: 'Konsol hijau', about: 'Empat warna hijau seperti konsol genggam lama.', figure: 'solid', look: 'jade', pixel: 5, step: 8, all: n => inked('#0f380f', 4)(n).flatMap(tinted(green)), tint: green, bright: '#0f380f', words: {color: '#eaf5b0', accent: '#ffffff', shade: '#0f380f', family: 'mono'}},
-  {id: 'kertas', depth: true, name: 'Guntingan kertas', about: 'Potongan kertas berlapis yang bergerak patah-patah.', figure: 'solid', look: 'ochre', step: 12, wrap: cut, words: white},
+  {id: 'kertas', depth: true, relief: true, gloss: .02, thin: .34, name: 'Guntingan kertas', about: 'Potongan kertas berlapis yang bergerak patah-patah.', figure: 'solid', look: 'ochre', step: 12, wrap: cut, words: white},
   {id: 'komik', cel: true, marks: true, name: 'Komik', about: 'Garis tinta tebal dan titik cetak.', figure: 'solid', look: 'jade', ink: '#17141d', all: inked('#17141d', 4), theme: {sky: ['#ffd23f', '#fff3b8'], paper: dots('#f0862f')}, words: {...white, accent: '#ffd23f', shade: '#17141d'}},
   {id: 'manga', cel: true, marks: true, name: 'Manga', about: 'Hitam putih dengan raster.', figure: 'solid', look: 'polar', ink: '#111111', all: n => inked('#111111', 4)(n).flatMap(tinted(gray)), tint: gray, theme: {sky: ['#ffffff', '#f1f1ee'], paper: dots('#9a9a9a')}, words: {...white, accent: '#ffffff', shade: '#111111'}},
   {id: 'neon', name: 'Neon', about: 'Garis lampu menyala di malam gelap.', figure: 'line', look: 'twilight', blank: '#0d0922', ink: '#e8f1ff', shadow: false, bright: '#ff7ad9', all: hollow('#0d0922', vivid, true), theme: {sky: ['#080516', '#1b0f3d']}, words: {...white, accent: '#5ff0ff'}},

@@ -56,12 +56,13 @@ test('lens and easing save new revisions and leave the old clip intact', () => w
   await call('style', {pid, rev: before.rev, index: 0, ref, lens: 'film'});
   const lensed = await call('clips', {pid});
   assert.notEqual(lensed.clips[0].ref, ref);
-  assert.equal((await call('scene', {pid, ref: lensed.clips[0].ref})).scene.graph.direction.lens.grain, .18);
-  assert.equal((await call('scene', {pid, ref})).scene.graph.direction.lens.grain, undefined);
+  const painted = async ref => (await call('scene', {pid, ref})).scene.graph.layers.find(l => l.space === 'matte').grade, plain = await painted(ref);
+  assert.equal((await painted(lensed.clips[0].ref)).grain, .18); assert.notEqual(plain.grain, .18);
+  assert.equal((await painted(lensed.clips[0].ref)).exposure, plain.exposure, 'the lens leaves exposure alone');
   await call('style', {pid, rev: lensed.rev, index: 0, ref: lensed.clips[0].ref, lens: null, ease: 'spring'});
   const eased = await call('clips', {pid});
   const {scene} = await call('scene', {pid, ref: eased.clips[0].ref});
-  assert.equal(scene.graph.direction.lens, undefined);
+  assert.equal(scene.graph.layers.find(l => l.space === 'matte').grade.grain, undefined);
   assert.equal(scene.graph.bindings.find(([name]) => name === 'enter')[1].ease, 'spring');
   await assert.rejects(call('style', {pid, rev: eased.rev, index: 0, ref: eased.clips[0].ref, ease: 'teleport'}));
   await assert.rejects(call('style', {pid, rev: before.rev, index: 0, ref, lens: 'soft'}), /changed/);

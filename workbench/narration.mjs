@@ -8,6 +8,7 @@ import {validateScene} from '../src/scene/spec.js';
 import {characters, direct, isPlace, tells, together, verbIn, persona, readActors, times, weathers} from './cast.mjs';
 import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
+import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
 import {sentences} from './speech.mjs';
 import {direct as shoot, handle, joins, motion, moves, shots} from './shots.mjs';
 
@@ -325,7 +326,19 @@ function filmed({figure}, o) {
 // Four decimals are far below a pixel and keep saved scenes small.
 const compact = scene => JSON.parse(JSON.stringify(scene, (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v));
 
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, format = 'none', step = 1, steps = 1, day = step} = {}) {
+// The name on the header and on the closing card. Every part is optional.
+export function readSeries(value) {
+  if (value === null || value === undefined) return null;
+  const out = {};
+  for (const [key, most] of [['tag', 22], ['name', 18], ['line', 40]]) {
+    const v = value[key];
+    if (v === undefined || v === '') continue;
+    if (typeof v !== 'string' || v.length > most || /[<>{}\x00-\x1f]/.test(v)) throw Error('Identitas seri terlalu panjang atau memuat tanda khusus.');
+    out[key] = v.trim();
+  }
+  return Object.keys(out).length ? out : null;
+}
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, format = 'none', step = 1, steps = 1, day = step} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
@@ -351,6 +364,8 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   frames = Math.max(1, Math.min(frames, seconds * 30 - inset));
   silent ||= !many;
   if (said !== null && (!Array.isArray(said) || said.length > 40 || said.some((f, i) => !Number.isInteger(f) || f < 0 || f > 300 || i && f < said[i - 1]))) throw Error('Waktu kata tidak valid.');
+  if (label !== null && (typeof label !== 'string' || label.length > 60 || /[{}\x00-\x1f]/.test(label))) throw Error('Label di layar maksimal 60 huruf.');
+  if (series !== null) series = readSeries(series);
   if (speech !== null && (!Number.isInteger(speech) || speech < 0 || speech > 1800)) throw Error('Waktu suara tidak valid.');
   // The clip shows part of its scene. The rest lets the picture keep moving in a join.
   const win = {from: inset / end, to: Math.min(1, (inset + frames) / end)}, at = frame => Math.min(1, Math.max(0, (inset + frame) / end));
@@ -378,7 +393,32 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     opacity: {keys: [[Math.min(.99, at(frames - 1)), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}, reveal: timed ? heard() : fade(at(hook ? 9 : 1), Math.max(at(hook ? 9 : 1) + .02, at(spoken + (hook ? 8 : 0))))}]),
     // The film opens out of darkness and leaves the same way.
     ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]};
-  const timing = {inset, frames, start, heat, phase, ...(fresh ? {fresh} : {}), ...(silent ? {silent} : {}), ...(outro ? {outro} : {}), ...(said ? {said} : {}), ...(speech !== null ? {speech} : {})};
+  const timing = {inset, frames, start, heat, phase, ...(fresh ? {fresh} : {}), ...(silent ? {silent} : {}), ...(outro ? {outro} : {}), ...(said ? {said} : {}), ...(speech !== null ? {speech} : {}), ...(series ? {series} : {}), ...(label ? {label} : {})};
+  if (style.matte) {
+    // A plate for what can be painted. Everything else is drawn flat and given relief.
+    const brand = topic === 'brand', matte = brand || !!topic && hasPlate(topic) && (shot === 'insert' || !actors.length) || painted.has(place) && !(topic && !hasPlate(topic) && topic !== 'number'), mood = actors[0]?.mood ?? 'calm', move_ = brand ? 'push' : move, clock = cues(seconds, inset, Math.round(spoken));
+    const common = {place: brand ? 'space' : place, look, time, weather, shot: topic === 'number' ? 'wide' : shot, move: move_, angle, seen: win, seed, mood, heat, ratio}, drawn = matte ? painting({...common, actors: topic === 'number' || brand ? [] : actors, topic: brand || topic === 'number' || !(shot === 'insert' || !actors.length) ? null : topic, year: topic === 'number'}) : null;
+    const flat = {ratio, look, style, weather, move, angle, seen: win, from: start / 30, cues: clock, mood, heat, fresh, silent: silent || !!said, seconds, seed, base: bindings, framing};
+    const cast = drawn?.people.length ? filmed({figure}, {...flat, actors: drawn.people, place: 'plain', time, shot, topic: null}).scene.graph.layers.filter(l => l.relief).slice(-1) : [];
+    const {scene} = matte ? {scene: {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', bindings: [...bindings, ...clock, ['beat', 't']], layers: [drawn.layer, ...cast]}}} : filmed({figure}, {...flat, actors: shot === 'insert' ? [] : actors, place, time, shot, topic: shot === 'insert' ? topic : null});
+    if (brand) { const {layer} = drawn; layer.nodes = layer.nodes.slice(0, 1).map(n => ({...n, density: .34, band: 0, stars: .55})); layer.grade.exposure = .8; }
+    const half = {'9:16': 172, '1:1': 320, '16:9': 580}[ratio], term = part.match(/\b(?:namanya adalah|dinamai|menamainya|dikenal sebagai|disebut|bernama)(?:\.\.\.)?\s+(?:sebagai\s+)?([^,.!?]{3,28})[.!?]$/i)?.[1], at_ = term && timed ? at(said[Math.max(0, many - term.split(/\s+/).length)]) : at(8);
+    const nodes = brand ? closing({series: series ?? undefined, from: at(2)}) : [
+      ...(shot === 'insert' && drawn?.main && typeof drawn.main.y === 'number' ? callouts(drawn.main, label ? 1 : 2, {ink: '#f1ece0', quiet: '#cfc4a4', limit: half}) : []),
+      ...lettering({ratio, series: series ?? undefined, kind: (shot === 'insert' || !actors.length) && kinds[topic] || (matte ? 'ILUSTRASI ARTISTIK' : 'ILUSTRASI'), from: at_, ...(label ? (([big, note]) => /^[\d<>~±+-]/.test(big) ? {figure: big, note} : {label: big, note, ...(term ? {title: term.toUpperCase()} : {})})(label.toUpperCase().split('|').map(x => x.trim())) : term ? {title: term.toUpperCase()} : topic === 'number' && figure ? {figure} : {}), lensed: drawn?.set === 'water' && !(shot === 'insert' && topic === 'cell'), ...(shot === 'insert' && topic === 'microscope' ? {bar: +(drawn.main.size * .436).toFixed(1)} : {})}),
+      ...(silent ? [] : phrasesOf(part, timed ? said : Array.from({length: many}, (_, i) => Math.round(1 + spoken * i / many)), {ratio, end: frames + 3}).flatMap(p => { const a = at(Math.max(0, p.at - 2)), b = Math.min(1, Math.max(at(p.at + 2), a + .006)), c = Math.max(b + .002, at(p.to - 3)), d = Math.min(1, Math.max(at(p.to), c + .004)); return subtitle(p.text, {ratio, y: layout.caption, width: layout.width, opacity: {keys: [[a, 0], [b, 1], ...(c < 1 && d > c ? [[c, 1], [d, 0]] : [])], ease: 'smooth'}}); })
+      )];
+    scene.graph.layers.push({space: '2d', nodes: [...nodes, ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]});
+    if (start) scene.graph.startFrame = start;
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...framing}};
+  }
+  const subject_ = shot === 'insert' ? topic : styleId === 'kosmik' && !actors.length ? concept : null, wantsPlate = format === 'none' && (styleId === 'kosmik' || style.spatial && !style.tint && !style.overlay);
+  if (wantsPlate && (subject_ && hasPlate(subject_) || styleId === 'kosmik' && actors.length && painted.has(place) && shot !== 'insert')) {
+    const picture = painting({place: subject_ ? painted.has(place) && place !== 'lab' ? place : 'space' : place, look, time, shot: subject_ && shot !== 'insert' ? {close: 'medium', high: 'wide', back: 'wide'}[shot] ?? 'insert' : shot, move, angle, actors, topic: subject_, seen: win, seed, mood: actors[0]?.mood ?? 'calm', heat, ratio, drawn: true}), clock = cues(seconds, inset, Math.round(spoken));
+    const cast = picture.people.length ? filmed({figure}, {ratio, look, style, weather, move, angle, seen: win, from: start / 30, cues: clock, mood: actors[0]?.mood ?? 'calm', heat, fresh, silent: silent || !!said, seconds, seed, base: bindings, framing, actors: picture.people, place: 'plain', time, shot, topic: null}).scene.graph.layers.filter(l => l.relief && l.nodes.some(n => n.type === 'group')).slice(-1) : [];
+    const scene = {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', ...(start ? {startFrame: start} : {}), bindings: [...bindings, ...clock, ['beat', 't']], layers: [picture.layer, ...cast, ...(words.nodes.length ? [words] : [])]}};
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...framing}};
+  }
   if (styleId !== 'kosmik' || actors.length || format !== 'none') {
     const {scene, lens} = filmed({figure}, {ratio, look, style, actors: shot === 'insert' ? [] : actors, place, time: styleId === 'kosmik' || style.dark ? 'malam' : time, weather, shot, move, angle, seen: win, from: start / 30, cues: cues(seconds, inset, Math.round(spoken)),
       mood: actors[0]?.mood ?? 'calm', heat, fresh, silent: silent || !!said, topic: shot === 'insert' ? topic : null, seconds, seed, base: bindings, framing});
@@ -395,7 +435,8 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     return {concept, keyword, scene: validateScene(scene), made: record};
   }
   const made = art[concept](c, {figure});
-  const sky = {space: '2d', nodes: [
+  const paintedSky = made.solid || made.flat ? painting({place: 'space', look, time: 'malam', shot, move, angle: 0, actors: [], topic: null, seen: win, seed, mood: 'calm', heat, ratio}).layer : null;
+  const sky = paintedSky ?? {space: '2d', nodes: [
     rect(0, 0, 1280, 720, c.zenith, {gradient: {line: [0, 0, 0, 720], stops: [[0, '#070617'], [.55, c.zenith], [1, c.water]]}}),
     circle(640 - layout.width / 2, 120, 210, c.horizon, {glow: true, opacity: .28}),
     circle(640 + layout.width / 2, 430, 240, c.water, {glow: true, opacity: .55}),
@@ -413,7 +454,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   const scene = {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed,
     background: '#070617', bindings, ...(made.materials ? {materials: made.materials} : {}),
     direction: {look, quality: 'draft', haze: 0, lens: {bloom: .3, vignette: .25}},
-    layers: [sky, stage, ...(drift.length ? [{space: '2d', blur: 6, nodes: drift}] : []), words]}};
+    layers: [sky, stage, ...(drift.length && !paintedSky ? [{space: '2d', blur: 6, nodes: drift}] : []), words]}};
   return {concept, keyword, scene: validateScene(scene), made: record};
 }
 
@@ -438,7 +479,7 @@ export function clauses({words, seconds}) {
   return list.map((c, i) => ({text: c.map(w => w.text).join(' ').slice(0, 200), at: starts[i], to: starts[i + 1] ?? end, words: c.map(w => Math.max(starts[i], Math.round(w.from * 30)))}));
 }
 
-export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null} = {}) {
+export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null, series = null} = {}) {
   const clocks = speech && clauses(speech), parts = clocks ? clocks.map(c => c.text) : split(text), seconds = clocks ? clocks.map(c => (c.to - c.at) / 30) : durations(parts);
   if (parts.length > room) throw Error('Lini masa maksimal 32 klip.');
   // "Hari 3" in the narration sets the counter. Without any, each sentence is a day.
@@ -448,9 +489,10 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   const days = parts.map((_, i) => told.some(Boolean) ? today = told[i] || today : from + i + 1);
   // The cosmic style without a cast keeps its own pictures for every topic.
   const cosmicOnly = style === 'kosmik' && !cast.length && format === 'none';
-  const steps = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(parts, cast, {voiceover: !!clocks});
+  const steps = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(parts, cast, {voiceover: !!clocks || !!styleOf(style).matte});
   if (!cosmicOnly) for (const [i, step] of steps.entries()) {
     if (style === 'kosmik' && step.place === 'park') step.place = 'space';
+    if (styleOf(style).matte && step.actors.some(isBear) && !painted.has(step.place)) step.place = 'water';
     if (understand(parts[i]).concept === 'brand' && parts[i].split(/\s+/).length < 3) { step.actors = []; step.place = 'orbit'; }
     else if (clocks && subject(parts[i], step) === 'number') step.actors = [];
     if (!step.actors.length && understand(parts[i]).concept === 'character') step.actors = [{...persona('boy'), action: 'wave'}];
@@ -460,12 +502,15 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
       step.place = concept === 'brand' ? 'orbit' : cosmic.has(concept) ? step.place === 'orbit' ? 'orbit' : 'space' : {forest: 'forest', city: 'city', mountain: 'mountain', ocean: 'beach'}[concept] ?? step.place;
     }
   }
-  const list = shoot(parts, steps, seconds, {room, clocks, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : subject});
+  // Between two subjects the last one stays in view, seen from elsewhere.
+  let held = null;
+  const inView = (sentence, step) => { const topic = subject(sentence, step); if (!styleOf(style).matte || step.actors?.length || topic === 'number' || topic === 'brand') return topic; if (topic && hasPlate(topic)) return held = topic; return painted.has(step.place) && held ? held : topic; };
+  const list = shoot(parts, steps, seconds, {room, clocks, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
   const scenes = list.map(({text: caption, sentence, via, frames, topic, ...step}, index) => {
     // Spare picture on both sides keeps moving through a transition.
     const length = Math.min(10, Math.ceil((frames + handle * 2) / 30)), inset = Math.min(handle, length * 30 - frames), {figure} = understand(parts[sentence]), join = joins.find(j => j.id === via);
     return {caption, frames, inset, seconds: length, dissolve: join.frames, ...(join.frames && via !== 'dissolve' ? {via} : {}),
-      ...compose(caption, {ratio, look, style, index: index ? from + index : from, seconds: length, seed: 101 + index, ...step, topic, ...(figure ? {figure} : {}), frames, inset,
+      ...compose(caption, {ratio, look, style, index: index ? from + index : from, seconds: length, seed: 101 + index, ...step, topic, ...(series ? {series} : {}), ...(figure ? {figure} : {}), frames, inset,
         ...(format === 'none' ? {} : {format, day: days[sentence]}), step: from + sentence + 1, steps: from + parts.length})};
   });
   const title = parts[0].replace(/[.!?…]+$/, '').slice(0, 56);

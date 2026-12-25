@@ -2,7 +2,10 @@
 
 ## Unreleased
 
-- Add nineteen studio styles, 49 reusable characters with 29 actions and 20 places, 41 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
+- Add matte layers: galaxies, nebulae, stars, planets, black holes, cells, water, moss, a water bear and a spacecraft painted per pixel with height, light, depth of field, bloom and film grading. Scenes choose from built-in plates and cannot supply shaders.
+- Add relief to 2D layers, which gives any flat drawing volume, a rim light and a cast shadow.
+- Add the Sinematik 2.5D style with scientific lettering, a series identity and a closing card. Space subjects in Kosmik and the 3D styles are repainted.
+- Add twenty studio styles, 49 reusable characters with 29 actions and 21 places, 43 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
 - Film studio stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
 - Give studio characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, lighting and colour that follow the feeling, and fourteen smoother transitions that keep both shots moving.
 - Add generated sound to the studio: a score, the air of each place, effects in time with the picture, and an optional wordless voice.

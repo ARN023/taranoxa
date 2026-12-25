@@ -34,6 +34,8 @@ function colour(mood, heat, style, night) {
 // Where light falls on the cast, and what colour its shadow side takes.
 function lighting(L, {time, angle, zoom, mood, shot, style}) {
   if (!style.depth && !style.cel) return {};
+  if (style.relief) return {relief: {depth: Math.min(46, Math.max(5, Math.round(zoom * 8.5 * (style.thin ?? 1)))), side: L.room ? angle % 2 ? -1 : 1 : L.s.night ? -1 : 1, key: L.room ? '#ffe9c8' : {pagi: '#ffe6bd', siang: '#fff4dc', sore: '#ffc07a', malam: '#c4d4ff'}[time],
+    rim: L.s.night ? '#7fa8ff' : time === 'sore' ? '#ff8a5a' : '#9fd4ee', shadow: L.s.night ? '#2c3a6e' : L.room ? '#5d5470' : time === 'sore' ? '#5a3a5c' : '#4a5a86', gloss: style.gloss ?? .3, cast: .5}};
   const key = L.room ? '#ffe6c0' : {pagi: '#ffe0b0', siang: '#fff2cf', sore: '#ffb46a', malam: '#a9c0ff'}[time], shadow = L.s.night ? '#46548f' : L.room ? '#93809f' : time === 'sore' ? '#80507c' : '#8a92c4';
   const strong = shot === 'back' ? 1 : ['scared', 'angry', 'sad'].includes(mood) ? .95 : .8;
   return {shade: {side: L.room ? angle % 2 ? -1 : 1 : L.s.night ? -1 : 1, size: Math.min(46, Math.max(5, Math.round(zoom * 9.5))), light: key, shadow, strength: strong, ...(style.cel ? {hard: true} : {})}};
@@ -119,14 +121,15 @@ export function film2d({place, look, time, weather, style, shot, move, angle, ac
       ...(mid.length ? [plane([...finish(mid, .5), ...(L.room || L.void ? [] : faded(style.finish([floorOf(3)], 'scenery'), .4))], .62, {lift: -horizon})] : [])].filter(n => !n.children || n.children[0].children[0].children.length);
     const stage = [...(L.void ? [] : [plane([...style.finish([floorOf(-horizon), ...(L.room ? [rect(-6000, -horizon - 9, 12000, 13, blend(L.room, '#5a3b26', .5))] : [])], 'scenery'), ...(style.grid ? lattice(horizon) : [])], 1, {flow: false, offset: 0})]),
       ...(ground.length ? [plane(finish(ground), 1, {lift: horizon > 200 ? -150 : 0})] : []), ...(set.length ? [plane(finish(set), 1, {lift: -Math.min(26, horizon * .4)})] : [])];
-    return [...back, ...stage];
+    return style.relief ? {back, stage} : [...back, ...stage];
   };
   const thinned = () => {
   const limit = (style.wrap ? 620 : 970) - reserve - count(weatherOf(weather)) - count(cast) - count(near) - count(front) - count(rays);
+  const size_ = s => count(Array.isArray(s) ? s : [...s.back, ...s.stage]);
   let scene = build();
   // Busy places in styles that outline everything are thinned evenly, never cut off.
   for (const thin of [() => { ground = ground.filter((_, i) => i % 2 === 0); }, () => { far = far.filter((_, i) => i % 2 === 0); }, () => { ground = []; }, () => { mid = mid.filter((p, i) => i % 2 === 0 || p.half > 1000); }, () => { set = set.filter((p, i) => i % 2 === 0 || p.half > 1000); }, () => { far = []; }, () => { set = []; }]) {
-    if (count(scene) <= limit) break;
+    if (size_(scene) <= limit) break;
     thin(); scene = build();
   }
   return scene;
@@ -163,8 +166,14 @@ export function film2d({place, look, time, weather, style, shot, move, angle, ac
     front.push(...(style.wrap ? list => list : list => style.finish(list, 'scenery'))(kept.map(p => group([p.node], {x: add(640 + (p.edge ? Math.sign(p.x) * spread : 0), sub(mul(1.6, M.dx), flows && !p.edge ? mul(flows * 1.4, lt) : 0)), y: 726}))));
   }
   const pixel = style.pixel ? {pixel: style.pixel} : {}, layers = [];
-  layers.push({space: '2d', ...pixel, ...(soft ? {blur: soft} : {}), nodes: [...thinned(), ...rays]});
-  if (cast.length || near.length) layers.push({space: '2d', ...pixel, ...(picture ? {} : lighting(L, {time, angle, zoom: f.zoom, mood, shot, style})), nodes: [...cast, ...(style.depth ? [] : near)]});
+  const sheets = thinned();
+  if (style.relief) {
+    // The distance softens first. Props are raised from their outlines and cast shadows.
+    const {relief} = lighting(L, {time, angle, zoom: f.zoom, mood, shot, style});
+    layers.push({space: '2d', ...(soft || shot === 'wide' ? {blur: +Math.min(26, soft * 1.25 + 1.2).toFixed(1)} : {blur: 1.2}), nodes: sheets.back});
+    layers.push({space: '2d', ...(soft ? {blur: soft} : {}), relief: {...relief, depth: +Math.max(4, relief.depth * .62).toFixed(1), gloss: +((style.gloss ?? .3) * .4).toFixed(2), cast: .38}, nodes: [...sheets.stage, ...rays]});
+  } else layers.push({space: '2d', ...pixel, ...(soft ? {blur: soft} : {}), nodes: [...sheets, ...rays]});
+  if (cast.length || near.length) layers.push({space: '2d', ...pixel, ...(picture && !style.relief ? {} : lighting(L, {time, angle, zoom: picture ? 2 : f.zoom, mood, shot, style})), nodes: [...cast, ...(style.depth ? [] : near)]});
   if (front.length) layers.push({space: '2d', ...pixel, ...(style.depth ? {blur: shot === 'ots' ? 5 : 7} : {}), nodes: front});
   layers.push(...colour(mood, heat, style, L.s.night), {space: '2d', nodes: [...(style.depth ? near : []), ...weatherOf(weather), ...grade(L, heat, style)]});
   return {layers: layers.filter(l => l.nodes.length)};
@@ -210,6 +219,7 @@ function world(place, L, {mass, block}) {
     castle: () => { const stone = blend('#b7aecb', '#2a2648', s.night ? .5 : 0); for (const [x, z, ry] of [[0, -7, 0], [-9, 0, tau / 4], [9, 0, -tau / 4], [0, 9, Math.PI]]) put(x, z, .2, group([box(0, 2.2, 0, 18, 4.4, .8, stone), {type: 'box', repeat: 15, x: add(-8.4, mul('i', 1.2)), y: 4.7, w: .6, h: .6, d: .8, color: stone}, box(0, 1.4, .44, 1.9, 2.8, .1, '#5a3c2c'), ...[-3.4, 3.4].flatMap(q => [box(q, 2.6, .45, .9, 2, .05, q < 0 ? '#b03a56' : '#3f5fae'), box(q, 2.7, .5, .3, .3, .04, '#ffd75e')])], {ry})); for (const [x, z] of [[-9, -7], [9, -7], [-9, 9], [9, 9]]) put(x, z, 1.4, block ? box(0, 3.4, 0, 2.6, 6.8, 2.6, stone) : {type: 'cylinder', y: 3.4, radius: 1.4, top: 1.4, height: 6.8, color: stone, roughness: .95}, cone(7.7, 1.9, 2.2, '#c4506a')); for (const x of [-2.2, 2.2]) put(x, -2.2, .5, fire); put(0, -1, .1, box(0, .02, 0, 2.2, .03, 14, '#a3283d')); },
     orbit: () => { put(0, -30, 1, {type: 'sphere', radius: 19, y: -19.5, color: '#ffffff', material: 'globe', rx: .5, ry: mul('t', .02)}, {type: 'sphere', radius: 19.5, y: -19.5, color: '#7fc4ff', opacity: .13, roughness: 1, unlit: true}, {type: 'sphere', radius: 20.1, y: -19.5, color: '#7fc4ff', opacity: .07, roughness: 1, unlit: true});
       put(-3.6, -5.4, 1.4, group([{type: 'cylinder', y: 0, height: 1.5, radius: .62, color: '#dfe4ec', roughness: .35}, {type: 'cone', y: 1.05, radius: .62, height: .7, color: '#b9c2d0', roughness: .35}, {type: 'cylinder', y: -.85, height: .24, radius: .5, top: .62, color: '#8a93a5'}, ...[-1, 1].flatMap(q => [box(q * 1.05, 0, 0, .9, .06, .08, '#aab4c4'), box(q * 2.2, 0, 0, 1.6, .95, .05, '#2f5fb0', {emissive: '#0d2350'}), ...[-.5, 0, .5].map(v => box(q * 2.2 + v, 0, .035, .03, .95, .03, '#9fc4ff'))]), mass(0, .3, .6, .4, .4, .14, '#7fd0ff')], {y: add(3.4, mul(.12, ['sin', mul('t', .6)])), rz: .28, ry: .5})); },
+    water: () => { for (let i = 0; i < 26; i++) { const a = i * 2.4, d = 2 + roll(i) * 6, q = .05 + roll(i + 9) * .16; put(Math.sin(a) * d, Math.cos(a) * d - 2, .1, mass(0, add(roll(i + 4) * 5 - .5, mul(.12, ['sin', add(mul('t', .8), i)])), 0, q * 2, q * 2, q * 2, '#9fe8e0', {opacity: .5, roughness: .05})); } },
     lab: () => { put(0, -3.2, 1.6, box(0, .5, 0, 5.4, 1, .9, '#e8eef4'), box(0, 1.03, 0, 5.5, .07, 1, '#9fb4c6'), ...[-1.9, -1.45, -1].map((x, i) => group([{type: 'cone', y: .2, radius: .17, height: .4, color: ['#5fd0c0', '#ffb05a', '#9a8aff'][i], roughness: .1, opacity: .85}, {type: 'cylinder', y: .44, height: .16, radius: .05, color: '#dff2fb'}], {x, y: 1.06})), group([box(0, .05, 0, .5, .1, .42, '#3b4256'), box(-.14, .4, 0, .1, .7, .12, '#4a5570'), {type: 'cylinder', x: .06, y: .66, height: .5, radius: .075, color: '#dfe4ec', rz: -.35}, box(.08, .26, 0, .3, .05, .3, '#6a7690')], {x: 1.1, y: 1.06}), box(2.05, 1.5, -.1, .95, .7, .07, '#26304a'), box(2.05, 1.5, -.055, .85, .6, .03, '#5fe0d0', {emissive: '#1c7a72'}));
       put(-3.4, .4, .7, box(0, 1.3, 0, .6, 2.6, 2, '#dfe7ee'), ...[0, 1, 2].flatMap(j => [0, 1, 2].map(q => mass(.2, .55 + j * .75, -.6 + q * .55, .3, .4, .3, ['#5fd0c0', '#ffb05a', '#9a8aff', '#ff8fa8'][(j + q) % 4], {opacity: .9})))); put(3.4, 1, .6, {type: 'cylinder', y: .9, radius: .5, height: 1.8, color: '#9fe8dc', opacity: .4, roughness: .08}, {type: 'cylinder', y: .1, radius: .56, height: .2, color: '#4a5570'}, {type: 'cylinder', y: 1.9, radius: .56, height: .2, color: '#4a5570'}, ...[0, 1, 2, 3].map(i => mass(0, add(.3, ['mod', add(mul('t', .35), i * .37), 1.4]), 0, .09, .09, .09, '#ffffff', {x: Math.sin(i * 2) * .2}))); },
     moss: () => { const frond = i => { const h = 2.4 + roll(i) * 3.4, c = blend(['#4f9a4a', '#6fb04c', '#3f8a55'][i % 3], s.ground, .12), sway_ = mul(.03, ['sin', add(mul('t', .8), i)]); return group([{type: 'cylinder', y: h / 2, height: h, radius: .09, top: .05, color: blend(c, '#5a3b26', .3), roughness: .8}, ...Array.from({length: 9}, (_, j) => group([mass(.3, .1, 0, .72, .16, .26, blend(c, '#ffffff', j * .025), {rz: .55})], {y: h * (.12 + j * .1), ry: j * 2.4})), mass(0, h + .05, 0, .3, .5, .3, blend(c, '#ffffff', .25))], {rz: sway_}); };

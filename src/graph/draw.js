@@ -2,6 +2,8 @@ import {drawPlane} from './canvas.js';
 import {drawWorld} from './three.js';
 import {sampleGraph} from './sample.js';
 import {loadModel} from './load-model.js';
+import {drawMatte} from './matte/render.js';
+import {drawRelief} from './matte/relief.js';
 
 const resources=new Map();
 
@@ -20,7 +22,7 @@ export async function installResource(hash,kind,base64) {
 
 // Trusted browser hosts can supply a different backend for either layer space.
 export function createGraphRenderer(overrides=new Map()) {
-  const renderers=new Map([['2d',drawPlane],['3d',drawWorld]]);
+  const renderers=new Map([['2d',drawPlane],['3d',drawWorld],['matte',drawMatte]]);
   for (const [key,draw] of overrides) {
     if (!renderers.has(key)||typeof draw!=='function') throw new Error('Invalid renderer');
     renderers.set(key,draw);
@@ -34,7 +36,7 @@ export function createGraphRenderer(overrides=new Map()) {
     for (const [index,layer] of layers.entries()) {
       const paint=renderers.get(layer.space);
       // Light falls on a drawing first. Then it is blocked or defocused, then blended.
-      const lit=layer.shade?(target,...args)=>model(target,layer.shade,sheet=>paint(sheet,...args)):paint;
+      const lit=layer.shade?(target,...args)=>model(target,layer.shade,sheet=>paint(sheet,...args)):layer.relief?(target,...args)=>drawRelief(target,layer.relief,sheet=>paint(sheet,...args)):paint;
       const shaped=layer.pixel?(target,...args)=>blocks(target,layer.pixel,sheet=>lit(sheet,...args)):layer.blur>.2?(target,...args)=>soften(target,layer.blur,sheet=>lit(sheet,...args),layer.space==='2d'):lit;
       const render=layer.mix?(target,...args)=>blend(target,layer.mix,sheet=>shaped(sheet,...args),layer.nodes?.length===1&&!layer.nodes[0].children&&shaped===paint):shaped;
       const shutter=layer.camera?.shutter;

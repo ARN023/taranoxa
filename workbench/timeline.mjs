@@ -52,7 +52,13 @@ export function readClips(value) {
 export function restyle(item, {lens, ease}) {
   const scene = structuredClone(item.scene);
   if (!scene.graph) throw Error('Adegan ini tidak mendukung pengaturan tersebut.');
-  if (lens !== undefined) {
+  const matte = scene.graph.layers.find(l => l.space === 'matte');
+  if (lens !== undefined && matte) {
+    const chosen = lens === null ? {} : artDirection({lens}).lens, grade = {...matte.grade}, view = {...matte.view};
+    for (const key of ['bloom', 'grain', 'vignette', 'saturation', 'contrast', 'warmth']) { delete grade[key]; if (chosen[key] !== undefined) grade[key] = key === 'bloom' ? +(chosen.bloom * 1.2).toFixed(3) : key === 'contrast' ? Math.max(.6, chosen.contrast) : chosen[key]; }
+    delete view.aperture; if (chosen.focus) view.aperture = +(chosen.focus * .9).toFixed(3);
+    matte.grade = grade; matte.view = view;
+  } else if (lens !== undefined) {
     if (lens === null) delete scene.graph.direction?.lens;
     else {
       scene.graph.direction ??= artDirection({haze: 0, quality: 'draft'});
@@ -74,8 +80,9 @@ const sorted = value => value && Object.entries(value).sort(([a], [b]) => a < b 
 // Draw a narrated scene again. Its words, length, lens and entrance carry over.
 export function recast(item, made, change) {
   const {graph, params} = item.scene;
-  const spoken = graph.layers.flatMap(l => l.nodes).findLast(n => n.type === 'text' && n.reveal !== undefined);
-  const next = compose(spoken?.text ?? '', {...made, ...change, seconds: params.seconds, frames: Math.min(made.frames ?? params.seconds * 30, params.seconds * 30 - (made.inset ?? 0))});
+  // A caption may be split into phrases that take turns. Together they are the line.
+  const spoken = graph.layers.flatMap(l => l.nodes).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' ');
+  const next = compose(spoken, {...made, ...change, seconds: params.seconds, frames: Math.min(made.frames ?? params.seconds * 30, params.seconds * 30 - (made.inset ?? 0))});
   const scene = structuredClone(next.scene), old = graph.bindings?.find(([name]) => name === 'enter')?.[1];
   const lens = graph.direction?.lens, enter = scene.graph.bindings.find(([name]) => name === 'enter')?.[1];
   if (old?.ease && enter) enter.ease = old.ease;

@@ -17,7 +17,8 @@ function outline(g,v,text,x,y){
 // Fit the complete phrase first so sequential reveals never move earlier words.
 function typeset(g,v){
   if(v.color==='none')return;
-  const face={serif:'Georgia,serif',sans:'Arial,sans-serif',mono:'monospace'}[v.family??'sans'];
+  const face={serif:'Georgia,serif',sans:'Arial,sans-serif',mono:'monospace',grotesk:'"Plus Jakarta Sans",Arial,sans-serif',plex:'"IBM Plex Mono",monospace'}[v.family??'sans'];
+  if(v.track)g.letterSpacing=v.track+'px';
   let size=v.size??24,rows;
   const fit=v.fit??1280,limit=v.lines??6;
   const width=s=>g.measureText(s).width;
@@ -82,7 +83,7 @@ const brushes={
   },
   text(g,v) {
     if(v.plate)return subtitle(g,v);
-    if(v.fit||v.family||v.reveal!==undefined)return typeset(g,v);
+    if(v.fit||v.family||v.track||v.reveal!==undefined)return typeset(g,v);
     g.font=(v.weight??400)+' '+(v.size??24)+'px sans-serif';
     g.textAlign=v.align??'left';
     outline(g,v,v.text,0,0);

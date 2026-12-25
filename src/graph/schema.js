@@ -3,6 +3,7 @@ import {motionInfo,validateMotion} from './motion.js';
 import {validateRecipes} from './recipes.js';
 import {physicsSpec} from './physics-spec.js';
 import {artDirection} from './direction.js';
+import {gradeFields,plates,viewFields} from './matte/spec.js';
 
 export const graphLimit=131072;
 const hash=/^[a-f0-9]{64}$/;
@@ -13,7 +14,7 @@ const patterns=['weave','timber','fleck','checker','bark','pitted','mottled','br
 const paint='stroke lineWidth gradient';
 const mixes=['multiply','screen','overlay','soft-light','color','saturation'];
 const shapes={
-  nebula:'',rect:'w h corner '+paint, circle:'radius glow '+paint, text:'plate text size weight align family fit lines highlight accent reveal counter stroke lineWidth',
+  nebula:'',rect:'w h corner '+paint, circle:'radius glow '+paint, text:'plate text size weight align family fit lines highlight accent reveal counter stroke lineWidth track',
   path:'points closed '+paint, particles:'count w h radius speed', image:'asset w h',
 };
 const solids={
@@ -30,7 +31,7 @@ export const registry={
     rig:'bones skins',model:'asset material clipTime',line3:'points',ambient:'intensity',point:'intensity',directional:'intensity shadow'},
 };
 const shared='id type x y sx sy rz opacity color repeat';
-export const numeric=new Set('counter reveal x y z rx ry rz sx sy sz tx ty tz fov span roll w h d radius height top tube opacity intensity metalness roughness lineWidth corner size speed'.split(' '));
+export const numeric=new Set('counter reveal track x y z rx ry rz sx sy sz tx ty tz fov span roll w h d radius height top tube opacity intensity metalness roughness lineWidth corner size speed'.split(' '));
 numeric.add('clipTime');
 const flags=['unlit','wireframe','glow','closed','shadow','foliage','terrain'];
 const camera='type x y z tx ty tz fov span roll shutter';
@@ -46,8 +47,12 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
   layerBlur:'optional number or expression 0..40 on a layer. Softens that layer by this many plane units, for depth or a focus pull',
   layerShade:'optional {side -1|1, size, light, shadow, strength, hard}. Models the drawn silhouette with a lit rim and a soft shadow side',
   layerMix:'optional blend mode for a whole layer: '+mixes.join(', '),
+  layerRelief:'optional {depth, side -1|1, key, rim, shadow, gloss, cast} on a 2D layer. Raises the drawing from its own outline, lights it and lets it cast a shadow',
+  matte:{about:'space matte paints subjects per pixel. view moves the camera through depth, grade develops the picture. Fields take numbers or expressions',
+    plates:Object.fromEntries(Object.entries(plates).map(([k,p])=>[k,p.about])),fields:Object.fromEntries(Object.entries(plates).map(([k,p])=>[k,Object.keys(p.fields).join(' ')])),
+    view:Object.keys(viewFields),grade:Object.keys(gradeFields),kinds:plates.planet.kinds,limit:'16 plates in one matte layer, one matte layer in a scene'},
   units:'2D pixels from top left, world Y up, XYZ radians, camera fov degrees',
-  limits:{bytes:graphLimit,nodes:1000,assets:4,layers:8,lights:8,points:4096,repeat:256}};
+  limits:{bytes:graphLimit,nodes:1000,assets:4,layers:10,lights:8,points:4096,repeat:256}};
 
 function expect(ok,message) {
   if (!ok) throw new Error('Graph: '+message);
@@ -268,7 +273,7 @@ export function validateGraph(input) {
         expect(typeof node.text==='string' && node.text.length<=240,'invalid label');
         for (const [,key] of node.text.matchAll(/\{(\w+)\}/g)) expect(variables.has(key),'unknown text variable '+key);
         if (node.align!==undefined) expect(['left','center','right'].includes(node.align),'align');
-        if(node.family!==undefined)expect(['sans','serif','mono'].includes(node.family),'font family');
+        if(node.family!==undefined)expect(['sans','serif','mono','grotesk','plex'].includes(node.family),'font family');
         if(node.fit!==undefined)integer(node.fit,12,2560);
         if(node.lines!==undefined)integer(node.lines,1,6);
         if(node.highlight!==undefined)expect(typeof node.highlight==='string'&&node.highlight.length<=60,'keyword');
@@ -313,10 +318,43 @@ export function validateGraph(input) {
       expect(lights<=8 && points<=4096 && particles<=5000 && cost<=400000,'resource budget exceeded');
     }
   }
-  expect(Array.isArray(graph.layers)&&graph.layers.length>=1&&graph.layers.length<=8,'layers');
+  expect(Array.isArray(graph.layers)&&graph.layers.length>=1&&graph.layers.length<=10,'layers');
+  let mattes=0;
   for (const layer of graph.layers) {
-    object(layer,layer.space==='3d'?['space','camera','nodes','pixel','blur','shade','mix']:['space','nodes','pixel','blur','shade','mix'],'layer');
+    if (layer.space==='matte') {
+      object(layer,['space','view','grade','nodes','mix'],'layer');
+      expect(++mattes<=1,'one matte layer');
+      if (layer.mix!==undefined) expect(mixes.includes(layer.mix),'blend mode');
+      const numbers=(given,fields,label)=>{
+        object(given,Object.keys(fields),label);
+        for (const [key,value] of Object.entries(given)) {
+          if (typeof value==='number') expect(value>=fields[key].lo&&value<=fields[key].hi,label+' '+key+' range');
+          expr(value,1,globals);
+        }
+      };
+      numbers(layer.view??{},viewFields,'view');numbers(layer.grade??{},gradeFields,'grade');
+      expect(Array.isArray(layer.nodes)&&layer.nodes.length>=1&&layer.nodes.length<=16,'1 to 16 plates');
+      for (const node of layer.nodes) {
+        object(node,null,'plate');
+        const {type,id,kind,color:a,accent,warm,glow,...fields}=node;
+        expect(typeof type==='string'&&Object.hasOwn(plates,type),'unsupported plate '+type);
+        const spec=plates[type];
+        expect(kind===undefined||spec.kinds?.includes(kind),'plate kind');
+        for (const [key,tint] of Object.entries({color:a,accent,warm,glow})) if (tint!==undefined) expect(Object.hasOwn(spec.colors,key)&&typeof tint==='string'&&color.test(tint),'plate colour '+key);
+        numbers(fields,spec.fields,type);
+        nodes++;
+      }
+      expect(nodes<=1000,'expanded node budget');
+      continue;
+    }
+    object(layer,layer.space==='3d'?['space','camera','nodes','pixel','blur','shade','mix']:['space','nodes','pixel','blur','shade','mix','relief'],'layer');
     expect(['2d','3d'].includes(layer.space),'coordinate space');
+    if (layer.relief!==undefined) {
+      const {relief}=layer;
+      object(relief,['depth','side','key','rim','shadow','gloss','cast'],'relief');
+      expect(bounded(relief.depth)>0&&relief.depth<=80&&[-1,1].includes(relief.side)&&[relief.key,relief.rim,relief.shadow].every(c=>typeof c==='string'&&color.test(c))&&
+        [relief.gloss,relief.cast].every(v=>v===undefined||bounded(v)>=0&&v<=1)&&!layer.pixel&&!layer.shade,'relief');
+    }
     if (layer.pixel!==undefined) integer(layer.pixel,2,40);
     if (layer.blur!==undefined) {expr(layer.blur,1,globals);expect(!layer.pixel,'choose pixel or blur');}
     if (layer.mix!==undefined) expect(mixes.includes(layer.mix),'blend mode');
@@ -376,6 +414,7 @@ export function describeGraph(scene) {
     for (const node of nodes) {
       caps.add(node.type);
       if(node.type==='text'&&node.stroke)caps.add('text-outline');
+      if(['grotesk','plex'].includes(node.family))caps.add('typeface');
       if(['annulus','shard'].includes(node.type))caps.add('studio-mesh');
       if(node.bake)caps.add('baked-motion');
       if(node.gradient?.stops.some(stop=>stop[1].length===9))caps.add('gradient-alpha');
@@ -400,6 +439,8 @@ export function describeGraph(scene) {
   }
   for (const layer of scene.graph?.layers??[]) {
     caps.add(layer.space);
+    if (layer.space==='matte') {for (const node of layer.nodes) caps.add('plate-'+node.type);continue}
+    if (layer.relief) caps.add('relief');
     if (layer.pixel) caps.add('pixel');
     if (layer.blur) caps.add('blur');
     if (layer.shade||layer.mix) caps.add('grading');

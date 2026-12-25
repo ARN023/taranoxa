@@ -53,10 +53,12 @@ try {
   // Lens and easing create new scene revisions that can be undone.
   await page.locator('#scrub').fill('20');
   await act('.tabs [data-arg="lens"]');
+  const grain = await page.locator('[data-lens="grain"]').inputValue();
+  assert.notEqual(grain, '0.18');
   await act('[data-act="preset"][data-arg="film"]');
   assert.equal(await page.locator('[data-lens="grain"]').inputValue(), '0.18');
   await act('[data-act="undo"]');
-  assert.equal(await page.locator('[data-lens="grain"]').inputValue(), '0');
+  assert.equal(await page.locator('[data-lens="grain"]').inputValue(), grain);
   assert.equal(await pixels(), first, 'undo restores the exact frame');
   await act('[data-act="redo"]');
   await act('.tabs [data-arg="motion"]');

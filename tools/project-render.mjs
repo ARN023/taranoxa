@@ -87,7 +87,7 @@ async function produce(plan, project, target, {frame, full = false, signal, onPr
     shots: plan.summary.shots.map(s => ({...s, soloDrawn: 0, soloHits: 0, overlapDrawn: 0, overlapHits: 0}))};
   await withCanvas(bundle, async (page, browser, open) => {
     report.browser = browser;
-    report.renderer = await rendererID(page, browser, bundle,graphs.some(s=>s.scene.graph.layers.some(l=>l.space==='3d')),size);
+    report.renderer = await rendererID(page, browser, bundle,graphs.some(s=>s.scene.graph.layers.some(l=>['3d','matte'].includes(l.space)||l.relief)),size);
     const cache = full ? null : new FrameCache(project,cacheMiB);
     const resources=new Map([...plan.assets].map(([hash,{bytes}])=>[hash,bytes]));
     const pages=[page];
