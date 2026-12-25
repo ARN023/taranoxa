@@ -10,6 +10,7 @@
 - Give characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, and lighting and colour that follow the feeling.
 - Add the Sinematik 2.5D style with scientific lettering, a series identity and a closing card. Space subjects in Kosmik and the 3D styles are repainted.
 - Add the Di kota ini style, format and town, with six original stories built on one strange rule, a locked camera and large words that light up. The words of a clip are edited as one line.
+- Rebuild block figures as soft plastic toys with drawn faces, hair with volume and a skirt. Furnish the classroom, living room and kitchen, and let a story lift everything in a room and drop it again.
 
 ### Transitions
 
@@ -27,6 +28,7 @@
 
 - Add matte layers: galaxies, nebulae, stars, planets, black holes, cells, water, moss, a water bear and a spacecraft painted per pixel with height, light, depth of field, bloom and film grading. Scenes choose from built-in plates and cannot supply shaders.
 - Add relief to 2D layers, which gives any flat drawing volume, a rim light and a cast shadow.
+- Add rounded boxes, drawings on 3D surfaces, sky and floor light, softer shadows and contact shade. A scene may hold 1600 expanded nodes.
 - Add `overlay` to 2D graph layers for lettering that stays with the frame.
 - Add shade, mix, pixel size and animated blur to graph layers, outlined text, roll to cameras, and named transitions between project shots.
 - Add optional art.lens effects for 3D worlds: supersampling, depth of field, bloom, grade, vignette and grain, with clean, soft and film presets. Scenes without a lens render as before.

@@ -18,7 +18,7 @@ const shapes={
   path:'points closed '+paint, particles:'count w h radius speed', image:'asset w h',
 };
 const solids={
-  sphere:'radius',box:'w h d',cylinder:'height radius top',cone:'height radius foliage',
+  sphere:'radius',box:'w h d round',panel:'w h art pixels',cylinder:'height radius top',cone:'height radius foliage',
   annulus:'radius top',shard:'radius',torus:'radius tube',icosahedron:'radius',surface:'points columns grid terrain cel',
 };
 
@@ -28,10 +28,10 @@ export const registry={
   '2d':{group:'children',use:'component',...shapes},
   '3d':{group:'children bake',use:'component',
     ...Object.fromEntries(Object.entries(solids).map(([k,v])=>[k,v+' '+mesh])),
-    rig:'bones skins',model:'asset material clipTime',line3:'points',ambient:'intensity',point:'intensity',directional:'intensity shadow'},
+    rig:'bones skins',model:'asset material clipTime',line3:'points',ambient:'intensity ground',point:'intensity',directional:'intensity shadow softness'},
 };
 const shared='id type x y sx sy rz opacity color repeat';
-export const numeric=new Set('counter reveal track x y z rx ry rz sx sy sz tx ty tz fov span roll w h d radius height top tube opacity intensity metalness roughness lineWidth corner size speed'.split(' '));
+export const numeric=new Set('counter reveal track x y z rx ry rz sx sy sz tx ty tz fov span roll w h d radius height top tube opacity intensity metalness roughness lineWidth corner size speed round softness'.split(' '));
 numeric.add('clipTime');
 const flags=['unlit','wireframe','glow','closed','shadow','foliage','terrain'];
 const camera='type x y z tx ty tz fov span roll shutter';
@@ -43,6 +43,9 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
   expressions:{time:'t in seconds including optional graph.startFrame offset, u in [0,1] local to shot',repeat:'i index, n count, rand seeded fraction',
     grid:'a column and b row in [0,1]',example:['*',5,['sin','t']],keys:{keys:[[0,0],[1,10]],ease:'smooth'}},
   controls:'graph.controls maps each numeric parameter name to [minimum,maximum,sliderStep]',
+  boxRound:'optional radius for the edges of a box, in world units',
+  panel:'a flat drawing in the world, facing +z. art is a list of 2D nodes on a sheet pixels wide with its origin at the top left, for faces, signs and patterns. At most 64',
+  ambientGround:'optional colour of the light that comes back from the floor. color is then the sky',
   layerPixel:'optional integer 2..40 on a layer. Draws that layer as square blocks of this many plane units',
   layerBlur:'optional number or expression 0..40 on a layer. Softens that layer by this many plane units, for depth or a focus pull',
   layerShade:'optional {side -1|1, size, light, shadow, strength, hard}. Models the drawn silhouette with a lit rim and a soft shadow side',
@@ -53,7 +56,7 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
     plates:Object.fromEntries(Object.entries(plates).map(([k,p])=>[k,p.about])),fields:Object.fromEntries(Object.entries(plates).map(([k,p])=>[k,Object.keys(p.fields).join(' ')])),
     view:Object.keys(viewFields),grade:Object.keys(gradeFields),kinds:plates.planet.kinds,limit:'16 plates in one matte layer, one matte layer in a scene'},
   units:'2D pixels from top left, world Y up, XYZ radians, camera fov degrees',
-  limits:{bytes:graphLimit,nodes:1000,assets:4,layers:10,lights:8,points:4096,repeat:256}};
+  limits:{bytes:graphLimit,nodes:1600,assets:4,layers:10,lights:8,points:4096,repeat:256}};
 
 function expect(ok,message) {
   if (!ok) throw new Error('Graph: '+message);
@@ -170,6 +173,7 @@ export function validateGraph(input) {
     finishes.add(key);
   }
   let joints=0,segments=0,rigs=0,shadows=0;
+  let panels=0,texels=0;
   let portraits=0,skies=0,nodes=0,lights=0,points=0,particles=0,cost=0,textBytes=0;
   function expr(value,k=1,scope=variables) {
     cost+=k*checkExpression(value,scope);
@@ -186,11 +190,11 @@ export function validateGraph(input) {
       integer(repeat,1,256);
       const k=weight*repeat;
       nodes+=k;
-      expect(nodes<=1000,'expanded node budget');
+      expect(nodes<=1600,'expanded node budget');
       for (const [key,value] of Object.entries(node)) {
         if (numeric.has(key)) expr(value,k);
         if (flags.includes(key)) expect(typeof value==='boolean','boolean '+key);
-        if (['stroke','emissive','color'].includes(key)) expect(typeof value==='string' &&
+        if (['stroke','emissive','color','ground'].includes(key)) expect(typeof value==='string' &&
           (color.test(value)||(space==='2d'&&key==='color'&&value==='none')),'expected #rrggbb');
       }
       if(node.cel!==undefined){
@@ -213,6 +217,13 @@ export function validateGraph(input) {
         }
       }
       if (type==='group') visit(node.children,space,k,depth+1);
+      if (type==='panel') {
+        integer(node.pixels??256,16,1024);
+        texels+=k*(node.pixels??256)**2;
+        expect((panels+=k)<=64&&texels<=2**24,'drawings on surfaces');
+        expect(depth<12,'drawing depth');
+        visit(node.art,'2d',k,depth+1);
+      }
       if (node.material!==undefined) finish(node.material);
       if (type==='rig') {
         const {bones,skins}=node;
@@ -345,7 +356,7 @@ export function validateGraph(input) {
         numbers(fields,spec.fields,type);
         nodes++;
       }
-      expect(nodes<=1000,'expanded node budget');
+      expect(nodes<=1600,'expanded node budget');
       continue;
     }
     object(layer,layer.space==='3d'?['space','camera','nodes','pixel','blur','shade','mix']:['space','nodes','pixel','blur','shade','mix','relief','overlay'],'layer');

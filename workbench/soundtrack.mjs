@@ -178,6 +178,8 @@ export async function soundtrack(clips, {hz = 48000, music = true, ambience = tr
     const chime = (at, gain, f) => play(at, 1.3, gain, .3, .7, t => (Math.sin(tau * f * t) + .4 * Math.sin(tau * f * 2.76 * t) * Math.exp(-t * 5)) * Math.exp(-t * 3.4));
     for (const [n, c] of clips.entries()) {
       const m = made(c), at = second(c.start), length = second(c.length), text = (c.text ?? '').toLowerCase(), actor = m.actors?.[0], place = placeOf(c), pace = paceOf(moodOf(c)), near = {close: .7, eyes: .4, wide: .5, high: .6, insert: .3}[m.shot] ?? 1;
+      if (m.event?.part === 'start') { whoosh(at + .1, Math.min(1.8, length), .4, 140, 1300); for (let i = 0; i < 6; i++) chime(at + .25 + i * .17, .012, 520 * 1.19 ** i); }
+      if (m.event?.part === 'end') for (let i = 0; i < 11; i++) { const h = hash('land' + n + i); knock(at + .42 + h * .75 + (i % 3) * .05, .34 - i * .016, 80 + h * 260, 20 + h * 26); if (i < 2) thump(at + .46 + i * .3, .6 - i * .25, 46); }
       // Hard breathing, as in training videos.
       const said = text.split(/\s+/).filter(Boolean), talk = Math.min(length * .8, said.length / 3.4);
       said.forEach((word, i) => { if (/^h[ua]s+[!.,]*$/.test(word)) whoosh(at + .04 + i / said.length * talk, .24, .5, 420, 1250); });

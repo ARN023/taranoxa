@@ -119,8 +119,8 @@ function ears(look, r) {
 }
 // One face for every feeling. Lids, brows, gaze and mouth are numbers, so they can
 // change during a shot and mix with each other.
-function face(look, p, r, ink) {
-  const y = -r * .02, gap = r * .37, shift = r * .15, F = p.face, nodes = [], big = !!look.bigEyes, screen = !!look.robot;
+function face(look, p, r, ink, shift = r * .15) {
+  const y = -r * .02, gap = r * .37, F = p.face, nodes = [], big = !!look.bigEyes, screen = !!look.robot;
   if (look.muzzle) nodes.push(...(look.snout ? [oval(shift, r * .57, r * .47, r * .43, blend(look.muzzle, look.hair, .42)), oval(shift, r * .53, r * .42, r * .37, look.muzzle), ...[-1, 1].map(k => line([[-r * .5 * k - r * .28, -r * .72], [-r * .5 * k, -r * .84, -r * .5 * k + r * .1, -r * .84, -r * .5 * k + r * .28, -r * .74]], blend(look.skin, look.hair, .35), r * .05))] : [oval(shift, r * .42, r * .52, r * .38, look.muzzle), oval(shift, r * .24, r * .13, r * .09, ink)]));
   if (look.mask) nodes.push(rect(shift - r * .84, -r * .34, r * 1.68, r * .62, look.mask, {corner: r * .28}));
   if (!num(F.blush) || F.blush > .15) if (!screen && !look.skull && !p.plain) for (const k of [-1, 1]) nodes.push(oval(shift + k * r * .6, r * .32, r * .17, r * .1, '#ff6f7d', {opacity: between(mul(.42, F.blush), 0, .5)}));
@@ -274,22 +274,24 @@ const box = (x, y, z, w, h, d, color, more = {}) => ({type: 'box', x, y, z, w, h
 const blob = (x, y, z, w, h, d, color, more = {}) => ({type: 'sphere', radius: .5, x, y, z, sx: w, sy: h, sz: d, color, roughness: .95, ...more});
 export function tools(style) {
   const block = style.figure === 'box', rough = style.rough ?? .95;
-  const mass = block ? (x, y, z, w, h, d, c, more) => box(x, y, z, w, h, d, c, {roughness: .8, ...more}) : (x, y, z, w, h, d, c, more) => blob(x, y, z, w, h, d, c, {roughness: rough, ...more});
+  const soft = (w, h, d, k = .24) => style.toy && [w, h, d].every(num) && Math.min(w, h, d) > .012 ? {round: +(Math.min(w, h, d) * k).toFixed(3)} : {}, matt = style.toy ? .46 : .8;
+  const mass = block ? (x, y, z, w, h, d, c, more) => box(x, y, z, w, h, d, c, {roughness: matt, ...soft(w, h, d), ...more}) : (x, y, z, w, h, d, c, more) => blob(x, y, z, w, h, d, c, {roughness: rough, ...more});
   // A segment hangs from the origin of its parent.
-  const segment = (length, width, color) => block ? [box(0, -length / 2, 0, width, length, width, color, {roughness: .8})]
+  const segment = (length, width, color) => block ? [box(0, -length / 2, 0, width, length, width, color, {roughness: matt, ...soft(width, length, width, .3)})]
     : [{type: 'cylinder', y: -length / 2, height: length, radius: width / 2, top: width / 2, color, roughness: rough}, mass(0, 0, 0, width, width, width, color), mass(0, -length, 0, width, width, width, color)];
   return {block, mass, segment};
 }
 function head3d(look, p, style, r) {
   const {block, mass} = tools(style), nodes = [], ink = look.robot ? '#7df3ff' : dark, w = r * 2, front = r * (block ? 1.01 : look.fruit === 'avocado' ? 1.06 : .93);
   const form = look.fruit && produce[look.fruit], lift = form ? r * (form.h - 1) : 0;
-  nodes.push(mass(0, lift, 0, w * (form?.w ?? 1), w * (form?.h ?? (block ? .95 : 1)), w, look.skin));
+  nodes.push(mass(0, lift, 0, w * (form?.w ?? 1), w * (form?.h ?? (block ? .95 : 1)), w, look.skin, style.toy ? {round: r * .42} : {}));
   if (form) nodes.push(...garnish(look, r, lift + r * form.h, form, mass, block));
   if (look.skull) nodes.push(mass(0, -r * .72, r * .22, w * .62, w * .42, w * .62, look.skin));
   const dot = (x, y, a, b, c, more = {}) => mass(x, y, front, a, b, .04, c, {unlit: true, ...more}), F = p.face;
   const plate = (y, a, b, c) => block ? dot(0, y, a, b, c) : mass(0, y, r * .8, a, b, r * .5, c);
   if (look.robot) nodes.push(plate(r * .06, w * .82, w * .56, '#1f2a3d'));
   if (look.mask) nodes.push(plate(r * .12, w * .94, w * .34, look.mask));
+  if (style.toy) return [...nodes, {type: 'panel', y: lift * .3, z: front + (look.robot || look.mask ? .03 : .004), w: w * .98, h: w * .98, pixels: 320, roughness: .5, art: [{type: 'group', x: 160, y: 160, children: face({...look, ...(look.fruit ? {hair: dark} : {})}, p, 150, look.robot ? '#7df3ff' : dark, 0)}]}, ...crown3d(look, p, style, r, {block, mass, w, front})];
   if (look.muzzle) nodes.push(mass(0, -r * .38, front, w * (look.snout ? .44 : .5), w * (look.snout ? .38 : .34), r * (look.snout ? .56 : .4), look.muzzle), ...(look.snout ? [] : [mass(0, -r * .2, front + r * .2, w * .12, w * .08, r * .14, dark)]));
   const big = look.bigEyes ? 1.25 : 1, z = front + .025, E = w * .115 * big, H = w * .15 * big;
   const wrap = (x, y, children) => {
@@ -324,10 +326,19 @@ function head3d(look, p, style, r) {
     if (!num(F.open) || F.open > .03) mouth.push(mass(0, mul(-r * .14 * (1 - O * .6), F.open), .01, w * .22 * wide, mul(w * (.24 + O * .1), between(F.open, .02, 1.2)), .045, deep, {unlit: true}), ...(F.grit || look.robot || O ? [] : [mass(0, sub(-r * .02, mul(r * .23, F.open)), .026, w * .12, mul(w * .08, between(F.open, .02, 1.2)), .03, '#e8707c', {unlit: true})]));
     nodes.push(look.robot && !block ? group(mouth, {y: y + r * .12, z: r * 1.04}) : look.muzzle ? group(mouth, {y: look.snout ? y + r * .1 : y, z: front + r * (look.snout ? .35 : .2)}) : look.beard ? group(mouth, {y, z: z + r * .12}) : wrap(0, y, mouth));
   }
+  return [...nodes, ...crown3d(look, p, style, r, {block, mass, w, front})];
+}
+// Hair, ears and hats sit on any kind of head.
+function crown3d(look, p, style, r, {block, mass, w, front}) {
+  const nodes = [];
   if (look.robot) nodes.push(mass(0, r * 1.25, 0, .04, r * .6, .04, look.hair), mass(0, r * 1.6, 0, .13, .13, .13, look.badge), mass(-r * 1.08, 0, 0, r * .2, r * .5, r * .5, look.hair), mass(r * 1.08, 0, 0, r * .2, r * .5, r * .5, look.hair));
   if (look.antenna) for (const s of [-1, 1]) nodes.push(mass(s * r * .5, r * 1.25, 0, .05, r * .7, .05, look.skin, {rz: -s * .3}), mass(s * r * .64, r * 1.62, 0, .14, .14, .14, look.antenna));
   const h = look.hair, top = block ? r * .98 : r * .62;
-  if (['short', 'spiky', 'long', 'tails', 'bun', 'mask'].includes(look.cut)) nodes.push(mass(0, block ? r * .88 : r * .42, -r * .12, w * 1.09, block ? w * .3 : w * .82, w * (block ? 1.18 : 1.02), h), mass(0, r * .1, -r * .62, w * 1.09, w * .95, w * .5, h));
+  if (style.toy && ['short', 'spiky', 'long', 'tails', 'bun'].includes(look.cut)) {
+    const lock = (x, y, z, a, b, d, more = {}) => mass(x * r, y * r, z * r, a * r, b * r, d * r, more.light ? blend(h, '#ffffff', .07) : h, {round: +(Math.min(a, b, d) * r * .42).toFixed(3), ...(more.rz ? {rz: more.rz} : {})});
+    nodes.push(lock(0, .86, -.1, 2.2, .72, 2.2), lock(0, .12, -.86, 2.16, 1.8, .6), ...[-1, 1].map(s => lock(s * 1.03, .34, -.28, .26, 1.1, 1.2)),
+      ...(look.skirt || look.cut === 'long' ? [lock(-.5, .74, .98, 1.12, .46, .34, {rz: .2, light: true}), lock(.56, .76, .98, .98, .42, .34, {rz: -.24})] : [lock(-.66, .72, .98, .74, .5, .34, {rz: .16}), lock(.02, .8, 1.02, .82, .44, .34, {rz: -.1, light: true}), lock(.68, .74, .98, .7, .5, .34, {rz: -.2})]));
+  } else if (['short', 'spiky', 'long', 'tails', 'bun', 'mask'].includes(look.cut)) nodes.push(mass(0, block ? r * .88 : r * .42, -r * .12, w * 1.09, block ? w * .3 : w * .82, w * (block ? 1.18 : 1.02), h), mass(0, r * .1, -r * .62, w * 1.09, w * .95, w * .5, h));
   if (look.cut === 'mask') nodes.push(mass(0, -r * .55, r * .06, w * 1.07, w * .4, w * 1.05, h));
   if (look.cut === 'spiky') for (const [x, z2, a] of [[-.55, 0, .4], [0, .2, 0], [.55, 0, -.4], [-.25, -.5, .2], [.3, -.5, -.2]]) nodes.push(block ? mass(x * r, r * 1.28, z2 * r, r * .42, r * .5, r * .42, h, {rz: a}) : {type: 'cone', x: x * r, y: r * 1.18, z: z2 * r, radius: r * .3, height: r * .8, color: h, rz: a, roughness: .95});
   if (look.cut === 'long') nodes.push(mass(0, -r * .7, -r * .72, w * 1.1, w * .95, r * .6, h));
@@ -407,14 +418,15 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, play 
   };
   const shoe = blend(look.bottom, '#000000', .45);
   const paw = (y, size) => [-1, 0, 1].map(k => block ? box(k * size * .3, y - .06, .1, .05, .12, .08, look.hair) : {type: 'cone', x: k * size * .3, y: y - .05, z: .08, rx: -.5 + Math.PI, rz: k * .25, radius: .035, height: .17, color: look.hair, roughness: .5});
-  const legs = look.ghost ? [] : ['legL', 'legR'].map((key, i) => joint(p[key], !i, look.grub ? .24 : .15, hip, [.36, .34], look.grub ? .3 : wide, [look.bottom, look.bottom],
+  const stocking = style.toy && look.skirt ? blend(look.bottom, '#ffffff', .55) : look.bottom;
+  const legs = look.ghost ? [] : ['legL', 'legR'].map((key, i) => joint(p[key], !i, look.grub ? .24 : .15, hip, [.36, .34], look.grub ? .3 : wide, [stocking, stocking],
     look.grub ? paw(-.42, .3) : [mass(0, -.36, .07, wide * 1.12, .14, .36, look.ears ? look.bottom : shoe)], 1));
   const arms = ['armL', 'armR'].map((key, i) => joint(p[key], !i, look.grub ? .4 : block ? .39 : .31, shoulder - .06, look.grub ? [.22, .2] : [.29, .26], look.grub ? .27 : wide * .84, [look.top, look.top],
     look.grub ? paw(-.27, .26) : [mass(0, -.32, 0, wide * .9, wide * .8, wide * .9, look.skin)], -1));
   if (look.grub) arms.push(...[0, 1].map(i => joint([mul(.24, sin(add(mul('beat', 3.4), i * 2.2))), .75, .35], !i, .46, .96, [.16, .15], .25, [look.top, look.top], paw(-.22, .25), -1)));
   const trunk = [mass(0, (hip + shoulder) / 2, 0, block ? .56 : .58, shoulder - hip + (block ? .02 : .2), block ? .32 : .44, look.top)];
   if (look.grub) trunk.splice(0, 1, mass(0, .66, 0, .98, .5, .84, look.bottom), mass(0, .93, -.02, 1.08, .58, .94, look.top), mass(0, 1.21, 0, .94, .54, .82, blend(look.top, '#ffffff', .1)));
-  if (look.skirt) trunk.push(block ? mass(0, hip - .08, 0, .64, .42, .42, look.bottom) : {type: 'cylinder', y: hip - .08, radius: .4, top: .22, height: .44, color: look.bottom, roughness: .95});
+  if (look.skirt) trunk.push(style.toy ? {type: 'cylinder', y: hip - .06, radius: .44, top: .27, height: .44, color: look.bottom, roughness: .5} : block ? mass(0, hip - .08, 0, .64, .42, .42, look.bottom) : {type: 'cylinder', y: hip - .08, radius: .4, top: .22, height: .44, color: look.bottom, roughness: .95});
   if (look.ghost) trunk.push(mass(0, hip - .15, 0, .72, .85, .6, look.skin));
   if (look.cape) trunk.push(group([mass(0, -.5, 0, .62, 1, .06, look.cape)], {y: shoulder, z: block ? -.2 : -.24, rx: add(.2, mul(.06, sin(mul('beat', 3))))}));
   if (look.pack) trunk.push(mass(0, 1.04, -.3, .44, .5, .24, look.pack));
@@ -496,8 +508,8 @@ export const styles = [
   {id: 'kartun', depth: true, relief: true, gloss: .16, name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},
   {id: 'stickman', marks: true, sketch: true, name: 'Stickman', about: 'Orang garis di kertas buku tulis.', figure: 'line', look: 'jade', blank: '#ffffff', ink: '#26262e', boil: true, shadow: '#26262e',
     theme: {sky: ['#fffdf5', '#fbf6e6'], paper: ruled, empty: true}, scenery: hollow('#fffdf5', c => blend(c, '#5b6070', .55)), words: {color: '#26262e', accent: '#e0452f', shade: '#fffdf5'}},
-  {id: 'balok', name: 'Balok', about: 'Tokoh dan dunia dari balok 3D.', figure: 'box', look: 'jade', words: white},
-  {id: 'kota', locked: true, clean: true, stiff: true, big: true, home: 'town', name: 'Di kota ini', about: 'Kota balok dengan satu aturan aneh. Kamera diam, teks besar di tengah.', figure: 'box', look: 'jade', light: 1.16, words: {color: '#ffffff', accent: '#ffe14a', shade: '#0b0b14'}},
+  {id: 'balok', toy: true, name: 'Balok', about: 'Tokoh dan dunia dari balok 3D.', figure: 'box', look: 'jade', words: white},
+  {id: 'kota', toy: true, locked: true, clean: true, stiff: true, big: true, home: 'town', name: 'Di kota ini', about: 'Kota balok dengan satu aturan aneh. Kamera diam, teks besar di tengah.', figure: 'box', look: 'jade', light: 1.16, words: {color: '#ffffff', accent: '#ffe14a', shade: '#0b0b14'}},
   {id: 'piksel', cel: true, marks: true, name: 'Piksel', about: 'Permainan retro dengan kotak piksel.', figure: 'solid', look: 'jade', pixel: 4, step: 10, all: inked('#1d1a2b', 4), words: {...white, family: 'mono'}},
   {id: 'retro', marks: true, name: 'Konsol hijau', about: 'Empat warna hijau seperti konsol genggam lama.', figure: 'solid', look: 'jade', pixel: 5, step: 8, all: n => inked('#0f380f', 4)(n).flatMap(tinted(green)), tint: green, bright: '#0f380f', words: {color: '#eaf5b0', accent: '#ffffff', shade: '#0f380f', family: 'mono'}},
   {id: 'kertas', depth: true, relief: true, gloss: .02, thin: .34, name: 'Guntingan kertas', about: 'Potongan kertas berlapis yang bergerak patah-patah.', figure: 'solid', look: 'ochre', step: 12, wrap: cut, words: white},

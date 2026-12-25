@@ -80,6 +80,7 @@ export function sampleGraph(scene,frame,fps=30,offset=0) {
             v.cel[key]=Math.min(1,Math.max(['lid','open'].includes(key)?0:-1,n));
           }
         }
+        if (node.type==='panel') {v.pixels=node.pixels??256;v.art=expand(node.art,env,'2d');}
         if (node.text!==undefined) {
           v.text=node.text.replace(/\{(\w+)\}/g,(_,key)=>String(Number(env[key].toFixed(2))));
           if(v.counter!==undefined)v.text=v.text.replace('#',String(Math.round(v.counter)));

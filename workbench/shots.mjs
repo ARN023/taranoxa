@@ -98,7 +98,7 @@ function join(list, {tense, comic, flowing, locked}) {
     const leap = before ? (breadth[place] ?? 3) - (breadth[before.place] ?? 3) : 0;
     let via = 'cut';
     if (i && topic === 'brand' && flowing) via = 'fade';
-    else if (i && link === 'struck' && !flowing) via = 'flash';
+    else if (i && link === 'struck' && !flowing && !locked) via = 'flash';
     else if (i && (link === 'arrives' || link === 'jumped' || flowing)) {
       // Three things must hold for a camera move: a real journey, a long rest and few before it.
       const journey = link === 'arrives' && (Math.abs(leap) >= 3 || heat > .6), closer = flowing && twice && link !== 'arrives';

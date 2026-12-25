@@ -24,6 +24,8 @@ The **Lagi viral** templates follow story formats that were common in AI short v
 
 **Di kota ini** follows a short video format: one strange rule in the first line, a camera that stays put, straight cuts, and large words in the middle that light up as they are said. The rule then turns on the one who tells it. Six original stories come with it. The figures, the street and the sounds are TARANOXA's own.
 
+Balok and Di kota ini use soft plastic figures with drawn faces. The classroom, the living room and the kitchen are furnished in full. When a sentence says that everything floats, such as "Tiba-tiba semua meja melayang!", the whole room takes off, and it falls again at "Gravitasi kembali!".
+
 **Format** adds a repeating element: a town sign, a day counter, a life bar that drains, a POV tag, or a part number that ends on "Bersambung". Writing "Hari 3" in a sentence sets the counter. CCTV scenes are drawings. Do not present them as real footage.
 
 ### Sinematik 2.5D

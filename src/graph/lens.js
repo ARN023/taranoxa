@@ -34,6 +34,46 @@ void main() {
   gl_FragColor = color / total;
 }`;
 
+// Light that cannot reach into corners. Normals come from the depth itself, so nothing
+// needs a second material. Two short blurs that respect edges remove the grain.
+const shadeShader = `
+uniform sampler2D depth;
+uniform vec2 texel, lens;
+uniform float near, far, orthographic, reach;
+varying vec2 vUv;
+float viewDepth(vec2 at) { float d = texture2D(depth, at).x; return orthographic > .5 ? mix(near, far, d) : near * far / (far - d * (far - near)); }
+vec3 place(vec2 at) { float z = viewDepth(at); return vec3((at * 2. - 1.) * lens * (orthographic > .5 ? 1. : z), -z); }
+void main() {
+  if (texture2D(depth, vUv).x > .99999) { gl_FragColor = vec4(1.); return; }
+  vec3 here = place(vUv), l = here - place(vUv - vec2(texel.x, 0.)), r = place(vUv + vec2(texel.x, 0.)) - here, d = here - place(vUv - vec2(0., texel.y)), u = place(vUv + vec2(0., texel.y)) - here;
+  vec3 normal = normalize(cross(abs(l.z) < abs(r.z) ? l : r, abs(d.z) < abs(u.z) ? d : u));
+  float wide = reach / (lens.y * 2. * (orthographic > .5 ? 1. : -here.z)), turn = 6.2832 * fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(.06711056, .00583715)))), shut = 0.;
+  wide = min(wide, .16);
+  for (int i = 0; i < 24; i++) {
+    float k = (float(i) + .5) / 24., angle = float(i) * 2.39996323 + turn;
+    vec3 way = place(vUv + vec2(cos(angle) * texel.x / texel.y, sin(angle)) * wide * k) - here;
+    float far2 = dot(way, way), up = dot(way, normal) / sqrt(far2 + 1e-6);
+    shut += max(0., up - .10) * max(0., 1. - far2 / (reach * reach));
+  }
+  gl_FragColor = vec4(vec3(pow(clamp(1. - shut / 24. * 2.6, 0., 1.), 1.25)), 1.);
+}`;
+const settleShader = `
+uniform sampler2D image, depth;
+uniform vec2 step;
+uniform float near, far, orthographic;
+varying vec2 vUv;
+float viewDepth(vec2 at) { float d = texture2D(depth, at).x; return orthographic > .5 ? mix(near, far, d) : near * far / (far - d * (far - near)); }
+void main() {
+  float z = viewDepth(vUv), sum = 0., total = 0.;
+  for (int i = -4; i <= 4; i++) { vec2 at = vUv + step * float(i); float w = exp(-float(i * i) / 9.) * exp(-abs(viewDepth(at) - z) / (z * .012)); sum += texture2D(image, at).r * w; total += w; }
+  gl_FragColor = vec4(vec3(sum / total), 1.);
+}`;
+const coverShader = `
+uniform sampler2D image, shade;
+uniform float amount;
+varying vec2 vUv;
+void main() { vec4 color = texture2D(image, vUv); float open = mix(1., texture2D(shade, vUv).r, amount); gl_FragColor = vec4(color.rgb * mix(vec3(.20, .13, .22), vec3(1.), open), color.a); }`;
+
 const brightShader = `
 uniform sampler2D image;
 uniform vec2 texel;
@@ -115,6 +155,9 @@ function setup() {
   return {quad, screen, black, camera: new T.OrthographicCamera(), size: '',
     focus: pass(focusShader, {image: null, depth: null, texel: new T.Vector2(), near: 0, far: 1,
       distance: 1, radius: 0, orthographic: 0}),
+    shade: pass(shadeShader, {depth: null, texel: new T.Vector2(), lens: new T.Vector2(), near: 0, far: 1, orthographic: 0, reach: .7}),
+    settle: pass(settleShader, {image: null, depth: null, step: new T.Vector2(), near: 0, far: 1, orthographic: 0}),
+    cover: pass(coverShader, {image: null, shade: null, amount: 0}),
     bright: pass(brightShader, {image: null, texel: new T.Vector2()}),
     blur: pass(blurShader, {image: null, step: new T.Vector2()}),
     finish: pass(finishShader, {image: null, glow: null, bloom: 0, vignette: 0, grain: 0,
@@ -124,13 +167,14 @@ function setup() {
 function allocate(width, height, scale) {
   const size = [width, height, scale].join('x');
   if (kit.size === size) return;
-  for (const item of [kit.frame, kit.depth, kit.sharp, kit.glowA, kit.glowB]) item?.dispose();
+  for (const item of [kit.frame, kit.depth, kit.sharp, kit.glowA, kit.glowB, kit.dimA, kit.dimB, kit.covered]) item?.dispose();
   kit.size = size;
   kit.frame = new T.FramebufferTexture(width * scale, height * scale);
   // Linear sampling averages each two-by-two block when the frame is supersampled.
   kit.frame.minFilter = kit.frame.magFilter = T.LinearFilter;
   kit.depth = target(width, height, {depthBuffer: true, depthTexture: new T.DepthTexture(width, height)});
   kit.sharp = target(width, height);
+  for (const key of ['dimA', 'dimB', 'covered']) kit[key] = target(width, height);
   const small = [Math.max(1, width >> 2), Math.max(1, height >> 2)];
   kit.glowA = target(...small);
   kit.glowB = target(...small);
@@ -144,8 +188,8 @@ function draw(gl, material, to) {
 
 export function disposeLens() {
   if (!kit) return;
-  for (const item of [kit.frame, kit.depth, kit.sharp, kit.glowA, kit.glowB, kit.black,
-    kit.focus, kit.bright, kit.blur, kit.finish, kit.quad.geometry]) item?.dispose();
+  for (const item of [kit.frame, kit.depth, kit.sharp, kit.glowA, kit.glowB, kit.dimA, kit.dimB, kit.covered, kit.black,
+    kit.shade, kit.settle, kit.cover, kit.focus, kit.bright, kit.blur, kit.finish, kit.quad.geometry]) item?.dispose();
   kit = undefined;
 }
 
@@ -164,11 +208,26 @@ export function renderLens(gl, scene, camera, lens, {focus, time = 0}) {
     gl.copyFramebufferToTexture(kit.frame);
     if (scale > 1) gl.setSize(width, height, false);
     let image = kit.frame;
-    if (lens.focus) {
+    if (lens.focus || lens.occlusion) {
       // Only depth is read from this second draw, so keep the first shadow map.
       gl.shadowMap.autoUpdate = false;
       gl.setRenderTarget(kit.depth);
       gl.render(scene, camera);
+    }
+    if (lens.occlusion) {
+      const flat = camera.isOrthographicCamera ? 1 : 0, half = flat ? camera.top : Math.tan(camera.fov * Math.PI / 360), aspect = width / height;
+      for (const {uniforms: u} of [kit.shade, kit.settle]) { u.depth.value = kit.depth.depthTexture; u.near.value = camera.near; u.far.value = camera.far; u.orthographic.value = flat; }
+      kit.shade.uniforms.texel.value.set(1 / width, 1 / height);
+      kit.shade.uniforms.lens.value.set(half * aspect, half);
+      draw(gl, kit.shade, kit.dimA);
+      const {image: from, step} = kit.settle.uniforms;
+      from.value = kit.dimA.texture; step.value.set(1.4 / width, 0); draw(gl, kit.settle, kit.dimB);
+      from.value = kit.dimB.texture; step.value.set(0, 1.4 / height); draw(gl, kit.settle, kit.dimA);
+      Object.assign(kit.cover.uniforms.image, {value: image}); kit.cover.uniforms.shade.value = kit.dimA.texture; kit.cover.uniforms.amount.value = lens.occlusion;
+      draw(gl, kit.cover, kit.covered);
+      image = kit.covered.texture;
+    }
+    if (lens.focus) {
       const u = kit.focus.uniforms;
       u.image.value = image;
       u.depth.value = kit.depth.depthTexture;

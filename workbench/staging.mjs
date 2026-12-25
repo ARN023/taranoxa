@@ -3,6 +3,7 @@
 import {lookOf} from './cast.mjs';
 import {add, mul, sub} from './acting.mjs';
 import {cantOf, frameOf, motion} from './shots.mjs';
+import {drifting, rooms, soften} from './sets.mjs';
 import {blend, cloud, isRoom, locate, weatherOf} from './locations.mjs';
 import {mark2d, perform2d, perform3d, pose, shoulder2d, tinted, tools, walk} from './styles.mjs';
 
@@ -259,18 +260,18 @@ function world(place, L, {mass, block}) {
 }
 
 const yaws = [-.32, .38, -.82, .74, .12, -1.1];
-export function film3d({place, look, time, weather, style, shot, move, angle, actors, picture, solid, ratio, seen, from = 0, seconds, framing, mood = 'calm', heat = .3, fresh = false, silent = false, reserve = 0}) {
+export function film3d({place, look, time, weather, style, shot, move, angle, actors, picture, solid, ratio, seen, from = 0, seconds, framing, mood = 'calm', heat = .3, fresh = false, silent = false, reserve = 0, event = null}) {
   const L = locate(place, {look, time}), base = frameOf(shot), kit = tools(style), M = motion(move, shot, seen), lt = sub('t', from), night = L.s.night || style.dark;
   const half = halves[ratio], lead = actors[0], sideways = blocking(actors), gap = shot === 'ots' ? .66 : actors.length > 2 ? 1.25 : lead?.action === 'sleep' ? .34 : lead?.action === 'hug' ? .36 : lead?.action === 'fall' ? 1.42 : .82, p = lead && pose(lead.action, {mood: lead.mood}), size = lead ? lookOf(lead).size : 1;
   const flows = shot === 'track' && !L.room && (speeds[lead?.action] ?? 0) / 100 || 0;
   const eye = !lead ? 1.4 : p.lying ? L.room ? .92 : .4 : p.tumble ? .45 : base.eye ? halved(lead.action) ? lead.action === 'ball' ? .56 : 1.06 : 1.66 * size - (p.seat ? .34 : 0) + (p.drift ? .34 : 0) : p.hover ? 1.5 : 0;
   // Visible height at the subject, from the same table the flat styles use.
   const floorShot = !base.eye || p?.lying || p?.tumble || p?.hover, tight = lead && base.eye ? Math.max(.9, size) * (lookOf(lead).fruit || lookOf(lead).hat ? 1.14 : 1) : 1;
-  let tall = 7.2 / base.zoom * tight;
+  let tall = 7.2 / base.zoom * tight * (style.toy && base.eye === 0 ? .86 : 1);
   if (lead && (p.lying || p.tumble || p.hover)) tall = Math.max(tall, 3.6);
   if (lead && halved(lead.action) && base.eye) tall = Math.max(tall, lead.action === 'ball' ? 2.2 : 3.7);
   if (actors.length > 1 && ['full', 'low', 'track'].includes(shot)) tall = Math.max(tall, 7.2 * (gap + .75) / ({'9:16': 2.03, '1:1': 3.6, '16:9': 6.4}[ratio]));
-  const at = floorShot && lead && (p.lying || p.tumble || p.hover) ? 330 : !lead ? 330 : base.at;
+  const at = floorShot && lead && (p.lying || p.tumble || p.hover) ? 330 : !lead ? 330 : base.at + (style.toy && base.eye === 0 && shot !== 'low' ? 66 : 0);
   const lens = L.room ? (shot === 'wide' ? 66 : shot === 'full' || shot === 'high' ? 54 : 40) : shot === 'wide' ? 46 : shot === 'low' ? 48 : 36;
   let distance = tall / (2 * Math.tan(lens * Math.PI / 360));
   if (L.room) distance = Math.min(distance, 4.4);
@@ -290,17 +291,20 @@ export function film3d({place, look, time, weather, style, shot, move, angle, ac
   // Nothing may stand between the lens and the cast.
   const cam = {x: focusX + distance * flat * Math.sin(yaw), z: distance * flat * Math.cos(yaw)}, run = flows * seconds;
   const clear = q => { for (let k = 0; k <= 8; k++) { const t = k / 8, x = cam.x + (focusX - cam.x) * t, z = cam.z * (1 - t), dx = run ? Math.max(0, Math.min(run, q.x - x)) : 0; if (Math.hypot(q.x - dx - x, q.z - z) < q.r + .75) return q.r <= .1; } return Math.hypot(q.x, q.z) > q.r + .55 || q.r <= .1; };
-  let props = world(place, L, kit).filter(clear); const tint = style.tint, paintAll = nodes => tint ? walk(nodes, tinted(tint)) : nodes;
+  const rich = style.toy && rooms[place];
+  let props = (rich ? rich({s: L.s, guest: i => perform3d({base: ['teen', 'girl', 'athlete', 'boy', 'woman'].filter(b => !actors.some(a => a.base === b))[i], name: 'Teman ' + (i + 1), action: event?.kind === 'float' && event.part !== 'end' ? 'float' : ['wave', 'think', 'cheer'][i], mood: event ? ['shocked', 'happy', 'scared'][i] : 'happy'}, {style, play: {speaking: false}, x: 0, scale: .92, dir: i % 2 ? -1 : 1, phase: i * 2.1 + 1, alone: false}), ...(event?.kind === 'float' ? {chalk: ['GRAVITASI', event.part === 'end' ? 'KEMBALI' : 'LIBUR']} : {})}) : world(place, L, kit)).filter(q => q.r <= .1 || clear(q));
+  if (rich) props = drifting(props, event?.kind === 'float' ? 'lift' : 0);
+  else if (style.toy) props = props.map(q => ({...q, node: soften(q.node)})); const tint = style.tint, paintAll = nodes => tint ? walk(nodes, tinted(tint)) : nodes;
   const sky = (style.theme?.sky ?? L.sky).map(tint ?? (c => c));
   const flatSky = [rect(0, 0, 1280, 720, sky[0], {gradient: {line: [0, 0, 0, 430], stops: [[0, sky[0]], [1, sky[1]]]}})];
   if (L.starry && !L.room) flatSky.push({type: 'particles', x: 0, y: 0, w: 1280, h: L.void ? 720 : 420, count: 170, radius: 2.3, speed: 0, color: '#ffffff', opacity: .85});
   if (!L.room && !style.theme && !L.void && !L.under) { flatSky.push(circle(752, 104, 170, L.s.sun, {glow: true, opacity: .5}), circle(752, 104, 38, L.s.sun)); if (!L.s.night && !L.starry) flatSky.push(cloud(500, 120, .8, '#ffffff', 1), cloud(900, 84, 1, '#ffffff', 2), cloud(200, 100, 1, '#ffffff', 3)); }
   const warm = time === 'sore' ? '#ffb27a' : time === 'pagi' ? '#ffe2bd' : '#fff1d6', gain = style.light ?? 1, dim = {sad: .78, scared: .62, angry: .74, worried: .86, tired: .84}[mood] ?? 1;
-  const lights = [{type: 'ambient', color: night ? '#8f9be0' : '#ffffff', intensity: (night ? 2.1 : 1.35) * gain * dim}, {type: 'directional', color: night ? '#bcc8ff' : warm, x: -4, y: time === 'sore' ? 4 : 7, z: 6, intensity: (night ? 1.8 : 2.8) * gain, shadow: true}, {type: 'directional', color: {sad: '#8fb0ff', scared: '#7fd0c8', angry: '#ff6a4a', love: '#ff9fc0', determined: '#ffa04a', proud: '#ffd070'}[mood] ?? (time === 'sore' ? '#ff8a6a' : '#cfe0ff'), x: 5, y: 3, z: -4, intensity: shot === 'back' ? 3.4 : dim < 1 ? 2.6 : 1.9}];
+  const lights = [{type: 'ambient', color: night ? '#8f9be0' : '#ffffff', intensity: (night ? 2.1 : 1.35) * gain * dim, ...(style.toy ? {color: night ? '#7f8fe8' : '#dfeeff', ground: blend(L.floor, night ? '#2a2350' : '#ffe2c0', .45), intensity: (night ? 1.9 : 1.75) * gain * dim} : {})}, {type: 'directional', color: night ? '#bcc8ff' : warm, x: -4, y: time === 'sore' ? 4 : 7, z: 6, intensity: (night ? 1.8 : 2.8) * gain, shadow: true, ...(style.toy ? {softness: 5} : {})}, {type: 'directional', color: {sad: '#8fb0ff', scared: '#7fd0c8', angry: '#ff6a4a', love: '#ff9fc0', determined: '#ffa04a', proud: '#ffd070'}[mood] ?? (time === 'sore' ? '#ff8a6a' : '#cfe0ff'), x: 5, y: 3, z: -4, intensity: shot === 'back' ? 3.4 : dim < 1 ? 2.6 : 1.9}];
   const cast = picture || solid ? [] : actors.map((actor, i) => shot === 'pov' && !i ? null : perform3d(actor, {style, play: {fresh: fresh && !i, prior: actor.prior, speaking: !i && !silent}, x: sideways[i] * gap, scale: 1, dir: flows ? 1 : facing(i), phase: i * 1.7, bed: !!L.room, alone: actors.length === 1 && shot !== 'track', ...(lead.action === 'sleep' && i ? {z: -1.5 * i} : {}), yaw: shot === 'back' ? Math.PI + yaw - facing(i) * (pose(actor.action, {mood: actor.mood}).turn ?? 0) : actors.length === 1 ? yaw * .75 : 0})).filter(Boolean);
   // Drop what is furthest away first when a place is too full.
   props.sort((a, b) => Math.hypot(a.x, a.z) - Math.hypot(b.x, b.z));
-  while (count(cast) + count(props.map(q => q.node)) + reserve + count(weatherOf(weather)) > 900) props = props.slice(0, Math.floor(props.length * .85));
+  while (count(cast) + count(props.map(q => q.node)) + reserve + count(weatherOf(weather)) > (rich ? 1450 : 900)) props = props.slice(0, Math.floor(props.length * .85));
   const ground = L.void ? [] : paintAll([box(0, -.5, 0, 90, 1, 90, L.floor, {roughness: .95})]), scenery = paintAll(props.map(q => q.node));
   const stage = {space: '3d', camera, nodes: [...lights, ...ground, ...(scenery.length ? [group(scenery, {x: flows ? mul(-flows, lt) : 0})] : []), ...cast, ...(solid ? [group([solid], {y: 1.55, sx: mul(.5, 'enter'), sy: mul(.5, 'enter'), sz: mul(.5, 'enter'), x: focusX})] : [])]};
   const layers = [{space: '2d', nodes: paintAll(flatSky)}, stage], over = [];
@@ -310,5 +314,5 @@ export function film3d({place, look, time, weather, style, shot, move, angle, ac
   over.push(...atmosphere(L, mood, 'none', {...style, depth: !style.lens && !style.tint && !style.clean}, lt).front, ...weatherOf(weather), ...(style.clean ? [] : grade(L, heat, style)));
   layers.push(...(style.clean ? [] : colour(mood, heat, style, L.s.night)), ...(over.length ? [{space: '2d', nodes: over}] : []));
   const near = !style.clean && tightShots.includes(shot) || shot === 'insert';
-  return {layers, ...(place === 'orbit' ? {materials: {globe: {color: '#ffffff', texture: {type: 'oceanic', seed: 9, tile: [3, 2]}, roughness: .7}}} : {}), lens: style.lens ?? (near && !solid ? {focus: shot === 'eyes' ? .4 : shot === 'close' ? .5 : .36, vignette: .2 + heat * .15} : undefined)};
+  return {layers, ...(place === 'orbit' ? {materials: {globe: {color: '#ffffff', texture: {type: 'oceanic', seed: 9, tile: [3, 2]}, roughness: .7}}} : {}), lens: style.lens ?? (style.toy ? {occlusion: .85, bloom: .16, saturation: 1.1, contrast: 1.03, ...(near && !solid ? {focus: shot === 'eyes' ? .3 : .22} : {})} : near && !solid ? {focus: shot === 'eyes' ? .4 : shot === 'close' ? .5 : .36, vignette: .2 + heat * .15} : undefined)};
 }

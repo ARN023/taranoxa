@@ -107,7 +107,7 @@ const brushes={
   },
 };
 
-function paint(g,nodes,images) {
+export function paint(g,nodes,images) {
   for (const v of nodes) {
     if (!v.opacity) continue;
     g.save();

@@ -120,6 +120,8 @@ These are illustrations. The continents are rough outlines, and textures, spots 
 
 A 2D layer accepts `relief` with `depth`, `side`, `key`, `rim`, `shadow`, and optional `gloss` and `cast`. It raises the drawing from its own outline, lights it and lets it cast a shadow.
 
+A 3D box takes `round`, the radius of its edges. A `panel` is a flat drawing in the world: `w` and `h` give its size, `pixels` the width of its sheet, and `art` a list of 2D nodes drawn from the top left. Use it for faces, signs and patterns, up to 64 in a scene. An ambient light with `ground` lights from the sky and the floor. A shadow light takes `softness`. The lens takes `occlusion`, which darkens corners and contact points.
+
 A 2D layer with `overlay: true` holds lettering that stays with the frame. Camera transitions move every other layer and change the lettering separately.
 
 Matte, relief and camera transitions need WebGL 2 with float render targets. A repeated frame looks the same, but a few colour values can differ by one level, because a graphics driver may replace a shader with a faster build while it runs. Another GPU may differ slightly more.

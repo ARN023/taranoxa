@@ -13,7 +13,7 @@ const lensPresets={
   soft:{bloom:.35,smooth:true,vignette:.2},
   film:{bloom:.45,contrast:1.06,focus:.5,grain:.18,saturation:1.08,smooth:true,vignette:.35},
 };
-const lensRanges={bloom:[0,1],focus:[0,1],vignette:[0,1],grain:[0,1],saturation:[0,2],contrast:[.5,1.5],warmth:[-1,1]};
+const lensRanges={occlusion:[0,1],bloom:[0,1],focus:[0,1],vignette:[0,1],grain:[0,1],saturation:[0,2],contrast:[.5,1.5],warmth:[-1,1]};
 // A preset name or explicit values. Stored expanded so later preset edits never restyle a saved scene.
 function lensSettings(input){
   const value=typeof input==='string'?Object.hasOwn(lensPresets,input)&&lensPresets[input]:input;

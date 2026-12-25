@@ -128,7 +128,7 @@ export function mixFrame(canvas, incoming, p, via) {
       });
       break;
     }
-    case 'flash': g.drawImage(image, 0, 0); cover('#fffaf0', (1 - Math.abs(2 * u - 1)) ** 1.5 * 1.15); break;
+    case 'flash': g.drawImage(image, 0, 0); cover('#fffaf0', (1 - Math.abs(2 * u - 1)) ** 1.5 * .6); break;
     // Out, a breath of darkness, then in.
     case 'black': g.drawImage(image, 0, 0); cover('#000000', smooth((1 - Math.abs(2 * u - 1)) * 1.3)); break;
     case 'iris': {

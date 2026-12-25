@@ -33,7 +33,7 @@ These features are on `main` and are newer than the last tagged release. The [ch
 
 ## What the studio can do
 
-![Six built-in stories: a galaxy, a block town, a cat in the rain, a water bear in moss, a runner drawn as a comic, and a paper cut-out living room](docs/studio-styles.jpg)
+![Six built-in stories: a galaxy, a toy classroom without gravity, a cat in the rain, a water bear in moss, a runner drawn as a comic, and a paper cut-out living room](docs/studio-styles.jpg)
 
 - **21 styles**, from painted science documentary to stickman, comic, clay, pixel art and a block town. Switch the whole story to another style at any time.
 - **49 characters, 22 places and 49 story templates**, plus characters you save yourself. Twelve feelings change faces, movement, light and music.

@@ -10,6 +10,7 @@ import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
 import {habitat} from './habitat.js';
 import {disposeLens,renderLens} from './lens.js';
 import {lightProbe,crown,ridge} from './fidelity.js';
+import {paint as sketch} from './canvas.js';
 let renderer,finish;
 const stage = new THREE.Scene();
 const pool = new Map();
@@ -126,6 +127,24 @@ function paint(node, opacity, models) {
   });
 }
 
+// A drawing on a surface. It is painted once and kept while its content stays the same.
+function drawing(node,opacity,models){
+  const wide=node.pixels,tall=Math.max(1,Math.round(wide*node.h/node.w)),key=JSON.stringify([wide,tall,node.art]);
+  const texture=resource('drawing:'+key,()=>{
+    const canvas=document.createElement('canvas');canvas.width=wide;canvas.height=tall;
+    sketch(canvas.getContext('2d'),node.art,models);
+    const map=new THREE.CanvasTexture(canvas);
+    map.colorSpace=THREE.SRGBColorSpace;map.anisotropy=8;
+    return map;
+  });
+  const [base]=node.art,full=base?.type==='rect'&&base.x<=0&&base.y<=0&&base.x+base.w>=wide&&base.y+base.h>=tall&&base.color!=='none'&&base.opacity===1&&!base.gradient;
+  const {roughness,metalness,emissive,unlit}=node;
+  return resource(['sheet',texture.uuid,opacity,full,roughness,metalness,emissive,unlit].join(':'),()=>{
+    const options={map:texture,opacity,transparent:!full||opacity<1,depthWrite:full&&opacity>=1,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1};
+    return unlit?new THREE.MeshBasicMaterial({...options,toneMapped:false}):new THREE.MeshStandardMaterial({...options,roughness,metalness,...(emissive&&emissive!=='#000000'?{emissive,emissiveMap:texture}:{})});
+  });
+}
+
 function solid(node, opacity, models) {
   const {type,radius,top,tube} = node;
   const scale = new THREE.Vector3(1,1,1);
@@ -141,7 +160,17 @@ function solid(node, opacity, models) {
       geometry = resource(type, () => new THREE.IcosahedronGeometry(1));
       scale.setScalar(radius);
       break;
+    case 'panel':
+      geometry = resource(type, () => new THREE.PlaneGeometry());
+      scale.set(node.w,node.h,1);
+      break;
     case 'box':
+      if(node.round>0){
+        // Edges keep their radius however long the box is, so it is built at its own size.
+        const size=[node.w,node.h,node.d].map(v=>Math.max(.001,+v.toFixed(4))),edge=+Math.min(node.round,...size.map(v=>v*.499)).toFixed(4);
+        geometry=resource(['round',...size,edge].join(':'),()=>new RoundedBoxGeometry(...size,edge>.05?4:3,edge));
+        break;
+      }
       geometry = finish&&!node.unlit&&!node.wireframe&&Math.min(node.w,node.h,node.d)>.018
         ? resource('bevel',()=>new RoundedBoxGeometry(1,1,1,1,.047))
         : resource(type, () => new THREE.BoxGeometry());
@@ -195,8 +224,9 @@ function solid(node, opacity, models) {
       break;
     default: throw new Error('Unsupported 3D primitive: ' + type);
   }
-  const mesh = new THREE.Mesh(geometry,paint(node,opacity,models));
-  mesh.batchable=type!=='surface';
+  const mesh = new THREE.Mesh(geometry,type==='panel'?drawing(node,opacity,models):paint(node,opacity,models));
+  mesh.batchable=type!=='surface'&&type!=='panel';
+  if(type==='panel')mesh.userData.noCast=true;
   mesh.scale.copy(scale);
   return mesh;
 }
@@ -239,15 +269,17 @@ function add(parent, node, models, inherited) {
       object = new THREE.Group();
       for (const child of node.children) add(object,child,models,opacity);
       break;
-    case 'ambient': object = new THREE.AmbientLight(node.color,node.intensity*opacity); break;
+    case 'ambient': object = node.ground?new THREE.HemisphereLight(node.color,node.ground,node.intensity*opacity):new THREE.AmbientLight(node.color,node.intensity*opacity); break;
     case 'directional':
       if (node.shadow) {
-        object=resource('key-light:'+finish,()=>{
+        const soft=+(node.softness??0).toFixed(2);
+        object=resource('key-light:'+finish+soft,()=>{
           const light=new THREE.DirectionalLight();
           light.castShadow=true;
-          const res=finish==='cinematic'?1536:1024;
+          const res=soft?2048:finish==='cinematic'?1536:1024;
           light.shadow.mapSize.set(res,res);
           if(finish)light.shadow.radius=2.4;
+          if(soft)light.shadow.radius=soft;
           light.shadow.bias=-.00025;
           light.shadow.normalBias=finish?.025:.012;
           Object.assign(light.shadow.camera,{top:5,bottom:-5,left:-5,right:5,near:.05,far:60});

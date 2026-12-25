@@ -338,7 +338,7 @@ export function readSeries(value) {
   }
   return Object.keys(out).length ? out : null;
 }
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, format = 'none', step = 1, steps = 1, day = step} = {}) {
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, event = null, format = 'none', step = 1, steps = 1, day = step} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
@@ -394,7 +394,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     const step = (from, to) => ({keys: [[Math.min(.99, at(from)), 0], [Math.min(.992, at(from) + .001), 1], [Math.min(.996, Math.max(at(to), at(from) + .002)), 1], [Math.min(1, Math.max(at(to), at(from) + .002) + .001), 0]]});
     return groups.flatMap((g, k) => {
       const until = groups[k + 1] ? when[groups[k + 1][0]] : frames + 4, pop = {keys: [[Math.min(.98, at(when[g[0]])), .82], [Math.min(.99, at(when[g[0]] + 4) + .0005), 1]], ease: 'backOut'};
-      return g.map((i, n) => ({type: 'text', text: g.map(q => list[q]).join(' '), x: 640, y: layout.caption - 74, size: Math.round(layout.size * 1.42), weight: 800, align: 'center', color, fit: layout.width + 60, lines: 2, accent, stroke: shade, lineWidth: 12, highlight: list[i], sx: pop, sy: pop,
+      return g.map((i, n) => ({type: 'text', text: g.map(q => list[q]).join(' '), x: 640, y: layout.caption - 26, size: Math.round(layout.size * 1.42), weight: 800, align: 'center', color, fit: layout.width + 60, lines: 2, accent, stroke: shade, lineWidth: 12, highlight: list[i], sx: pop, sy: pop,
         opacity: step(when[i], n < g.length - 1 ? when[g[n + 1]] : until), ...(n ? {} : {reveal: 1})}));
     });
   };
@@ -403,7 +403,10 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     opacity: {keys: [[Math.min(.99, at(frames - 1)), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}, reveal: timed ? heard() : fade(at(hook ? 9 : 1), Math.max(at(hook ? 9 : 1) + .02, at(spoken + (hook ? 8 : 0))))}]),
     // The film opens out of darkness and leaves the same way.
     ...(hook && !style.locked ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]};
-  const timing = {inset, frames, start, heat, phase, ...(fresh ? {fresh} : {}), ...(silent ? {silent} : {}), ...(outro ? {outro} : {}), ...(said ? {said} : {}), ...(speech !== null ? {speech} : {}), ...(series ? {series} : {}), ...(label ? {label} : {})};
+  const timing = {inset, frames, start, heat, phase, ...(fresh ? {fresh} : {}), ...(silent ? {silent} : {}), ...(outro ? {outro} : {}), ...(said ? {said} : {}), ...(speech !== null ? {speech} : {}), ...(series ? {series} : {}), ...(label ? {label} : {}), ...(event ? {event} : {})};
+  if (event !== null && !(event.kind === 'float' && ['start', 'on', 'end'].includes(event.part))) throw Error('Kejadian tidak dikenal.');
+  // How far things have left the floor.
+  if (event) bindings.push(['lift', event.part === 'on' ? 1 : event.part === 'start' ? {keys: [[Math.min(.4, at(4)), 0], [Math.min(.98, Math.max(at(4) + .05, at(Math.min(frames * .8, 54)))), 1]], ease: 'smooth'} : {keys: [[Math.min(.4, at(8)), 1], [Math.min(.98, Math.max(at(8) + .05, at(38))), 0]], ease: 'bounceOut'}]);
   if (style.matte) {
     // A plate for what can be painted. Everything else is drawn flat and given relief.
     const brand = topic === 'brand', matte = brand || !!topic && hasPlate(topic) && (shot === 'insert' || !actors.length) || painted.has(place) && !(topic && !hasPlate(topic) && topic !== 'number'), mood = actors[0]?.mood ?? 'calm', move_ = brand ? 'push' : move, clock = cues(seconds, inset, Math.round(spoken));
@@ -430,7 +433,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...framing}};
   }
   if (styleId !== 'kosmik' || actors.length || format !== 'none') {
-    const {scene, lens} = filmed({figure}, {ratio, look, style, actors: shot === 'insert' ? [] : actors, place, time: styleId === 'kosmik' || style.dark ? 'malam' : time, weather, shot, move, angle, seen: win, from: start / 30, cues: cues(seconds, inset, Math.round(spoken)),
+    const {scene, lens} = filmed({figure}, {event, ratio, look, style, actors: shot === 'insert' ? [] : actors, place, time: styleId === 'kosmik' || style.dark ? 'malam' : time, weather, shot, move, angle, seen: win, from: start / 30, cues: cues(seconds, inset, Math.round(spoken)),
       mood: actors[0]?.mood ?? 'calm', heat, fresh, silent: silent || !!said, topic: shot === 'insert' ? topic : null, seconds, seed, base: bindings, framing});
     if (words.nodes.length) scene.graph.layers.push(words);
     if (start) scene.graph.startFrame = start;
@@ -527,6 +530,16 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   const list = shoot(parts, steps, seconds, {room, clocks, flowing: !!styleOf(style).matte, locked: !!styleOf(style).locked, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
   // A short shot shares its length between the join before it and the one after.
   const fit = index => Math.min(joins.find(j => j.id === list[index].via).frames, ...[list[index - 1], list[index]].map(s => s ? Math.floor(s.frames / 2) : 0));
+  if (styleOf(style).toy) {
+    let floating = false, last = -1;
+    for (const shot of list) {
+      const line = parts[shot.sentence].toLowerCase(), first = shot.sentence !== last; last = shot.sentence;
+      if (first && floating && /gravitasi\b.*\b(kembali|balik|masuk|nyala)|semua\w*\b.*\bjatuh/.test(line)) { shot.event = {kind: 'float', part: 'end'}; floating = false; }
+      else if (first && !floating && /\b(semua|barang|meja|kursi|benda)\w*\b.*\b(melayang|terbang|mengapung)/.test(line)) { shot.event = {kind: 'float', part: 'start'}; floating = true; }
+      else if (floating) shot.event = {kind: 'float', part: 'on'};
+      if (shot.event) shot.actors = shot.actors.map((a, i) => shot.event.part === 'end' ? {...a, action: 'fall', mood: 'shocked'} : ['float', 'fly', 'hug'].includes(a.action) ? a : {...a, action: 'float', mood: shot.event.part === 'start' ? 'shocked' : a.mood ?? 'happy'});
+    }
+  }
   const scenes = list.map(({text: caption, sentence, via, frames, topic, ...step}, index) => {
     // Spare picture on both sides keeps moving through a transition.
     const length = Math.min(10, Math.ceil((frames + handle * 2) / 30)), inset = Math.min(handle, length * 30 - frames), {figure} = understand(parts[sentence]), dissolve = fit(index);
