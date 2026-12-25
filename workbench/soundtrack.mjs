@@ -12,9 +12,9 @@ function dice(seed) { let s = seed >>> 0 || 1; return () => { s ^= s << 13; s >>
 // Each bed names its layers and how loud they are.
 const beds = {
   park: {wind: .5, birds: .8}, village: {wind: .5, birds: 1}, forest: {wind: .8, birds: .9}, mountain: {wind: 1.2, birds: .3}, plain: {wind: .7}, beach: {sea: 1.2, wind: .4}, villa: {sea: .5, wind: .2}, city: {city: 1, wind: .2}, shop: {crowd: 1, city: .3},
-  castle: {wind: .7, fire: .7}, egypt: {wind: 1.1}, ruins: {wind: 1.2, fire: .8}, space: {drone: 1}, house: {room: 1, clock: .7}, kitchen: {room: 1, simmer: .8}, school: {room: 1, clock: .5, crowd: .22}, office: {room: 1, keys: .7},
+  castle: {wind: .7, fire: .7}, egypt: {wind: 1.1}, ruins: {wind: 1.2, fire: .8}, space: {drone: 1}, orbit: {drone: .9}, moss: {wind: .3, simmer: .3, birds: .3}, lab: {room: 1, simmer: .5, keys: .12}, house: {room: 1, clock: .7}, kitchen: {room: 1, simmer: .8}, school: {room: 1, clock: .5, crowd: .22}, office: {room: 1, keys: .7},
 };
-const indoor = new Set(['house', 'kitchen', 'school', 'office']);
+const indoor = new Set(['house', 'kitchen', 'school', 'office', 'lab']);
 
 // Feeling to harmony. Degrees are steps of the scale. A story keeps one home note.
 const score = {
@@ -24,7 +24,52 @@ const score = {
 };
 const scales = {major: [0, 2, 4, 5, 7, 9, 11], minor: [0, 2, 3, 5, 7, 8, 10]};
 
-export async function soundtrack(clips, {hz = 48000, music = true, ambience = true, voices = false, pause} = {}) {
+// Which part of a narration each clip carries. Clips that follow each other in the
+// recording are joined, so an untouched film plays it whole, without a single edit.
+export function spoken(clips) {
+  const list = [];
+  for (const c of clips) {
+    if (!Number.isInteger(c.made?.speech)) continue;
+    const from = c.made.speech + (c.inset ?? 0) - (c.made.inset ?? 0), last = list.at(-1);
+    if (last && last.at + last.length === c.start && last.from + last.length === from) last.length += c.length;
+    else list.push({at: c.start, from, length: c.length});
+  }
+  return list;
+}
+// Lays the voice over the bed and lowers the bed under it, a little ahead of each word.
+function narrate({left, right, hz}, clips, {samples, rate}, solo) {
+  const voice = new Float32Array(left.length), ratio = rate / hz, edge = Math.round(hz * .006);
+  for (const {at, from, length} of spoken(clips)) {
+    const start = Math.round(at / 30 * hz), source = from / 30 * rate, n = Math.round(length / 30 * hz);
+    for (let i = 0; i < n && start + i < voice.length; i++) {
+      const x = source + i * ratio, k = Math.floor(x);
+      if (k < 0 || k + 1 >= samples.length) continue;
+      let v;
+      if (ratio === 1) v = samples[k];
+      // Averaging first keeps a lower preview rate free of false tones.
+      else if (ratio > 1) { let sum = 0, count = 0; for (let j = k; j < k + ratio && j < samples.length; j++) { sum += samples[j]; count++; } v = sum / count; }
+      else v = samples[k] + (samples[k + 1] - samples[k]) * (x - k);
+      voice[start + i] = v * Math.min(1, (i + 1) / edge, (n - i) / edge);
+    }
+  }
+  const step = Math.round(hz / 100), count = Math.ceil(voice.length / step), level = new Float32Array(count);
+  let loud = 0, heard = 0;
+  for (let i = 0; i < count; i++) { let sum = 0; for (let k = i * step; k < Math.min(voice.length, (i + 1) * step); k++) sum += voice[k] ** 2; level[i] = Math.sqrt(sum / step); }
+  const top = Math.max(1e-4, ...level), gate = top * .06;
+  for (const v of level) if (v > gate) { loud += v * v; heard++; }
+  // Bring the voice to one level. Its pitch, pace and pauses are never touched.
+  const gain = heard ? Math.min(5, .135 / Math.sqrt(loud / heard)) : 0, duck = new Float32Array(count);
+  let hold = 0;
+  for (let i = 0; i < count; i++) { let near = 0; for (let k = i; k < Math.min(count, i + 14); k++) if (level[k] > gate) { near = 1; break; } hold = near > hold ? Math.min(1, hold + .1) : Math.max(0, hold - .018); duck[i] = hold; }
+  for (let i = 0; i < left.length; i++) {
+    const p = i / step, k = Math.min(count - 1, Math.floor(p)), d = duck[k] + ((duck[Math.min(count - 1, k + 1)] ?? 0) - duck[k]) * (p - k), under = solo ? 0 : .74 - .47 * smooth(d), v = voice[i] * gain;
+    const limit = x => Math.abs(x) < .8 ? x : Math.sign(x) * (.8 + .16 * Math.tanh((Math.abs(x) - .8) / .16));
+    left[i] = limit(left[i] * under + v); right[i] = limit(right[i] * under + v);
+  }
+}
+
+export async function soundtrack(clips, {hz = 48000, music = true, ambience = true, voices = false, speech = null, pause} = {}) {
+  if (speech) voices = false;
   const frames = clips.reduce((n, c) => Math.max(n, c.start + c.length), 0), seconds = frames / 30, size = Math.max(1, Math.round(seconds * hz));
   const left = new Float32Array(size), right = new Float32Array(size), send = new Float32Array(size), rest = pause ?? (() => {});
   // One place where every sound is written. at and length are seconds.
@@ -207,6 +252,7 @@ export async function soundtrack(clips, {hz = 48000, music = true, ambience = tr
   let power = 0; for (let i = 0; i < size; i += 7) power += left[i] ** 2 + right[i] ** 2;
   const loud = Math.sqrt(power / Math.max(1, size / 7) / 2), gain = loud > 1e-6 ? Math.min(6, .115 / loud) : 1, fade = Math.min(size, Math.round(hz * .5));
   for (let i = 0; i < size; i++) { const g = gain * Math.min(1, i / (hz * .02)) * Math.min(1, (size - 1 - i) / fade); left[i] = Math.tanh(left[i] * g * 1.1) * .92; right[i] = Math.tanh(right[i] * g * 1.1) * .92; }
+  if (speech) narrate({left, right, hz}, clips, speech, !music && !ambience);
   return {left, right, hz, seconds, loud};
 }
 

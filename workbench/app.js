@@ -26,21 +26,32 @@ const S = {view: 'home', home: null, health: null, pid: '', data: null, selected
 const scenes = new Map();
 const scratch = document.createElement('canvas');
 // What the film sounds like. Remembered on this computer.
-const sound = {on: true, music: true, ambience: true, voices: false};
+const sound = {on: true, narration: true, music: true, ambience: true, voices: false};
 try { Object.assign(sound, JSON.parse(localStorage.getItem('sound') ?? '{}')); } catch {}
-const soundNames = {music: ['Musik', 'Mengikuti perasaan tiap adegan'], ambience: ['Suasana dan efek', 'Udara tempat, langkah kaki, hujan, sapuan'], voices: ['Gumam tokoh', 'Suara tanpa kata saat tokoh bicara']};
-const soundChecks = () => Object.entries(soundNames).map(([k, [name, about]]) => '<label class="check"><input type="checkbox" data-sound="' + k + '"' + (sound[k] ? ' checked' : '') + '><span>' + name + '<small>' + about + '</small></span></label>').join('');
-let speaker, playing, reel = {key: '', buffer: null};
+const soundNames = {narration: ['Narasi', 'Suara narator dari Ruang narasi'], music: ['Musik', 'Mengikuti perasaan tiap adegan'], ambience: ['Suasana dan efek', 'Udara tempat, langkah kaki, hujan, sapuan'], voices: ['Gumam tokoh', 'Suara tanpa kata saat tokoh bicara']};
+const soundChecks = () => Object.entries(soundNames).filter(([k]) => k === 'narration' ? voiced() : k !== 'voices' || !voiced()).map(([k, [name, about]]) => '<label class="check"><input type="checkbox" data-sound="' + k + '"' + (sound[k] ? ' checked' : '') + '><span>' + name + '<small>' + about + '</small></span></label>').join('');
+const voiced = () => !!S.data?.take && !S.data.take.missing;
+let speaker, playing, reel = {key: '', buffer: null}, tape = {id: '', samples: null};
+async function recording(id) {
+  if (tape.id !== id) {
+    const response = await fetch('/take', {method: 'POST', headers: {authorization: 'Bearer ' + token}, body: id});
+    if (!response.ok) throw Error((await response.json().catch(() => ({}))).error || 'Rekaman narasi tidak terbaca.');
+    const ints = new Int16Array(await response.arrayBuffer()), samples = new Float32Array(ints.length);
+    for (let i = 0; i < ints.length; i++) samples[i] = ints[i] / 32768;
+    tape = {id, samples};
+  }
+  return {samples: tape.samples, rate: 48000};
+}
 // The whole film is mixed once, then played from any point beside the picture.
 async function mixdown() {
-  const wanted = {music: sound.music, ambience: sound.ambience, voices: sound.voices};
+  const wanted = {music: sound.music, ambience: sound.ambience, voices: sound.voices, narration: sound.narration && voiced() && S.data.take.id};
   if (!sound.on || !Object.values(wanted).some(Boolean) || !S.total) return null;
   const key = JSON.stringify([S.pid, S.data.rev, wanted]);
   if (reel.key === key) return reel.buffer;
   notify('Menyiapkan suara…');
   const {soundtrack} = await import('/soundtrack.mjs');
   const clips = S.data.clips.map(c => ({start: c.start, length: c.length, inset: c.in, via: c.via, dissolve: c.dissolve, made: c.made ?? {}, text: c.caption}));
-  const film = await soundtrack(clips, {...wanted, hz: 24000, pause: () => new Promise(done => setTimeout(done))});
+  const film = await soundtrack(clips, {...wanted, speech: wanted.narration ? await recording(wanted.narration) : null, hz: 24000, pause: () => new Promise(done => setTimeout(done))});
   speaker ??= new AudioContext();
   const buffer = speaker.createBuffer(2, film.left.length, film.hz);
   buffer.copyToChannel(film.left, 0); buffer.copyToChannel(film.right, 1);
@@ -53,6 +64,9 @@ const pictures = new Map();
 let toastTimer;
 function notify(message, bad = false) {
   const t = $('#toast');
+  // An open dialog covers the page, so messages move into it.
+  const home = modal.open ? modal : document.body;
+  if (t.parentElement !== home) home.append(t);
   t.textContent = message; t.className = 'show' + (bad ? ' bad' : '');
   clearTimeout(toastTimer); toastTimer = setTimeout(() => t.className = '', bad ? 7000 : 3000);
 }
@@ -135,7 +149,7 @@ function drawHome() {
     '<div class="chips" role="group" aria-label="Nuansa">' + looks.map(l => '<button data-act="pickLook" data-arg="' + l + '" class="' + (l === S.look ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
     '<select id="format" aria-label="Format">' + S.kit.formats.map(f => '<option value="' + f.id + '"' + (f.id === S.format ? ' selected' : '') + '>Format: ' + esc(f.name) + '</option>').join('') + '</select>' +
     '<span class="spacer"></span><button class="primary" data-act="create">Jadikan video ✦</button></div></div>' +
-    '<div class="row helpers"><button class="quiet" data-act="copyPrompt">Salin prompt untuk ChatGPT / Claude</button><button class="quiet" data-act="localAI">Tulis dengan AI lokal</button><button class="quiet" data-act="blank">Proyek kosong</button></div>' +
+    '<div class="row helpers"><button data-act="voiceRoom">' + icon('sound') + 'Buat dengan suara narator</button><button class="quiet" data-act="copyPrompt">Salin prompt untuk ChatGPT / Claude</button><button class="quiet" data-act="localAI">Tulis dengan AI lokal</button><button class="quiet" data-act="blank">Proyek kosong</button></div>' +
     '<h3>Template cerita</h3>' + groupChips() + '<div class="grid">' + storyCards('template') + '</div>' +
     (projects.length ? '<h3>Proyek saya</h3><div class="grid">' + projects.map(p => '<button class="card" data-act="' + (p.film ? 'classic' : 'open') + '" data-arg="' + p.id + '">' +
       (p.thumb ? '<img alt="" src="' + esc(p.thumb) + '">' : '<span class="blank"></span>') + '<b>' + esc(p.title) + '</b><small>' +
@@ -263,7 +277,7 @@ function drawLeft() {
   if (S.left === 'template') box.innerHTML = '<h2>Template cerita</h2>' + groupChips() + '<p class="muted" style="margin:8px 0">Ditambahkan di akhir lini masa.</p><div class="grid">' + storyCards('appendTemplate') + '</div>';
   if (S.left === 'sample') box.innerHTML = '<h2>Adegan contoh</h2><div class="grid">' + S.home.starters.map(([id, name, kind]) =>
     '<button class="card" data-act="starter" data-arg="' + id + '"><img alt="" src="/' + id + '.jpg"><b>' + esc(name) + '</b><small>' + esc(kind) + '</small></button>').join('') + '</div>';
-  if (S.left === 'sound') box.innerHTML = '<h2>Suara</h2><p class="muted">Dibuat otomatis dari cerita, lalu ikut diekspor. Tidak memakai rekaman siapa pun.</p>' + soundChecks() + '<label class="check"><input type="checkbox" data-sound="on"' + (sound.on ? ' checked' : '') + '><span>Putar di pratinjau</span></label>';
+  if (S.left === 'sound') box.innerHTML = '<h2>Suara</h2>' + (voiced() ? '<p class="muted">Narator: <b>' + esc(S.data.take.label) + '</b>, ' + S.data.take.seconds.toFixed(1) + ' detik. Kalau klip dipindah atau dipotong, suaranya ikut.</p>' : S.data.take ? '<p class="banner">Rekaman narasinya sudah tidak ada di komputer ini.</p>' : '<p class="muted">Musik dan efek dibuat otomatis dari cerita, lalu ikut diekspor.</p>') + '<button data-act="voiceRoom" style="margin:8px 0">Buka Ruang narasi</button>' + soundChecks() + '<label class="check"><input type="checkbox" data-sound="on"' + (sound.on ? ' checked' : '') + '><span>Putar di pratinjau</span></label>';
   if (S.left === 'media') box.innerHTML = '<h2>Media</h2><p class="muted">Tambahkan kartu PNG (maks 2 MB) atau berkas .tscene ke akhir lini masa. Impor video dan musik belum tersedia.</p><div class="row" style="margin-top:10px"><button class="primary" data-act="upload">Pilih berkas</button></div>';
 }
 
@@ -330,7 +344,8 @@ function stageForm(made) {
 function cameraForm(made) {
   const chips = (key, list, value) => '<div class="chips">' + list.map(x => '<button data-act="camera" data-arg="' + key + ':' + x.id + '" class="' + (x.id === value ? 'on' : '') + '" aria-pressed="' + (x.id === value) + '">' + esc(x.name) + '</button>').join('') + '</div>';
   const usable = S.kit.shots.filter(x => (x.id !== 'ots' || made.actors.length > 1) && (x.id !== 'insert' || made.topic) && (!['track', 'eyes', 'dutch', 'back', 'pov', 'close', 'medium'].includes(x.id) || made.actors.length));
-  return '<h3>Ukuran gambar</h3>' + chips('shot', usable, made.shot) + '<h3>Gerak kamera</h3>' + chips('move', S.kit.moves, made.move) +
+  const thing = '<h3>Benda sisipan</h3><select data-stage="topic" aria-label="Benda sisipan"><option value="">Tidak ada, tampilkan tokoh</option>' + S.kit.inserts.map(x => '<option value="' + x.id + '"' + (made.shot === 'insert' && x.id === made.topic ? ' selected' : '') + '>' + esc(x.name) + '</option>').join('') + '</select>';
+  return thing + '<h3>Ukuran gambar</h3>' + chips('shot', usable, made.shot) + '<h3>Gerak kamera</h3>' + chips('move', S.kit.moves, made.move) +
     '<h3>Sisi lokasi</h3>' + chips('angle', [0, 1, 2, 3, 4, 5].map(id => ({id, name: String(id + 1)})), (made.angle ?? 0) % 6);
 }
 const restage = (set, all) => {
@@ -525,6 +540,66 @@ const prompt_ = idea => 'Tulis naskah narasi untuk video pendek tentang: ' + (id
   (S.cast.length ? '. Tokohnya: ' + S.cast.map(p => named(p).name).join(', ') + '. Sebut nama tokoh di tiap kalimat dan beri satu aksi yang jelas, misalnya berlari, tidur, menari, sedih, atau bertarung' : '') +
   '. Tulis seperti film pendek: tokoh menginginkan sesuatu, muncul rintangan, ada titik balik yang mengejutkan, lalu penutup yang membekas. Tunjukkan perasaan lewat tindakan, jangan menasihati. Aturan: 7 sampai 9 kalimat, tiap kalimat maksimal 12 kata dan berisi satu kejadian. Sebut tempatnya setiap kali berpindah (misalnya rumah, hutan, pantai, kota) dan waktunya (pagi, sore, malam, hujan). Pakai kata perasaan yang jelas (sedih, takut, kaget, marah, bangga). Jawab hanya naskahnya, tanpa nomor, judul, atau tanda kutip.';
 
+// The narration room: a script, an editor's notes on it, and a voice to read it.
+const V = {script: '', tone: 'dokumenter', kit: null, status: null, takes: [], take: '', voices: [], voice: '', find: '', settings: {}, quote: null, busy: ''};
+try { Object.assign(V, JSON.parse(localStorage.getItem('narration') ?? '{}')); } catch {}
+const keepVoice = () => { try { localStorage.setItem('narration', JSON.stringify({tone: V.tone, voice: V.voice, settings: V.settings})); } catch {} };
+const setting = k => V.settings[k] ?? V.status.tones.find(t => t.id === V.tone).settings[k] ?? V.status.defaults[k];
+const chosenTake = () => V.takes.find(t => t.id === V.take);
+async function voiceRoom() {
+  V.kit ??= {...await import('/delivery.mjs'), ...await import('/speech.mjs')};
+  const {takes, ...status} = await call('voiceStatus');
+  V.status = status; V.takes = takes;
+  V.script ||= S.view === 'home' ? $('#idea').value : S.data.take?.script ?? '';
+  if (S.view === 'editor' && !V.take && voiced()) V.take = S.data.take.id;
+  if (status.waiting) await call('voiceConnect').then(next => { V.status = next; }).catch(error => notify(error.message, true));
+  if (V.status.connected && !V.voices.length) await loadVoices().catch(error => notify(error.message, true));
+  sheet.innerHTML = '<div class="row"><h2 id="modal-title">Ruang narasi</h2><span class="spacer"></span><button class="quiet" data-act="close">Tutup</button></div><div class="booth"><section>' +
+    '<div class="chips" role="group" aria-label="Nada">' + status.tones.map(t => '<button data-act="tone" data-arg="' + t.id + '" title="' + esc(t.about) + '" class="' + (t.id === V.tone ? 'on' : '') + '">' + esc(t.name) + '</button>').join('') + '</div>' +
+    '<textarea id="script" maxlength="3000" rows="13" spellcheck="false" aria-label="Naskah narasi" placeholder="Tulis atau tempel naskah di sini. Satu kalimat, satu gagasan.">' + esc(V.script) + '</textarea>' +
+    '<div class="row"><button class="primary" data-act="perform" title="Menambah arahan emosi dan jeda tanpa mengubah kata">Arahkan suara ✦</button><button data-act="undirect">Lepas arahan</button><button class="quiet" data-act="briefAI">Salin prompt penulis AI</button></div>' +
+    '<div id="coach"></div></section><section id="desk"></section><input type="file" id="ownVoice" accept=".mp3,.wav,.m4a,.flac,.ogg,audio/*" hidden></div>';
+  modal.className = 'wide voice';
+  if (!modal.open) modal.showModal();
+  drawCoach(); drawDesk();
+}
+function drawCoach() {
+  const box = $('#coach');
+  if (!box) return;
+  const directed = V.status.models.find(m => m.id === setting('model')).directed, r = V.kit.review(V.script, {directed});
+  box.innerHTML = !r.words ? '<p class="muted">Catatan editor muncul di sini saat naskah ditulis.</p>' : '<p class="tally"><b>' + r.score + '</b><span>Kekuatan naskah</span><b>' + Math.round(r.seconds) + '</b><span>detik, perkiraan</span><b>' + r.characters + '</b><span>karakter</span></p>' +
+    '<ul class="notes">' + r.notes.map(n => '<li class="' + n.level + '">' + esc(n.message) + '</li>').join('') + '</ul>';
+}
+const slider = (k, name, about, value) => '<label class="slider" title="' + esc(about) + '"><span>' + name + '</span><input type="range" min="0" max="1" step=".05" data-voice="' + k + '" value="' + value + '"><span class="num">' + Math.round(value * 100) + '</span></label>';
+function drawDesk() {
+  const box = $('#desk');
+  if (!box) return;
+  const {status} = V, take = chosenTake(), same = take && V.kit.spokenText(V.script) === take.text;
+  const shelf = V.takes.length ? V.takes.map(t => '<div class="take' + (t.id === V.take ? ' on' : '') + '"><button class="quiet" data-act="hearTake" data-arg="' + t.id + '" aria-label="Putar ' + esc(t.label) + '">' + icon('play') + '</button><button class="pick" data-act="pickTake" data-arg="' + t.id + '" aria-pressed="' + (t.id === V.take) + '"><b>' + esc(t.label) + '</b><small>' + t.seconds.toFixed(1) + ' dtk · ' + esc(t.voice?.name ?? 'rekaman sendiri') + '</small></button><button class="quiet" data-act="dropTake" data-arg="' + t.id + '" aria-label="Hapus ' + esc(t.label) + '">✕</button></div>').join('') : '<p class="muted">Belum ada. Buat dengan ElevenLabs atau pakai rekaman sendiri.</p>';
+  let cloud;
+  if (!status.connected) cloud = '<p class="muted">Tempel kunci API dari akun ElevenLabs-mu, bagian Developers lalu API Keys. Izinnya cukup Text to Speech, Voices, Models, dan User. Kunci hanya disimpan di memori sampai TARANOXA ditutup.</p><div class="row"><input type="password" id="voiceKey" autocomplete="off" spellcheck="false" placeholder="Kunci API" aria-label="Kunci API ElevenLabs" style="flex:1"><button class="primary" data-act="connectVoice">Hubungkan</button></div>';
+  else {
+    const voice = V.voices.find(v => v.id === V.voice), model = setting('model'), left = status.account.left;
+    cloud = '<p class="muted">Terhubung' + (left === null ? '' : ' · sisa ' + left.toLocaleString('id-ID') + ' kredit') + ' <button class="quiet" data-act="leaveVoice">Putuskan</button></p>' +
+      '<div class="row"><input type="search" id="findVoice" value="' + esc(V.find) + '" maxlength="60" placeholder="Cari suara, misalnya Bram" aria-label="Cari suara" style="flex:1"><button data-act="findVoices">Cari</button></div>' +
+      '<div class="row"><select id="voiceId" aria-label="Suara" style="flex:1">' + (voice ? '' : '<option value="">Pilih suara</option>') + V.voices.map(v => '<option value="' + v.id + '"' + (v.id === V.voice ? ' selected' : '') + '>' + esc(v.name + (v.pro ? ' · Pro' : v.category === 'cloned' ? ' · Klon' : '') + (v.indonesian ? ' · Indonesia' : '')) + '</option>').join('') + '</select><button data-act="hearVoice"' + (voice?.hearable ? '' : ' disabled') + ' aria-label="Dengar contoh suara">' + icon('play') + '</button></div>' +
+      '<label class="field"><span>Model</span><select id="voiceModel">' + status.models.map(m => '<option value="' + m.id + '"' + (m.id === model ? ' selected' : '') + ' title="' + esc(m.about) + '">' + esc(m.name) + '</option>').join('') + '</select></label>' +
+      slider('stability', 'Stabil', 'Rendah lebih ekspresif, tinggi lebih rata', setting('stability')) + slider('similarity', 'Kemiripan', 'Seberapa dekat dengan suara aslinya', setting('similarity')) + (voice?.pro && model.startsWith('eleven_v4') ? slider('strength', 'Kekuatan klon', 'Untuk suara Pro. Nol cocok untuk kebanyakan suara', setting('strength')) : '') +
+      (V.quote ? '<div class="confirm"><p>Kirim <b>' + V.quote.characters.toLocaleString('id-ID') + ' karakter</b> ke ElevenLabs dengan suara <b>' + esc(V.quote.voice) + '</b>. Biayanya sekitar <b>' + V.quote.cost.toLocaleString('id-ID') + ' kredit</b>' + (V.quote.left === null ? '' : ' dari sisa ' + V.quote.left.toLocaleString('id-ID')) + '.</p><div class="row"><button class="primary" data-act="speak">Ya, buat suaranya</button><button data-act="cancelQuote">Batal</button></div></div>' : '<button class="primary" data-act="quote" style="margin-top:12px"' + (voice ? '' : ' disabled') + '>Buat suara</button>');
+  }
+  box.innerHTML = '<h3>Rekaman</h3><div class="shelf">' + shelf + '</div>' +
+    (take ? (same ? '' : '<p class="banner">Naskah di kiri berbeda dari rekaman ini. Kalau rekamannya memang mengucapkan naskah baru, <button data-act="retime">cocokkan ulang</button></p>') + (take.doubt ? '<p class="banner">Panjang rekaman tidak sebanding dengan teksnya. Pastikan teks sama persis dengan yang diucapkan.</p>' : '') + '<button class="primary" data-act="filmTake">Jadikan video dari rekaman ini</button>' : '') +
+    '<h3>Rekaman sendiri</h3><p class="muted">Isi naskah persis seperti yang diucapkan, lalu pilih berkasnya. Rekaman tidak dikirim ke mana pun.</p><button data-act="ownVoice">Pilih MP3, WAV, atau M4A</button><h3>ElevenLabs</h3>' + cloud;
+}
+async function loadVoices() { V.voices = (await call('voiceList', {search: V.find})).voices; if (!V.voices.some(v => v.id === V.voice)) V.voice = V.voices[0]?.id ?? ''; }
+async function hear(bytes, raw) {
+  hush(); speaker ??= new AudioContext(); await speaker.resume();
+  let buffer;
+  if (raw) { buffer = speaker.createBuffer(1, bytes.length, 48000); buffer.copyToChannel(bytes, 0); } else buffer = await speaker.decodeAudioData(bytes);
+  playing = speaker.createBufferSource(); playing.buffer = buffer; playing.connect(speaker.destination); playing.start();
+}
+function useTake(take) { V.takes = [take, ...V.takes.filter(t => t.id !== take.id)]; V.take = take.id; V.quote = null; drawDesk(); }
+
 // Export
 let polling;
 async function showQueue(intro = '') {
@@ -563,6 +638,31 @@ async function download(ticket, name) {
 
 // Input
 const actions = {
+  voiceRoom: () => run(async () => { stop(); await voiceRoom(); }),
+  tone: id => { V.tone = id; V.settings = {model: V.settings.model}; V.quote = null; keepVoice(); document.querySelectorAll('[data-act="tone"]').forEach(b => b.classList.toggle('on', b.dataset.arg === id)); drawDesk(); },
+  perform: () => { if (!V.script.trim()) return notify('Tulis naskahnya dulu.', true); V.script = $('#script').value = V.kit.perform(V.script, {tone: V.tone, fresh: true}); V.quote = null; drawCoach(); drawDesk(); notify('Arahan ditambahkan. Kata-katanya tidak berubah.'); },
+  undirect: () => { V.script = $('#script').value = V.kit.lines(V.kit.spokenText(V.script)).join('\n\n'); V.quote = null; drawCoach(); drawDesk(); },
+  briefAI: () => run(async () => { await navigator.clipboard.writeText(V.kit.brief(V.script.length < 200 ? V.script : '', {tone: V.tone, cast: (S.view === 'home' ? S.cast.map(p => named(p).name) : [])})); notify('Prompt disalin. Tempel ke ChatGPT atau Claude, lalu bawa hasilnya ke sini.'); }),
+  connectVoice: () => run(async () => { const field = $('#voiceKey'), key = field.value.trim(); field.value = ''; V.status = {...V.status, ...await call('voiceConnect', {key})}; await loadVoices(); keepVoice(); drawDesk(); notify('ElevenLabs terhubung.'); }),
+  leaveVoice: () => run(async () => { V.status = {...V.status, ...await call('voiceClear')}; V.voices = []; V.quote = null; drawDesk(); }),
+  findVoices: () => run(async () => { V.find = $('#findVoice').value; await loadVoices(); drawDesk(); }),
+  hearVoice: () => run(async () => { const {audio} = await call('voiceSample', {voiceId: V.voice}); await hear(Uint8Array.from(atob(audio), c => c.charCodeAt(0)).buffer); }),
+  quote: () => run(async () => { V.quote = await call('voiceQuote', {script: V.script, voiceId: V.voice, settings: Object.fromEntries(['model', 'stability', 'similarity', 'strength'].map(k => [k, setting(k)]))}); drawDesk(); }),
+  cancelQuote: () => { V.quote = null; drawDesk(); },
+  speak: () => run(async () => { const {ticket} = V.quote; V.quote = null; drawDesk(); notify('ElevenLabs sedang membaca naskahmu…'); const take = await call('voiceSpeak', {ticket, approve: true}); V.status = {...V.status, ...await call('voiceStatus')}; useTake(take); notify('Suara siap, ' + take.seconds.toFixed(1) + ' detik. Dengarkan dulu sebelum dijadikan video.'); }),
+  ownVoice: () => { if (!V.script.trim()) return notify('Tulis dulu teks yang diucapkan di rekaman itu.', true); $('#ownVoice').click(); },
+  pickTake: id => { V.take = id; V.script = $('#script').value = chosenTake().script; V.quote = null; drawCoach(); drawDesk(); },
+  hearTake: id => run(async () => hear((await recording(id)).samples, true)),
+  dropTake: id => run(async () => { if (!confirm('Hapus rekaman ini dari komputer? Berkasnya tidak bisa dikembalikan.')) return; await call('takeDrop', {id}); V.takes = V.takes.filter(t => t.id !== id); if (V.take === id) V.take = ''; drawDesk(); }),
+  retime: () => run(async () => { useTake(await call('takeRetime', {id: V.take, script: V.script})); }),
+  filmTake: () => run(async () => {
+    const editing = S.view === 'editor', cast = editing ? S.data.cast : S.cast;
+    hush(); modal.close(); notify('Menyusun adegan mengikuti suara…');
+    const {id} = await call('narrate', {pid: undefined, take: V.take, ratio: editing ? S.data.ratio : S.ratio, look: editing ? S.data.look : S.look, style: editing ? S.data.style : S.style, format: editing ? 'none' : S.format, cast: cast.map(({base, name, colors}) => ({base, name, colors}))});
+    if (!editing) { S.idea = ''; S.cast = []; S.format = 'none'; }
+    await openProject(id);
+    notify('Storyboard siap. Gambar dan teksnya mengikuti narator.');
+  }),
   home: () => run(goHome),
   classic: () => location.assign('/'),
   open: id => run(() => openProject(id)),
@@ -647,7 +747,7 @@ const actions = {
   ease: name => restyle({ease: name}),
   export: () => run(exportDialog),
   queue: () => run(() => showQueue()),
-  render: () => run(async () => { await call('studioRender', {rev: S.data.rev, sound: {music: sound.music, ambience: sound.ambience, voices: sound.voices}}); await showQueue(); }),
+  render: () => run(async () => { await call('studioRender', {rev: S.data.rev, sound: {music: sound.music, ambience: sound.ambience, voices: sound.voices, narration: sound.narration}}); await showQueue(); }),
   cancel: id => run(() => call('cancel', {id})),
   download: (ticket, button) => run(() => download(ticket, button.dataset.name)),
   folder: () => run(() => call('folder')),
@@ -667,6 +767,7 @@ document.addEventListener('change', event => {
     if (key === 'who') restage({actors: actors.map((a, n) => n === Number(i) ? {...S.people[t.value], action: a.action, mood: a.mood} : a)});
     else if (key === 'mood') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, mood: t.value, prior: undefined} : a)});
     else if (key === 'action') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, action: t.value, mood: undefined, prior: undefined} : a)});
+    else if (key === 'topic') restage(t.value ? {shot: 'insert', topic: t.value} : {shot: actors.length ? 'medium' : 'wide', topic: null});
     else restage({[key]: t.value});
   }
   else if (t.dataset.field !== undefined) field(Number(t.dataset.field), t.value);
@@ -681,6 +782,20 @@ document.addEventListener('change', event => {
     for (const key of ['saturation', 'contrast', 'warmth']) if (extra[key] !== undefined) lens[key] = extra[key];
     restyle({lens: Object.keys(lens).length ? lens : null});
   }
+  else if (t.dataset.voice) { V.settings[t.dataset.voice] = Number(t.value); V.quote = null; keepVoice(); drawDesk(); }
+  else if (t.id === 'voiceId') { V.voice = t.value; V.quote = null; keepVoice(); drawDesk(); }
+  else if (t.id === 'voiceModel') { V.settings.model = t.value; V.quote = null; keepVoice(); drawCoach(); drawDesk(); }
+  else if (t.id === 'ownVoice' && t.files[0]) {
+    const file = t.files[0]; t.value = '';
+    run(async () => {
+      if (file.size > 25e6) throw Error('Berkas suara maksimal 25 MB.');
+      notify('Mencocokkan kata dengan suara…');
+      const {id} = await call('takeDraft', {script: V.script, label: file.name.replace(/\.[^.]+$/, '')});
+      const response = await fetch('/speech', {method: 'POST', headers: {authorization: 'Bearer ' + token, 'content-type': 'application/octet-stream', 'x-draft': id}, body: file}), take = await response.json();
+      if (!response.ok) throw Error(take.error || 'Rekaman tidak terbaca.');
+      useTake(take); notify('Rekaman siap, ' + take.seconds.toFixed(1) + ' detik.');
+    });
+  }
   else if (t.id === 'upload' && t.files[0]) {
     const file = t.files[0], png = /\.png$/i.test(file.name);
     mutate(() => call(png ? 'png' : 'pack', {}, file));
@@ -690,6 +805,8 @@ document.addEventListener('change', event => {
 document.addEventListener('input', event => {
   const t = event.target;
   if (t.id === 'scrub') { stop(); seek(Number(t.value)); }
+  else if (t.id === 'script') { V.script = t.value; const stale = !!V.quote; V.quote = null; drawCoach(); if (stale || V.take) drawDesk(); }
+  else if (t.dataset.voice) t.nextElementSibling.textContent = Math.round(t.value * 100);
   else if (t.id === 'zoom') { S.zoom = Number(t.value); drawTimeline(); paint(); }
   else if (t.dataset.lens !== undefined) t.nextElementSibling.textContent = t.value;
 });
@@ -753,7 +870,7 @@ document.addEventListener('keydown', event => {
   else if (!event.target.closest('input') && (key === 'arrowleft' || key === 'arrowright')) { stop(); seek(S.frame + (key === 'arrowleft' ? -1 : 1) * (event.shiftKey ? 30 : 1)); }
 });
 addEventListener('resize', () => { if (S.view === 'editor') { drawTimeline(); paint(); } });
-modal.addEventListener('close', () => { clearInterval(polling); modal.className = ''; });
+modal.addEventListener('close', () => { if (modal.classList.contains('voice')) hush(); clearInterval(polling); modal.className = ''; });
 
 run(async () => {
   if (!token) throw Error('Buka TARANOXA dari peluncur (Start TARANOXA atau npm start).');

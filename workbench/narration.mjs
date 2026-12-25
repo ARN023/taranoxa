@@ -8,6 +8,7 @@ import {validateScene} from '../src/scene/spec.js';
 import {characters, direct, isPlace, tells, together, verbIn, persona, readActors, times, weathers} from './cast.mjs';
 import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
+import {sentences} from './speech.mjs';
 import {direct as shoot, handle, joins, motion, moves, shots} from './shots.mjs';
 
 // Plane units. drawPlane covers the surface, so a tall frame shows only the middle.
@@ -20,7 +21,12 @@ export const maxSeconds = 60, maxLength = 1500;
 
 // Order matters: the first topic with the best score wins.
 const topics = [
-  ['system', 'tata-surya solar-system orbit mengorbit satelit satellite'],
+  ['brand', 'taranoxa'],
+  ['capsule', 'satelit satellite kapsul wahana orbit mengorbit capsule probe'],
+  ['microscope', 'mikroskop milimeter mikroskopis microscope millimeter'],
+  ['cell', 'sel sel-sel protein membran cell cells'],
+  ['drop', 'air tetes tetesan embun water drop dew'],
+  ['system', 'tata-surya solar-system'],
   ['saturn', 'saturnus saturn cincin ring rings planet planets'],
   ['blackhole', 'lubang-hitam black-hole singularitas gravitasi gravity'],
   ['galaxy', 'galaksi galaxy semesta universe bintang star stars nebula angkasa antariksa space kosmos'],
@@ -39,8 +45,8 @@ const topics = [
   ['umbrella', 'payung umbrella'],
   ['treasure', 'harta-karun harta peti emas treasure gold'],
   ['sun', 'matahari sun solar panas heat energi energy'],
-  ['helix', 'dna gen gene genetik sel cell virus bakteri biologi molekul'],
-  ['ocean', 'laut samudra ocean sea ombak wave waves air water sungai danau ikan paus'],
+  ['helix', 'dna gen gene genetik virus bakteri biologi molekul'],
+  ['ocean', 'laut samudra ocean sea ombak wave waves sungai danau ikan paus'],
   ['rain', 'hujan rain badai storm awan cuaca salju banjir'],
   ['mountain', 'gunung mountain bukit vulkan lembah puncak'],
   ['character', 'kamu aku kita orang manusia anak teman people you human cerita kisah hewan kelinci'],
@@ -53,6 +59,9 @@ const topics = [
   ['heart', 'cinta love hati heart sehat health sayang bahagia happy jantung'],
   ['rocket', 'roket rocket terbang fly meluncur launch misi mission mulai start sukses success'],
 ].map(([name, words]) => ({name, words: words.split(' ')}));
+// Things a shot can show on their own, by the name the studio gives them.
+export const inserts = Object.entries({capsule: 'Satelit', microscope: 'Mikroskop', cell: 'Sel', drop: 'Tetes air', helix: 'DNA', earth: 'Bumi', moon: 'Bulan', sun: 'Matahari', saturn: 'Saturnus', system: 'Tata surya', galaxy: 'Galaksi', blackhole: 'Lubang hitam', rocket: 'Roket', flower: 'Bunga', letter: 'Surat', cake: 'Kue', gift: 'Hadiah', key: 'Kunci', lamp: 'Lentera', fire: 'Api', photo: 'Foto', phone: 'Ponsel',
+  boat: 'Perahu', umbrella: 'Payung', treasure: 'Peti harta', heart: 'Hati', clock: 'Jam', idea: 'Ide', network: 'Jaringan', growth: 'Grafik naik', question: 'Tanda tanya', brand: 'Bintang TARANOXA'}).map(([id, name]) => ({id, name}));
 export const concepts = [...topics.map(t => t.name), 'number', 'question', 'nova'];
 
 const tokens = sentence => sentence.toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -118,6 +127,7 @@ export function durations(parts) {
 }
 
 const mul = (a, b) => ['*', a, b], add = (a, b) => ['+', a, b];
+const sub_ = (a, b) => ['-', a, b];
 const sin = x => ['sin', x], cos = x => ['cos', x];
 const tau = Math.PI * 2;
 const circle = (x, y, radius, color, more = {}) => ({type: 'circle', x, y, radius, color, ...more});
@@ -135,6 +145,12 @@ const lights = c => [
 // Each entry returns either {solid} for a 3D world or {flat} for a 2D drawing.
 // Solids sit around the origin within a radius of about 1.7.
 const art = {
+  brand: () => ({flat: [circle(0, -10, 250, '#ffd589', {glow: true, opacity: add(.4, mul(.12, sin(mul('t', 1.6))))}), {type: 'group', y: -10, rz: ['-', 0, mul(.5, ['-', 1, 'enter'])], children: [path([[0, -150], [35, -38], [147, -3], [35, 32], [0, 144], [-35, 32], [-147, -3], [-35, -38]], '#ffd589', {closed: true}), path([[0, -150], [35, -38], [147, -3], [0, -3]], '#fff0c8', {closed: true, opacity: .55})]}, ...many(3, i => circle(0, -10, add(170, mul(26 + i * 20, 'enter')), 'none', {stroke: '#ffd589', lineWidth: 2, opacity: .4 - i * .1}))]}),
+  capsule: () => ({flat: [{type: 'group', rz: add(-.16, mul(.05, sin(mul('t', .9)))), children: [...[-1, 1].flatMap(k => [rect(k * 92 - 34, -8, 68, 14, '#aab4c4'), rect(k * 158 - 52, -52, 104, 100, '#2f5fb0', {corner: 6}), ...[-26, 0, 26].map(v => rect(k * 158 + v - 2, -52, 4, 100, '#9fc4ff')), rect(k * 158 - 52, -4, 104, 4, '#9fc4ff')]), path([[-62, 96], [-78, -10, -46, -104, 0, -124], [46, -104, 78, -10, 62, 96]], '#eef2f7', {closed: true}), path([[-62, 96], [62, 96], [50, 122], [-50, 122]], '#7f8aa0', {closed: true}), circle(0, -30, 31, '#23304a'), circle(0, -30, 24, '#7fd0ff'), circle(-8, -38, 7, '#ffffff', {opacity: .8}), rect(-50, 34, 100, 9, '#ff7a59', {corner: 4})]}, ...many(9, i => circle(-190 + (i * 97) % 380, -140 + (i * 71) % 270, 2.6 + i % 3, '#ffffff', {opacity: add(.55, mul(.4, sin(add(mul('t', 2), i))))}))]}),
+  microscope: () => ({flat: [circle(20, -6, 190, '#5fe0d0', {glow: true, opacity: .4}), rect(-104, 104, 208, 24, '#3b4256', {corner: 11}), path([[-70, 108], [-118, 20, -96, -92, -18, -104], [-20, -74], [-74, -62, -84, 24, -40, 108]], '#4a5570', {closed: true}), {type: 'group', x: 8, y: -44, rz: .24, children: [rect(-25, -92, 50, 130, '#eef2f7', {corner: 10}), rect(-31, -118, 62, 34, '#3b4256', {corner: 9}), rect(-17, 36, 34, 32, '#8a93a5', {corner: 5})]}, rect(-58, 52, 132, 13, '#6a7690', {corner: 5}), circle(20, 46, add(13, mul(2, sin(mul('t', 3)))), '#7ff0dc', {glow: true}), circle(20, 47, 6, '#ffb870'), circle(-62, 66, 16, '#ffd589')]}),
+  cell: () => ({flat: [circle(0, 0, 205, '#5fe0d0', {glow: true, opacity: .4}), ...many(16, i => ({type: 'group', rz: add(i * tau / 16, mul('t', .18)), children: [path([[-15, -166], [0, -150], [15, -166], [10, -132], [-10, -132]], i % 2 ? '#ffb05a' : '#ffd589', {closed: true}), circle(0, -130, 10, i % 2 ? '#ff9a4a' : '#ffc46a')]})),
+    circle(0, 0, add(118, mul(4, sin(mul('t', 1.8)))), '#2f8f96'), circle(0, 0, add(108, mul(4, sin(mul('t', 1.8)))), '#7fe0d4', {opacity: .75}), ...many(7, i => circle(mul(64, cos(add(mul('t', .3), i * tau / 7))), mul(58, sin(add(mul('t', .3), i * tau / 7))), 9 + i % 3 * 4, ['#ff9fb8', '#ffe08a', '#a8b8ff'][i % 3], {opacity: .9})), circle(6, -4, 38, '#7a5ac8'), circle(-4, -14, 13, '#b9a4f0'), circle(-52, -58, 17, '#ffffff', {opacity: .45})]}),
+  drop: () => ({flat: [circle(0, 6, 200, '#8fe0ff', {glow: true, opacity: .5}), {type: 'group', sy: add(1, mul(.03, sin(mul('t', 3.4)))), sx: sub_(1, mul(.03, sin(mul('t', 3.4)))), children: [path([[0, -160], [28, -92, 104, -30, 104, 44], [104, 104, 56, 142, 0, 142], [-56, 142, -104, 104, -104, 44], [-104, -30, -28, -92, 0, -160]], '#3fa9e0', {closed: true}), path([[0, -118], [22, -66, 78, -14, 78, 44], [78, 88, 42, 116, 0, 116], [-42, 116, -78, 88, -78, 44], [-78, -14, -22, -66, 0, -118]], '#8fdcff', {closed: true, opacity: .6}), path([[-56, 34], [-54, -4, -34, -30, -20, -48], [-32, -8, -38, 18, -34, 58]], '#ffffff', {closed: true, opacity: .8}), circle(-34, 84, 9, '#ffffff', {opacity: .8})]}, ...many(3, i => ({type: 'group', y: 166, sx: add(.6 + i * .3, mul(.12, sin(add(mul('t', 2), i)))), sy: .24, children: [circle(0, 0, 120, 'none', {stroke: '#bfeeff', lineWidth: 5, opacity: .7 - i * .2})]}))]}),
   flower: c => ({flat: [circle(0, -30, 170, '#ffd0dc', {glow: true, opacity: .5}), stroke([[0, 130], [10, 60, -14, 20, 0, -30]], '#4f9a52', 13), path([[2, 74], [60, 20, 98, 40, 104, 66], [70, 92, 30, 96, 2, 74]], '#62b565', {closed: true}), {type: 'group', y: -46, rz: mul(.06, sin(mul('t', 1.4))), children: [...many(7, i => ({type: 'group', rz: i * tau / 7, children: [path([[0, 0], [-44, -34, -34, -96, 0, -104], [34, -96, 44, -34, 0, 0]], i % 2 ? '#ff7f9f' : '#ff96b0', {closed: true})]})), circle(0, 0, 27, '#ffd75e'), circle(-6, -6, 9, '#fff0b0')]}]}),
   letter: () => ({flat: [{type: 'group', rz: -.06, children: [rect(-150, -88, 300, 196, '#f7ecd6', {corner: 10}), path([[-150, -80], [0, 34], [150, -80]], '#ead8b6', {closed: true}), stroke([[-148, -80], [0, 34], [148, -80]], '#c9a878', 6), circle(0, 24, 31, '#c8433f'), {type: 'text', text: '♥', x: 0, y: 37, size: 36, weight: 800, align: 'center', color: '#ffd9d0'}]}]}),
   cake: () => ({flat: [circle(0, -90, 130, '#ffe0a0', {glow: true, opacity: .6}), rect(-140, 104, 280, 16, '#d8dee8', {corner: 8}), rect(-116, 10, 232, 98, '#e8a26a', {corner: 12}), path([[-122, 16], [-122, -26, 122, -26, 122, 16], [122, 44], [96, 72, 70, 30, 44, 44], [16, 66, -8, 34, -34, 46], [-60, 66, -92, 30, -122, 44]], '#fff2ec', {closed: true}), ...[-60, 0, 60].flatMap(x => [rect(x - 6, -78, 12, 62, '#7fc4e8', {corner: 4}), path([[x, -122], [x + 13, -98, x + 9, -84, x, -82], [x - 9, -84, x - 13, -98, x, -122]], '#ffb52e', {closed: true, sy: 1})]), ...[-86, -30, 28, 84].map(x => circle(x, 4, 9, '#e8503f'))]}),
@@ -272,13 +288,15 @@ function living(concept, c, {look, seconds, layout, seed, shot, move, win}) {
 const fade = (from, to) => ({keys: [[from, 0], [to, 1]], ease: 'smooth'});
 
 // Topics that a place, a character or a mark already shows.
-const cosmic = new Set(['saturn', 'blackhole', 'system', 'galaxy', 'moon', 'sun', 'earth', 'rocket']);
+const cosmic = new Set(['capsule', 'saturn', 'blackhole', 'system', 'galaxy', 'moon', 'sun', 'earth', 'rocket']);
 const scenic = new Set(['character', 'forest', 'city', 'mountain', 'ocean', 'question', 'nova']);
 
 const tag = concept => scenic.has(concept) || concept === 'clock' ? null : concept;
 // What a sentence shows apart from its people. Hours count as a clock, "every day" does not.
 function subject(sentence, step) {
   const {concept, keyword} = understand(sentence), actors = step.actors ?? [];
+  // A year said on its own is worth seeing.
+  if (/^\D{0,14}\b[12]\d{3}\b\D?$/.test(sentence.trim())) return 'number';
   if (concept === 'clock') return /^(waktu|jam|detik|menit|time|sejarah|history)/.test(stem(keyword)) ? 'clock' : null;
   if (!actors.length) return ['forest', 'city', 'mountain', 'ocean', 'character'].includes(concept) ? null : concept;
   if (actors.some(a => characters.find(ch => ch.id === a.base).words.includes(stem(keyword)))) return null;
@@ -297,9 +315,9 @@ function filmed({figure}, o) {
     else { const k = mul(layouts[ratio].scale * .98, 'enter'); picture = {type: 'group', sx: k, sy: k, children: style.finish((flatArt[topic] ?? (() => drawn.flat))(c), 'art')}; }
   }
   const marks = [...recording(style, framing.step), ...badge(framing, style)];
-  const {layers, lens} = (style.spatial ? film3d : film2d)({...o, picture, solid, ratio, reserve: marks.reduce((n, m) => n + (m.repeat ?? 1) + 8, 0)});
+  const {layers, lens, materials: globe} = (style.spatial ? film3d : film2d)({...o, picture, solid, ratio, reserve: marks.reduce((n, m) => n + (m.repeat ?? 1) + 8, 0)});
   if (marks.length) layers.push({space: '2d', nodes: marks});
-  return {scene: {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#070617', ...(materials ? {materials} : {}),
+  return {scene: {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#070617', ...(materials || globe ? {materials: {...materials, ...globe}} : {}),
     bindings: [...base, ...o.cues, ...(style.overlay ? [['detik', add(10, ['floor', 't'])]] : []), ['beat', style.step ? ['/', ['floor', mul('t', style.step)], style.step] : 't']],
     direction: artDirection({look, quality: 'draft', haze: 0, ...(lens ? {lens} : {}), ...(style.render ? {finish: style.render} : {})}), layers}}, lens};
 }
@@ -307,7 +325,7 @@ function filmed({figure}, o) {
 // Four decimals are far below a pixel and keep saved scenes small.
 const compact = scene => JSON.parse(JSON.stringify(scene, (_, v) => typeof v === 'number' ? Math.round(v * 1e4) / 1e4 : v));
 
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, format = 'none', step = 1, steps = 1, day = step} = {}) {
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, format = 'none', step = 1, steps = 1, day = step} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
@@ -332,10 +350,21 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   const hook = index === 0, end = seconds * 30 - 1, many = part.split(/\s+/).filter(Boolean).length;
   frames = Math.max(1, Math.min(frames, seconds * 30 - inset));
   silent ||= !many;
+  if (said !== null && (!Array.isArray(said) || said.length > 40 || said.some((f, i) => !Number.isInteger(f) || f < 0 || f > 300 || i && f < said[i - 1]))) throw Error('Waktu kata tidak valid.');
+  if (speech !== null && (!Number.isInteger(speech) || speech < 0 || speech > 1800)) throw Error('Waktu suara tidak valid.');
   // The clip shows part of its scene. The rest lets the picture keep moving in a join.
   const win = {from: inset / end, to: Math.min(1, (inset + frames) / end)}, at = frame => Math.min(1, Math.max(0, (inset + frame) / end));
   // Words arrive at the speed of speech and leave a breath at the end.
   const spoken = Math.min(frames * .8, Math.max(10, many / 3.4 * 30));
+  // With a voice, every word appears as it is heard.
+  const heard = () => {
+    const keys = [], push = (frame, value) => { const u = Math.min(1, Math.max(at(frame), (keys.at(-1)?.[0] ?? -1) + .0008)); if (u < 1) keys.push([+u.toFixed(5), +(value / (many + .15)).toFixed(4)]); };
+    said.forEach((frame, i) => { if (many <= 15) push(Math.max(0, frame - 2), i); push(frame + 3, i + 1); });
+    if (keys.length < 2) return 1;
+    keys.at(-1)[1] = 1;
+    return {keys};
+  };
+  const timed = said?.length === many && many > 0;
   const enter = {keys: [[at(0), 0], [Math.max(at(0) + .01, at(15)), 1]], ease: 'backOut'};
   const bindings = [['enter', enter], ['late', fade(at(12), Math.max(at(12) + .01, at(32)))], ['spin', mul('t', .7)]];
   const plain = w => stem(w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, ''));
@@ -346,13 +375,13 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   const veil = (keys) => rect(0, 0, 1280, 720, '#04040a', {opacity: {keys, ease: 'smooth'}});
   const words = {space: '2d', nodes: [...(silent ? [] : [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
     align: 'center', color, fit: layout.width, lines: 4, accent, stroke: shade, lineWidth: 9, ...(family ? {family} : {}), ...(highlight ? {highlight} : {}),
-    opacity: {keys: [[Math.min(.99, at(frames - 1)), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}, reveal: fade(at(hook ? 9 : 1), Math.max(at(hook ? 9 : 1) + .02, at(spoken + (hook ? 8 : 0))))}]),
+    opacity: {keys: [[Math.min(.99, at(frames - 1)), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}, reveal: timed ? heard() : fade(at(hook ? 9 : 1), Math.max(at(hook ? 9 : 1) + .02, at(spoken + (hook ? 8 : 0))))}]),
     // The film opens out of darkness and leaves the same way.
     ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]};
-  const timing = {inset, frames, start, heat, phase, ...(fresh ? {fresh} : {}), ...(silent ? {silent} : {}), ...(outro ? {outro} : {})};
+  const timing = {inset, frames, start, heat, phase, ...(fresh ? {fresh} : {}), ...(silent ? {silent} : {}), ...(outro ? {outro} : {}), ...(said ? {said} : {}), ...(speech !== null ? {speech} : {})};
   if (styleId !== 'kosmik' || actors.length || format !== 'none') {
     const {scene, lens} = filmed({figure}, {ratio, look, style, actors: shot === 'insert' ? [] : actors, place, time: styleId === 'kosmik' || style.dark ? 'malam' : time, weather, shot, move, angle, seen: win, from: start / 30, cues: cues(seconds, inset, Math.round(spoken)),
-      mood: actors[0]?.mood ?? 'calm', heat, fresh, silent, topic: shot === 'insert' ? topic : null, seconds, seed, base: bindings, framing});
+      mood: actors[0]?.mood ?? 'calm', heat, fresh, silent: silent || !!said, topic: shot === 'insert' ? topic : null, seconds, seed, base: bindings, framing});
     if (words.nodes.length) scene.graph.layers.push(words);
     if (start) scene.graph.startFrame = start;
     return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...(lens ? {lens} : {}), ...framing}};
@@ -388,8 +417,29 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   return {concept, keyword, scene: validateScene(scene), made: record};
 }
 
-export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32} = {}) {
-  const parts = split(text), seconds = durations(parts);
+// A recorded voice divided into thoughts: sentences first, then clauses long enough to
+// carry a picture of their own. Times are in frames of the finished film.
+export function clauses({words, seconds}) {
+  const list = [];
+  for (const sentence of sentences(words)) {
+    let from = 0;
+    sentence.forEach((w, i) => {
+      const count = i - from + 1, left = sentence.length - i - 1, long = w.to - sentence[from].from;
+      const comma = /[,;:—–]$/.test(w.text) && count >= 3 && long >= 1 && (left >= 3 || !left), link = count >= 6 && left >= 4 && long >= 3.4 && /^(dan|tetapi|tapi|karena|sehingga|untuk|agar|supaya|lalu|and|but|because|so|to)$/i.test(sentence[i + 1].text);
+      if (left && !comma && !link && count < 16) return;
+      list.push(sentence.slice(from, i + 1)); from = i + 1;
+    });
+  }
+  // A word or two alone cannot hold a picture, unless it closes the film.
+  for (let i = list.length - 2; i >= 0; i--) if (list[i].length < 3 && list[i].at(-1).to - list[i][0].from < 1.1 && list[i].length + list[i + 1].length <= 16) list.splice(i, 2, [...list[i], ...list[i + 1]]);
+  if (list.length > 32) throw Error('Narasi ini terlalu banyak kalimat untuk 32 klip. Gabungkan beberapa kalimat pendek.');
+  // Cut in the breath, closer to the word that follows.
+  const starts = list.map((c, i) => i ? Math.round((c[0].from - Math.min(.1, Math.max(0, c[0].from - list[i - 1].at(-1).to) * .5)) * 30) : 0), end = Math.max(Math.round(seconds * 30), Math.round(list.at(-1).at(-1).to * 30) + 2);
+  return list.map((c, i) => ({text: c.map(w => w.text).join(' ').slice(0, 200), at: starts[i], to: starts[i + 1] ?? end, words: c.map(w => Math.max(starts[i], Math.round(w.from * 30)))}));
+}
+
+export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null} = {}) {
+  const clocks = speech && clauses(speech), parts = clocks ? clocks.map(c => c.text) : split(text), seconds = clocks ? clocks.map(c => (c.to - c.at) / 30) : durations(parts);
   if (parts.length > room) throw Error('Lini masa maksimal 32 klip.');
   // "Hari 3" in the narration sets the counter. Without any, each sentence is a day.
   const ordinal = ['', 'pertama', 'kedua', 'ketiga', 'keempat', 'kelima', 'keenam', 'ketujuh'];
@@ -398,17 +448,19 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   const days = parts.map((_, i) => told.some(Boolean) ? today = told[i] || today : from + i + 1);
   // The cosmic style without a cast keeps its own pictures for every topic.
   const cosmicOnly = style === 'kosmik' && !cast.length && format === 'none';
-  const steps = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(parts, cast);
+  const steps = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(parts, cast, {voiceover: !!clocks});
   if (!cosmicOnly) for (const [i, step] of steps.entries()) {
     if (style === 'kosmik' && step.place === 'park') step.place = 'space';
+    if (understand(parts[i]).concept === 'brand' && parts[i].split(/\s+/).length < 3) { step.actors = []; step.place = 'orbit'; }
+    else if (clocks && subject(parts[i], step) === 'number') step.actors = [];
     if (!step.actors.length && understand(parts[i]).concept === 'character') step.actors = [{...persona('boy'), action: 'wave'}];
     // With nobody on stage the picture is the subject, so the place follows it.
     if (!step.actors.length) {
       const {concept} = understand(parts[i]);
-      step.place = cosmic.has(concept) ? 'space' : {forest: 'forest', city: 'city', mountain: 'mountain', ocean: 'beach'}[concept] ?? step.place;
+      step.place = concept === 'brand' ? 'orbit' : cosmic.has(concept) ? step.place === 'orbit' ? 'orbit' : 'space' : {forest: 'forest', city: 'city', mountain: 'mountain', ocean: 'beach'}[concept] ?? step.place;
     }
   }
-  const list = shoot(parts, steps, seconds, {room, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : subject});
+  const list = shoot(parts, steps, seconds, {room, clocks, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : subject});
   const scenes = list.map(({text: caption, sentence, via, frames, topic, ...step}, index) => {
     // Spare picture on both sides keeps moving through a transition.
     const length = Math.min(10, Math.ceil((frames + handle * 2) / 30)), inset = Math.min(handle, length * 30 - frames), {figure} = understand(parts[sentence]), join = joins.find(j => j.id === via);

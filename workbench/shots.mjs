@@ -61,10 +61,10 @@ const coverage = {
   sad: ['close', 'back', 'eyes'], scared: ['close', 'dutch', 'eyes'], think: ['medium', 'close', 'eyes'], love: ['close', 'medium', 'eyes'], hug: ['medium', 'close', 'full'], scold: ['low', 'close', 'medium'],
   fight: ['dutch', 'close', 'low'], fall: ['full', 'high', 'close'], sleep: ['high', 'close', 'wide'], dance: ['full', 'low', 'medium'], cheer: ['low', 'medium', 'full'], jump: ['low', 'full', 'medium'],
   flex: ['low', 'medium', 'close'], read: ['medium', 'close', 'full'], work: ['medium', 'close', 'full'], eat: ['medium', 'close', 'full'], sit: ['full', 'close', 'back'],
-  point: ['medium', 'close', 'full'], wave: ['full', 'medium', 'close'], talk: ['medium', 'close', 'full'], idle: ['full', 'medium', 'close'],
+  point: ['medium', 'close', 'full'], wave: ['full', 'medium', 'close'], talk: ['medium', 'close', 'full'], float: ['medium', 'full', 'close'], shrink: ['medium', 'close', 'high'], ball: ['close', 'high', 'medium'], grow: ['medium', 'low', 'close'], idle: ['full', 'medium', 'close'],
 };
 const stirred = {
-  run: ['shake', 'still'], stagger: ['shake', 'push'], fight: ['shake', 'crash'], scold: ['push', 'shake'], fall: ['shake', 'sink'], sleep: ['sink', 'push'], dance: ['right', 'left', 'pull'], cheer: ['pull', 'rise'], fly: ['still', 'rise'], walk: ['still', 'push'],
+  run: ['shake', 'still'], stagger: ['shake', 'push'], fight: ['shake', 'crash'], scold: ['push', 'shake'], fall: ['shake', 'sink'], sleep: ['sink', 'push'], dance: ['right', 'left', 'pull'], cheer: ['pull', 'rise'], fly: ['still', 'rise'], float: ['left', 'pull', 'right'], shrink: ['push', 'sink'], ball: ['push', 'left'], grow: ['pull', 'rise'], walk: ['still', 'push'],
 };
 // The camera moves for a reason: toward a feeling, away from loss, unsteady in fear.
 const swayed = {sad: ['push', 'still', 'pull'], scared: ['shake', 'crash', 'push'], shocked: ['crash', 'push'], angry: ['push', 'shake'], love: ['push', 'right', 'left'], worried: ['push', 'left'], curious: ['push', 'right'], tired: ['sink', 'still'], proud: ['rise', 'push'], determined: ['push', 'rise']};
@@ -87,15 +87,15 @@ function joinFor({arrives, jumped, heat, mood, previous, tense, comic}, turns) {
 }
 
 // steps: one per sentence with actors, place, time and weather. topicOf says what a sentence is about.
-export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf = () => '', verbOf = () => null, together = () => false, tense = false, comic = false, room = 32, limit = 60} = {}) {
+export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf = () => '', verbOf = () => null, together = () => false, tense = false, comic = false, room = 32, limit = 60, clocks = null} = {}) {
   const list = [], seen = new Map(), shape = arc(sentences, steps);
-  let last = {}, turns = 0, spare = room - sentences.length, quiet = Math.min(3, Math.floor(sentences.length / 2));
+  let last = {}, turns = 0, spare = room - sentences.length, quiet = clocks ? 0 : Math.min(3, Math.floor(sentences.length / 2));
   sentences.forEach((sentence, index) => {
     const step = steps[index], {actors = []} = step, lead = actors[0], action = lead?.action, mood = lead?.mood ?? 'calm', {heat, turn, phase, last: ends} = shape[index];
     const topic = topicOf(sentence, step), words = sentence.split(/\s+/).length, still = ['sad', 'love', 'tired'].includes(mood) && !travel.has(action);
     const arrives = !index || step.place !== last.place, jumped = !arrives && (step.time !== last.time || later.test(sentence));
     // Danger is cut faster and tenderness is held longer.
-    const eager = heat > .7 ? 3 : still ? 6 : 4, extra = Math.min(spare, words >= 9 && seconds[index] >= 4 && !still ? 2 : words >= (topic && lead ? 4 : seconds[index] > 2 ? eager : 5) ? 1 : 0);
+    const eager = heat > .7 ? 3 : still ? 6 : 4, clock = clocks?.[index], extra = clock ? Math.min(spare, clock.words.length >= 7 ? 2 : clock.words.length >= 4 ? 1 : 0, Math.max(clock.to - clock.at > 240 ? 1 : 0, Math.round((clock.to - clock.at) / 30 / (heat > .7 ? 1.9 : still ? 3.2 : 2.6)) - 1)) : Math.min(spare, words >= 9 && seconds[index] >= 4 && !still ? 2 : words >= (topic && lead ? 4 : seconds[index] > 2 ? eager : 5) ? 1 : 0);
     spare -= extra;
     const beats = phrases(sentence, 1 + extra), sizes = [];
     let wanted = !actors.length ? (topic ? ['insert', 'wide', 'insert'] : ['wide', 'high', 'wide']) : [...coverage[action]];
@@ -118,10 +118,13 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
       sizes.push(size);
     }
     const total = Math.round(seconds[index] * 30 * (tempo[mood] ?? 1) + (phase === 'peak' ? 8 : 0)), share = beats.map(b => b.split(/\s+/).length + 1.6), sum = share.reduce((a, b) => a + b);
+    // With a voice, each cut falls just before the word that opens the next shot.
+    let spoken = 0;
+    const spans = clock && beats.map(b => { const from = spoken, count = b.split(/\s+/).length; spoken += count; return {from: from ? Math.max(clock.at + 8, clock.words[from] - 3) : clock.at, words: clock.words.slice(from, from + count)}; });
     let spent = 0;
     const base = {...step, sentence: index, heat, phase, topic: null};
     beats.forEach((text, beat) => {
-      const shot = sizes[beat], options = ['insert', 'wide', 'pov', 'back', 'eyes'].includes(shot) ? calm[shot] : stirred[action] ?? swayed[mood] ?? calm[shot], frames = Math.max(24, Math.round(total * share[beat] / sum));
+      const shot = sizes[beat], options = ['insert', 'wide', 'pov', 'back', 'eyes'].includes(shot) ? calm[shot] : stirred[action] ?? swayed[mood] ?? calm[shot], frames = spans ? Math.max(6, (spans[beat + 1]?.from ?? clock.to) - spans[beat].from) : Math.max(24, Math.round(total * share[beat] / sum)), voice = spans && {speech: spans[beat].from, said: spans[beat].words.map(f => Math.max(0, f - spans[beat].from))};
       const angle = (seen.get(step.place) ?? 0) + (shot === 'ots' ? 0 : beat);
       // Shot and reverse shot: the second one looks at the listener.
       const change = beat && lead ? verbOf(text) : null, doing = change && change !== action && !(change === 'hug' && actors.length < 2) ? actors.map((a, i) => !i || together(change) ? {...a, action: change, mood: ['hug', 'love'].includes(change) ? 'love' : a.mood, prior: undefined} : a) : actors;
@@ -130,7 +133,7 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
       if (via !== 'cut') turns++;
       // Performances begin where the last shot left them, except when a new feeling arrives.
       const fresh = doing !== actors || !beat && !!lead && (last.actors?.find(a => a.name === lead.name)?.action !== action || !!lead.prior);
-      list.push({...base, actors: order, text, topic: shot === 'insert' || !actors.length ? topic : null, shot, move: !index && !beat ? 'sink' : options[(index + beat) % options.length], angle: angle % 6, via, frames, start: spent, fresh});
+      list.push({...base, actors: order, text, topic: shot === 'insert' || !actors.length ? topic : null, shot, move: !index && !beat ? 'sink' : options[(index + beat) % options.length], angle: angle % 6, via, frames, start: spent, fresh, ...voice});
       spent += frames;
     });
     // After a strong or turning line, hold on a face and let it land.
@@ -144,6 +147,12 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
   });
   // Leave the story from a distance, slowly.
   const final = steps.at(-1);
+  if (clocks) {
+    // The voice sets the length. The last picture stays a little longer, then goes dark.
+    const end = list.at(-1), tail = Math.min(50, limit * 30 - end.speech - end.frames, 270 - end.frames);
+    end.frames += Math.max(0, tail); end.outro = true;
+    return list;
+  }
   if (spare > 0 && sentences.length > 2 && final.actors?.length) list.push({...final, sentence: sentences.length - 1, heat: .3, phase: 'after', topic: null, text: '', shot: ['sleep', 'fall'].includes(final.actors[0].action) || list.at(-1).shot === 'back' ? 'wide' : 'back', move: 'pull', angle: (seen.get(final.place) ?? 0) % 6, via: 'cut', frames: 54, start: 0, fresh: false, silent: true, outro: true});
   else if (list.length) list.at(-1).outro = true;
   // Never run past the limit. Trim evenly, and drop silent holds first.

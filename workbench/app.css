@@ -172,3 +172,28 @@ progress{width:100%;height:8px;accent-color:var(--nova)}
 @media(max-width:1280px){.work{grid-template-columns:72px 240px minmax(0,1fr) 270px}}
 @media(max-height:820px){.editor{grid-template-rows:52px minmax(0,1fr) 236px}header{height:52px}nav button{padding:5px 0}.names,.lanes{grid-template-rows:22px 62px 28px 56px}.join{top:20px}.hero h1{font-size:32px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* Narration room */
+#modal.voice{width:min(1080px,95vw)}
+.booth{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(300px,1fr);gap:22px;margin-top:12px}
+.booth textarea{margin:12px 0 10px;font-size:14.5px;line-height:1.62;min-height:270px}
+.booth .row+.row{margin-top:8px}
+.booth input[type=password],.booth input[type=search]{background:#090a22;border:1px solid var(--line);border-radius:10px;padding:8px 10px;min-width:0}
+.booth h3:first-child{margin-top:0}
+.booth .field{margin-top:10px}
+.tally{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 7px;margin:14px 0 8px;color:var(--dim);font-size:12px}
+.tally b{font-family:var(--head);font-size:21px;color:var(--nova);font-variant-numeric:tabular-nums}
+.tally span{margin-right:12px}
+.notes{list-style:none;display:grid;gap:6px;max-height:190px;overflow:auto}
+.notes li{padding:7px 10px;border-left:3px solid var(--line);background:#ffffff07;border-radius:0 8px 8px 0;font-size:12.5px}
+.notes .penting{border-color:var(--rose)}.notes .saran{border-color:var(--nova)}.notes .baik{border-color:var(--aurora)}
+.shelf{display:grid;gap:6px;max-height:196px;overflow:auto;margin-bottom:10px}
+.take{display:grid;grid-template-columns:36px minmax(0,1fr) 32px;align-items:center;border:1px solid var(--line);border-radius:10px;background:#090a22}
+.take.on{border-color:var(--nova)}
+.take button{padding:6px;border-color:transparent;background:none}
+.take .pick{flex-direction:column;align-items:flex-start;gap:0;text-align:left}
+.take b,.take small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.take small{color:var(--dim);font-weight:500}
+.confirm{margin-top:12px;padding:11px 12px;border:1px solid var(--nova);border-radius:12px;background:#ffd58912}
+.confirm p{margin-bottom:9px}
+@media(max-width:860px){.booth{grid-template-columns:1fr}}

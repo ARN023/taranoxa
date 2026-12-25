@@ -121,7 +121,7 @@ function ears(look, r) {
 // change during a shot and mix with each other.
 function face(look, p, r, ink) {
   const y = -r * .02, gap = r * .37, shift = r * .15, F = p.face, nodes = [], big = !!look.bigEyes, screen = !!look.robot;
-  if (look.muzzle) nodes.push(oval(shift, r * .42, r * .52, r * .38, look.muzzle), oval(shift, r * .24, r * .13, r * .09, ink));
+  if (look.muzzle) nodes.push(...(look.snout ? [oval(shift, r * .57, r * .47, r * .43, blend(look.muzzle, look.hair, .42)), oval(shift, r * .53, r * .42, r * .37, look.muzzle), ...[-1, 1].map(k => line([[-r * .5 * k - r * .28, -r * .72], [-r * .5 * k, -r * .84, -r * .5 * k + r * .1, -r * .84, -r * .5 * k + r * .28, -r * .74]], blend(look.skin, look.hair, .35), r * .05))] : [oval(shift, r * .42, r * .52, r * .38, look.muzzle), oval(shift, r * .24, r * .13, r * .09, ink)]));
   if (look.mask) nodes.push(rect(shift - r * .84, -r * .34, r * 1.68, r * .62, look.mask, {corner: r * .28}));
   if (!num(F.blush) || F.blush > .15) if (!screen && !look.skull && !p.plain) for (const k of [-1, 1]) nodes.push(oval(shift + k * r * .6, r * .32, r * .17, r * .1, '#ff6f7d', {opacity: between(mul(.42, F.blush), 0, .5)}));
   const E = r * (big ? .27 : .22), H = r * (big ? .36 : .29);
@@ -157,7 +157,7 @@ function face(look, p, r, ink) {
 }
 
 function figure(look, p, kind, {ink = dark, blank, behind = false} = {}) {
-  const m = metrics[kind], thin = kind === 'line', r = m.head;
+  const thin = kind === 'line', m = look.grub ? {...metrics[kind], ...(thin ? {upper: 24, fore: 20} : {upper: 19, fore: 17, arm: 23, spread: 31, thigh: 33, shin: 29, leg: 27, stance: 19, neck: -166})} : metrics[kind], r = m.head;
   const skin = blank ?? look.skin, sleeve = thin ? ink : look.top, trouser = thin ? ink : look.bottom;
   const furry = !!(look.ears || look.fruit || look.skull);
   if (thin) p = {...p, ...Object.fromEntries(['armL', 'armR', 'legL', 'legR'].map(key => [key, opened(p[key])]))};
@@ -166,11 +166,11 @@ function figure(look, p, kind, {ink = dark, blank, behind = false} = {}) {
   const legs = [['legL', true, -m.stance], ['legR', false, m.stance]].map(([key, left, x]) => {
     const [a, b] = side(p[key], left, 1), l = limb(x, m.hip, m.thigh, m.shin, a, b, trouser, m.leg);
     const boot = thin ? [] : [rect(-8, -7, 25, 13, furry ? look.bottom : blend(look.bottom, '#000000', .45), {x: sub(l.end[0], 8), y: sub(l.end[1], 6), corner: 6})];
-    return [l.node, ...boot];
+    return [l.node, ...(look.grub ? claws(l.end, b, thin ? ink : look.hair) : boot)];
   });
   const arm = (key, left) => {
     const [a, b] = side(p[key], left, -1), l = limb(left ? -m.spread : m.spread, m.shoulder + (thin ? 8 : 9), m.upper, m.fore, a, b, sleeve, m.arm);
-    return {nodes: [l.node, ...(thin ? [] : [circle(l.end[0], l.end[1], m.arm * .56, look.skin)])], end: l.end};
+    return {nodes: [l.node, ...(look.grub ? claws(l.end, b, thin ? ink : look.hair) : thin ? [] : [circle(l.end[0], l.end[1], m.arm * .56, look.skin)])], end: l.end};
   };
   const left = arm('armL', true), right = arm('armR', false);
   const body = [];
@@ -181,6 +181,12 @@ function figure(look, p, kind, {ink = dark, blank, behind = false} = {}) {
     : line([[0, 0], [-22, 4, -34, -14, -34, -36]], look.skin, look.tail === 'bushy' ? 19 : 9), ...(look.tail === 'bushy' ? [circle(-34, -40, 9, look.muzzle)] : [])], {x: thin ? 0 : -17, y: m.hip - 4, rz: swish}));
   const torso = thin ? [line([[0, m.shoulder], [0, m.hip]], look.top, 13)]
     : [shape([[-23, m.shoulder + 4], [-16, m.shoulder - 4, 16, m.shoulder - 4, 23, m.shoulder + 4], [21, m.hip + 5], [-21, m.hip + 5]], look.top)];
+  if (look.grub) {
+    // A water bear is a soft barrel of folds with a pair of legs at each one.
+    const middle = [-1, 1].flatMap(k => { const swing = mul(.2, sin(add(mul('beat', 3.4), k * 1.4))), l = limb(k * (thin ? 0 : 36), -92, thin ? 20 : 15, thin ? 18 : 14, add(-k * 1.05, swing), add(-k * .7, swing), thin ? ink : look.top, thin ? m.arm : 22); return [l.node, ...claws(l.end, -k * .7, thin ? ink : look.hair)]; });
+    if (thin) torso.push(...middle, oval(0, -106, 25, 38, look.top, {stroke: ink, lineWidth: 5}), ...[-122, -104, -88].map(y => line([[-19, y], [0, y + 7], [19, y]], ink, 3)));
+    else { torso.length = 0; torso.push(...middle, oval(0, -64, 43, 27, look.bottom), oval(0, -88, 48, 31, look.top), oval(0, -114, 43, 29, blend(look.top, '#ffffff', .08)), ...[-74, -100].map((y, i) => line([[-41 + i * 2, y - 5], [-20, y + 9, 20, y + 9, 41 - i * 2, y - 5]], blend(look.bottom, '#5a2f14', .25), 4))); }
+  }
   if (look.skirt) torso.push(shape([[thin ? -7 : -20, m.hip - 12], [thin ? 7 : 20, m.hip - 12], [thin ? 25 : 32, m.hip + 34], [thin ? -25 : -32, m.hip + 34]], thin ? look.top : look.bottom));
   if (look.apron) torso.push(rect(-13, m.shoulder + 18, 28, 48, look.apron, {corner: 5}));
   if (look.tie) torso.push(shape([[2, m.shoulder + 4], [9, m.shoulder + 12], [6, m.shoulder + 34], [1, m.shoulder + 40], [-3, m.shoulder + 34], [-4, m.shoulder + 12]], look.tie));
@@ -205,6 +211,7 @@ function figure(look, p, kind, {ink = dark, blank, behind = false} = {}) {
   if (look.ghost) return ghost(look, p, r, m, ink, thin, left, right, head);
   return [...legs[0], ...legs[1], upper];
 }
+const claws = ([x, y], angle, color) => [-.55, 0, .55].map(a => line([[x, y], [sub(x, mul(13, sin(add(angle, a)))), add(y, mul(13, cos(add(angle, a))))]], color, 4.5));
 function ghost(look, p, r, m, ink, thin, left, right, head) {
   const drift = mul(6, sin(mul('beat', 3)));
   const body = shape([[-r, m.neck], [-r * 1.15, m.hip], [add(-44, drift), -14], [add(-24, drift), -30], [add(-6, drift), -10], [add(14, drift), -30], [add(34, drift), -12], [r * 1.1, m.hip], [r, m.neck]], look.skin, thin ? {stroke: ink, lineWidth: 5} : {});
@@ -240,13 +247,13 @@ export function perform2d(actor, {style, x, floor, scale, dir, phase, alone, bed
   let nodes = figure(look, p, style.figure === 'line' ? 'line' : 'solid', {...style, behind});
   if (p.lying) nodes = [group(nodes, {rz: -Math.PI / 2, x: 100, y: bed ? -74 : -16}), ...(bed ? [shape([[-6, -96], [40, -104, 90, -100, 118, -92], [124, -50], [-10, -50]], '#5a8fd0')] : [])];
   else if (p.tumble) nodes = [group(nodes, {rz: topple(1.5), x: topple(-105), y: topple(-14)})];
-  else if (p.roll) nodes = [p.hover ? group([group(nodes, {y: 110})], {rz: p.roll, y: -110}) : group(nodes, {rz: p.roll})];
+  else if (p.roll) nodes = [p.hover || p.drift ? group([group(nodes, {y: 110})], {rz: p.roll, y: -110}) : group(nodes, {rz: p.roll})];
   const furniture = p.lying && bed ? [rect(-134, -104, 14, 106, '#8a5a3b', {corner: 6}), rect(-128, -44, 262, 30, '#a8744a', {corner: 6}), rect(-124, -62, 252, 26, '#f4efe6', {corner: 10}), rect(-118, -84, 70, 28, '#ffffff', {corner: 12}), rect(120, -66, 14, 68, '#8a5a3b', {corner: 6}), rect(-120, -16, 12, 18, '#6d4630'), rect(108, -16, 12, 18, '#6d4630')] : [];
   if (p.seat) furniture.push(rect(-34, -36, 62, 36, '#b9794a', {corner: 6}), rect(-38, -44, 70, 13, '#d19660', {corner: 6}));
   const desk = p.desk ? [rect(24, -64, 96, 10, '#d19660', {corner: 4}), rect(34, -56, 9, 56, '#a86c40'), rect(102, -56, 9, 56, '#a86c40'), shape([[52, -66], [88, -66], [98, -98], [62, -98]], '#4a5570'), shape([[60, -70], [85, -70], [92, -93], [66, -93]], '#9ae0ff')] : [];
-  const drawn = style.finish([...furniture, group(nodes, {x: mul(p.x, unit), y: mul(-unit, p.up), sy: add(1, p.squash), sx: sub(1, mul(.7, p.squash))}), ...desk], 'figure');
+  const drawn = style.finish([...furniture, group(nodes, {x: mul(p.x, unit), y: mul(-unit, p.up), sy: mul(p.size, add(1, p.squash)), sx: mul(p.size, sub(1, mul(.7, p.squash)))}), ...desk], 'figure');
   const travel = p.travel && alone ? mul(30 * dir, sub(mul(2, 'u'), 1)) : 0;
-  const shadow = style.shadow === false || p.hover ? [] : [oval(p.lying ? 0 : 2, 2, p.lying ? 96 : 40, 9, style.shadow ?? '#000000', {opacity: .2})];
+  const shadow = style.shadow === false || p.hover || p.drift ? [] : [oval(p.lying ? 0 : 2, 2, p.lying ? 96 : 40, 9, style.shadow ?? '#000000', {opacity: .2})];
   const top = p.lying ? -70 : p.tumble ? -150 : m.neck - m.head - 24;
   const told = style.marks || ['sleep', 'note'].includes(p.emote) || p.emote === 'heart' && fit.size > .8;
   const mark = told && !behind && p.emote && emote(p.emote, style.ink ?? dark, style.bright ?? '#5a63d8');
@@ -283,7 +290,7 @@ function head3d(look, p, style, r) {
   const plate = (y, a, b, c) => block ? dot(0, y, a, b, c) : mass(0, y, r * .8, a, b, r * .5, c);
   if (look.robot) nodes.push(plate(r * .06, w * .82, w * .56, '#1f2a3d'));
   if (look.mask) nodes.push(plate(r * .12, w * .94, w * .34, look.mask));
-  if (look.muzzle) nodes.push(mass(0, -r * .38, front, w * .5, w * .34, r * .4, look.muzzle), mass(0, -r * .2, front + r * .2, w * .12, w * .08, r * .14, dark));
+  if (look.muzzle) nodes.push(mass(0, -r * .38, front, w * (look.snout ? .44 : .5), w * (look.snout ? .38 : .34), r * (look.snout ? .56 : .4), look.muzzle), ...(look.snout ? [] : [mass(0, -r * .2, front + r * .2, w * .12, w * .08, r * .14, dark)]));
   const big = look.bigEyes ? 1.25 : 1, z = front + .025, E = w * .115 * big, H = w * .15 * big;
   const wrap = (x, y, children) => {
     if (block) return group(children, {x, y, z: front});
@@ -313,9 +320,9 @@ function head3d(look, p, style, r) {
   if (look.cut !== 'mask' && !look.skull) {
     const y = -r * (look.muzzle ? .56 : .46), lip = look.robot ? '#7df3ff' : dark, deep = F.grit ? '#fff6ee' : '#5e1a28', O = F.round ?? 0, wide = 1 - .4 * O, mouth = [];
     // Two halves of a lip line, tilted by the smile, over an opening that grows.
-    if (!O || num(F.open) && F.open <= .03) for (const s of [-1, 1]) mouth.push(mass(s * r * .14, mul(r * .03, F.smile), .022, w * .18, w * .038, .04, lip, {unlit: true, rz: mul(s * .5, F.smile)}));
+    if (!O || num(F.open) && F.open <= .03) for (const s of [-1, 1]) mouth.push(mass(s * r * .14, mul(r * .03, F.smile), .022, w * .18, look.snout ? mul(w * .038, between(sub(1, mul(7, F.open)), .02, 1)) : w * .038, .04, lip, {unlit: true, rz: mul(s * .5, F.smile)}));
     if (!num(F.open) || F.open > .03) mouth.push(mass(0, mul(-r * .14 * (1 - O * .6), F.open), .01, w * .22 * wide, mul(w * (.24 + O * .1), between(F.open, .02, 1.2)), .045, deep, {unlit: true}), ...(F.grit || look.robot || O ? [] : [mass(0, sub(-r * .02, mul(r * .23, F.open)), .026, w * .12, mul(w * .08, between(F.open, .02, 1.2)), .03, '#e8707c', {unlit: true})]));
-    nodes.push(look.robot && !block ? group(mouth, {y: y + r * .12, z: r * 1.04}) : look.muzzle ? group(mouth, {y, z: front + r * .2}) : look.beard ? group(mouth, {y, z: z + r * .12}) : wrap(0, y, mouth));
+    nodes.push(look.robot && !block ? group(mouth, {y: y + r * .12, z: r * 1.04}) : look.muzzle ? group(mouth, {y: look.snout ? y + r * .1 : y, z: front + r * (look.snout ? .35 : .2)}) : look.beard ? group(mouth, {y, z: z + r * .12}) : wrap(0, y, mouth));
   }
   if (look.robot) nodes.push(mass(0, r * 1.25, 0, .04, r * .6, .04, look.hair), mass(0, r * 1.6, 0, .13, .13, .13, look.badge), mass(-r * 1.08, 0, 0, r * .2, r * .5, r * .5, look.hair), mass(r * 1.08, 0, 0, r * .2, r * .5, r * .5, look.hair));
   if (look.antenna) for (const s of [-1, 1]) nodes.push(mass(s * r * .5, r * 1.25, 0, .05, r * .7, .05, look.skin, {rz: -s * .3}), mass(s * r * .64, r * 1.62, 0, .14, .14, .14, look.antenna));
@@ -398,11 +405,14 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, play 
       {x: s * x0, y: y0, rx: neg(swing), rz: mul(s, out)});
   };
   const shoe = blend(look.bottom, '#000000', .45);
-  const legs = look.ghost ? [] : ['legL', 'legR'].map((key, i) => joint(p[key], !i, .15, hip, [.36, .34], wide, [look.bottom, look.bottom],
-    [mass(0, -.36, .07, wide * 1.12, .14, .36, look.ears ? look.bottom : shoe)], 1));
-  const arms = ['armL', 'armR'].map((key, i) => joint(p[key], !i, block ? .39 : .31, shoulder - .06, [.29, .26], wide * .84, [look.top, look.top],
-    [mass(0, -.32, 0, wide * .9, wide * .8, wide * .9, look.skin)], -1));
+  const paw = (y, size) => [-1, 0, 1].map(k => block ? box(k * size * .3, y - .06, .1, .05, .12, .08, look.hair) : {type: 'cone', x: k * size * .3, y: y - .05, z: .08, rx: -.5 + Math.PI, rz: k * .25, radius: .035, height: .17, color: look.hair, roughness: .5});
+  const legs = look.ghost ? [] : ['legL', 'legR'].map((key, i) => joint(p[key], !i, look.grub ? .24 : .15, hip, [.36, .34], look.grub ? .3 : wide, [look.bottom, look.bottom],
+    look.grub ? paw(-.42, .3) : [mass(0, -.36, .07, wide * 1.12, .14, .36, look.ears ? look.bottom : shoe)], 1));
+  const arms = ['armL', 'armR'].map((key, i) => joint(p[key], !i, look.grub ? .4 : block ? .39 : .31, shoulder - .06, look.grub ? [.22, .2] : [.29, .26], look.grub ? .27 : wide * .84, [look.top, look.top],
+    look.grub ? paw(-.27, .26) : [mass(0, -.32, 0, wide * .9, wide * .8, wide * .9, look.skin)], -1));
+  if (look.grub) arms.push(...[0, 1].map(i => joint([mul(.24, sin(add(mul('beat', 3.4), i * 2.2))), .75, .35], !i, .46, .96, [.16, .15], .25, [look.top, look.top], paw(-.22, .25), -1)));
   const trunk = [mass(0, (hip + shoulder) / 2, 0, block ? .56 : .58, shoulder - hip + (block ? .02 : .2), block ? .32 : .44, look.top)];
+  if (look.grub) trunk.splice(0, 1, mass(0, .66, 0, .98, .5, .84, look.bottom), mass(0, .93, -.02, 1.08, .58, .94, look.top), mass(0, 1.21, 0, .94, .54, .82, blend(look.top, '#ffffff', .1)));
   if (look.skirt) trunk.push(block ? mass(0, hip - .08, 0, .64, .42, .42, look.bottom) : {type: 'cylinder', y: hip - .08, radius: .4, top: .22, height: .44, color: look.bottom, roughness: .95});
   if (look.ghost) trunk.push(mass(0, hip - .15, 0, .72, .85, .6, look.skin));
   if (look.cape) trunk.push(group([mass(0, -.5, 0, .62, 1, .06, look.cape)], {y: shoulder, z: block ? -.2 : -.24, rx: add(.2, mul(.06, sin(mul('beat', 3))))}));
@@ -422,12 +432,12 @@ export function perform3d(actor, {style, x, scale, dir, phase, alone, bed, play 
   let nodes = [...legs, upper];
   if (p.lying) nodes = [group(nodes, {rz: Math.PI / 2, x: .95, y: bed ? .84 : .24}), ...(bed ? [mass(.52, .86, .02, 1.15, .42, .72, '#5a8fd0')] : [])];
   else if (p.tumble) nodes = [group(nodes, {rz: topple(-1.5), x: topple(-.95), y: topple(.26)})];
-  else if (p.roll) nodes = [p.hover ? group([group(nodes, {y: -1})], {rx: p.roll, y: 1}) : group(nodes, {rz: p.roll})];
+  else if (p.roll) nodes = [p.drift ? group([group(nodes, {y: -1})], {rz: p.roll, rx: mul(.5, p.roll), y: 1}) : p.hover ? group([group(nodes, {y: -1})], {rx: p.roll, y: 1}) : group(nodes, {rz: p.roll})];
   const props = p.lying && bed ? [box(0, .32, 0, 2.5, .3, 1.1, '#a8744a'), box(0, .54, 0, 2.4, .2, 1.02, '#f4efe6'), box(-1.24, .62, 0, .1, 1.24, 1.14, '#8a5a3b'), mass(-.88, .7, 0, .6, .22, .7, '#ffffff')] : [];
   if (p.seat) props.push(mass(0, .19, -.05, .62, .38, .5, '#c98a57'));
   if (p.desk) props.push(box(0, .72, .68, 1.05, .07, .55, '#d19660'), box(-.45, .35, .68, .08, .7, .45, '#a86c40'), box(.45, .35, .68, .08, .7, .45, '#a86c40'), box(0, .78, .66, .5, .04, .32, '#4a5570'), box(0, .94, .84, .5, .32, .03, '#4a5570', {rx: .2}));
   const travel = p.travel && alone ? mul(.32 * dir, sub(mul(2, 'u'), 1)) : 0, k = scale * look.size;
-  return group([group(nodes, {x: p.x, y: p.up, sy: add(1, p.squash), sx: sub(1, mul(.6, p.squash))}), ...props], {x: add(x, travel), z, ry: (p.lying ? 0 : p.turn) * dir + yaw, sx: k, sy: k, sz: k});
+  return group([group(nodes, {x: p.x, y: p.up, sy: mul(p.size, add(1, p.squash)), sx: mul(p.size, sub(1, mul(.6, p.squash))), sz: p.size}), ...props], {x: add(x, travel), z, ry: (p.lying ? 0 : p.turn) * dir + yaw, sx: k, sy: k, sz: k});
 }
 // Marks for 3D figures are drawn on the plane above them.
 export function mark2d(actor, {style, x, floor, scale, dir, reach = 999}) {

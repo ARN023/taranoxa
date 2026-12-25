@@ -46,23 +46,48 @@ Light, colour and air follow the feeling as well. Flat styles with soft light ge
 
 ## Sound
 
-**Suara** adds three layers, made by the studio from the same shots. No recordings are used.
+**Suara** adds layers made by the studio from the same shots. Only narration uses a recording.
 
 - **Musik** changes key, tempo and texture with the feeling. The lead has a short tune that returns at the peak and at the end.
 - **Suasana dan efek** gives each place its own air and adds footsteps, rain, blows and the rush of a transition. A new place is heard just before it is seen.
-- **Gumam tokoh** gives speaking characters a wordless voice in time with the mouth. It is off by default. There is no spoken narration in the studio yet.
+- **Gumam tokoh** gives speaking characters a wordless voice in time with the mouth. It is off by default, and hidden when the film has a narrator.
+- **Narasi** plays the narrator, when the film was made from a recording.
 
 Playing the preview prepares the sound once after each change. Export mixes it at full quality.
 
+## Narration
+
+**Buat dengan suara narator** opens the narration room. Write a script on the left and give it a voice on the right. **Jadikan video dari rekaman ini** then builds the film around that voice: shots change in the breath between phrases, captions appear with each word, and music drops while the narrator speaks. The recording plays whole. Only its level is changed.
+
+### The script
+
+- Notes under the script point at a slow opening, sentences too long for one breath, a flat rhythm, a missing turn, a weak ending and symbols that voices misread. The score is a rule of thumb, not a prediction of views.
+- **Arahkan suara** adds directions such as `[lowering voice, intrigued]` where the feeling changes. It never changes a word. Six tones set the starting voice and the slider values.
+- **Salin prompt penulis AI** copies a brief for ChatGPT or Claude that asks for this structure. Check the facts in what comes back.
+
+### Your own recording
+
+Type exactly what is said, then choose an MP3, WAV, M4A, FLAC or OGG file of up to 60 seconds. Words are matched to pauses on this computer. Nothing is uploaded. On four Indonesian narrations with phrase times set by hand, half of the phrases landed within 0.02 seconds and nine in ten within 0.24 seconds. If a caption is early or late, check that the text matches the recording and choose **cocokkan ulang**.
+
+### ElevenLabs
+
+Paste an API key with access to Text to Speech, Voices, Models and User. Your own and professional voices are listed first, then voices that speak Indonesian. The default model is Eleven v4, which follows directions in square brackets. Directions are removed before a script is sent to Multilingual v2.
+
+- The studio shows the characters, the approximate credits and the voice before anything is sent. One approval sends one request. Failed requests are not repeated, and may still have used credits.
+- The script and the settings are sent to ElevenLabs. Pictures, projects and your own recordings are not.
+- The key stays in the memory of the TARANOXA process until you quit or choose **Putuskan**. It is never saved, shown again or sent to the page. To avoid pasting it, set `ELEVENLABS_API_KEY` before starting TARANOXA.
+
+Recordings are kept in the **Narasi** folder of the Workbench and can be used in several projects. If a clip is moved or trimmed, its part of the voice moves with it. Use voices you have the right to use, and follow the ElevenLabs terms.
+
 ## Characters
 
-There are 48 ready-made characters, including ten fruits and vegetables, a zombie and a skeleton. Add up to six to a story, rename them and change four colors. **Simpan ke Karakter saya** keeps one on this computer for any project.
+There are 49 ready-made characters, including ten fruits and vegetables, a zombie, a skeleton and a water bear. Add up to six to a story, rename them and change four colors. **Simpan ke Karakter saya** keeps one on this computer for any project.
 
 Write the name in a sentence and the character appears. Role words such as guru, raja or kucing also work. *Dia* keeps the previous character on stage, and *mereka* brings in two. The first action and place words choose what happens and where:
 
 > Mochi berlari ke sekolah. Dia terjatuh! Raja Surya tertawa di istana.
 
-There are 25 actions, from walking and sleeping to scolding and hugging, and 17 places. Twelve everyday objects, such as a letter, a flower or a lamp, are drawn when the story names them. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
+There are 29 actions, from walking and sleeping to shrinking and drifting, and 20 places, including Earth orbit, a laboratory and a forest of moss. Objects such as a letter, a satellite or a microscope are drawn when the story names them, or chosen under **Kamera → Benda sisipan**. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
 
 ## Timeline
 
@@ -94,4 +119,4 @@ Each change saves a new scene revision. **Ringan** preview skips supersampling a
 
 ## Not included yet
 
-Spoken narration, importing video or music, separate text and sticker tracks, and editing keyframes on the timeline are not available. PNG cards can be placed on the timeline but are exported from the classic studio. Guided films open in the classic studio.
+Importing video or music, voice cloning, separate text and sticker tracks, and editing keyframes on the timeline are not available. PNG cards can be placed on the timeline but are exported from the classic studio. Guided films open in the classic studio.

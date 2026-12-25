@@ -46,6 +46,7 @@ const list = [
   ['rabbit', 'Kelinci', 'Cici', 'Hewan', 'cici kelinci rabbit bunny', {size: .8, skin: '#f4ece6', hair: '#f4ece6', cut: 'none', top: '#7cc36a', bottom: '#f4ece6', ears: 'rabbit', tail: 'puff', muzzle: '#ffffff'}],
   ['bear', 'Beruang', 'Bruno', 'Hewan', 'bruno beruang panda bear', {size: 1, skin: '#8a5a3b', hair: '#8a5a3b', cut: 'none', top: '#f0b43c', bottom: '#8a5a3b', ears: 'bear', tail: 'puff', muzzle: '#e7c7a2'}],
   ['fox', 'Rubah', 'Rubi', 'Hewan', 'rubi rubah serigala fox wolf', {size: .84, skin: '#e8703a', hair: '#e8703a', cut: 'none', top: '#2f7f79', bottom: '#5c3426', ears: 'cat', tail: 'bushy', muzzle: '#fff4e6'}],
+  ['tardigrade', 'Tardigrada', 'Tardi', 'Hewan', 'tardi tardigrada tardigrade beruang-air', {size: .84, skin: '#e2a56f', hair: '#a86a3c', cut: 'none', top: '#d8975f', bottom: '#c4824c', muzzle: '#ffe4c2', snout: true, grub: true}],
   ['zombie', 'Zombi', 'Zomi', 'Fantasi', 'zomi zombie zombi mayat-hidup', {skin: '#8fbf7a', hair: '#3b4a35', cut: 'spiky', top: '#6b5b73', bottom: '#4a4238', scar: '#4f7a45'}],
   ['skeleton', 'Tengkorak', 'Tengko', 'Fantasi', 'tengko tengkorak kerangka tulang skeleton', {skin: '#f3efe2', hair: '#f3efe2', cut: 'none', top: '#2b2d3a', bottom: '#2b2d3a', skull: true, ribs: '#f3efe2'}],
   ['strawberry', 'Stroberi', 'Berry', 'Buah dan sayur', 'berry stroberi strawberry', {size: .9, skin: '#ee3f55', hair: '#4fae52', cut: 'none', top: '#ffd1dc', bottom: '#c23a63', skirt: true, fruit: 'strawberry'}],
@@ -71,7 +72,11 @@ const verbs = [
   ['sleep', 'Tidur', 'tidur tertidur mengantuk ngantuk lelap sleep sleeping asleep'],
   ['run', 'Berlari', 'lari berlari kabur mengejar dikejar bergegas buru-buru run running ran chase'],
   ['jump', 'Melompat', 'lompat melompat meloncat loncat jump jumping'],
-  ['fly', 'Terbang', 'terbang melayang fly flying'],
+  ['shrink', 'Menyusut', 'menyusut mengecil mengerut mengering menciut shrink shrinks shrinking'],
+  ['grow', 'Mengembang', 'mengembang membesar pulih mekar grow grows growing recover'],
+  ['ball', 'Meringkuk', 'meringkuk bergelung curl'],
+  ['float', 'Melayang', 'melayang mengapung mengambang hanyut float floating drift drifting'],
+  ['fly', 'Terbang', 'terbang fly flying'],
   ['dance', 'Menari', 'menari joget berjoget menyanyi bernyanyi dance dancing sing'],
   ['fall', 'Terjatuh', 'jatuh terjatuh terpeleset tersandung fall fell slip'],
   ['fight', 'Bertarung', 'bertarung melawan lawan memukul berkelahi perang fight attack battle'],
@@ -86,7 +91,7 @@ const verbs = [
   ['sit', 'Duduk', 'duduk beristirahat istirahat menunggu sit sitting wait rest'],
   ['point', 'Menunjuk', 'lihat melihat menoleh menunjuk menemukan perhatikan look found point see'],
   ['walk', 'Berjalan', 'berjalan jalan pergi melangkah berangkat pulang menuju berpetualang tiba datang walk walking went go journey'],
-  ['wave', 'Melambai', 'halo hai selamat perkenalkan melambai jumpa hello hi welcome bye'],
+  ['wave', 'Melambai', 'halo hai selamat perkenalkan namanya bernama melambai jumpa hello hi welcome bye'],
   ['talk', 'Berbicara', 'berkata bilang berbicara bercerita berbisik berteriak menjawab ujar mengatakan menjelaskan said says tell talk'],
   ['idle', 'Berdiri', 'berdiri diam stand'],
 ].map(([id, label, words]) => ({id, label, words: words.split(' ')}));
@@ -99,16 +104,16 @@ const feelings = [
   ['proud', 'bangga percaya-diri hebat juara proud'],
   ['happy', 'senang bahagia gembira tertawa tersenyum ceria lega menang berhasil bersorak syukur happy smile laugh relieved won'],
   ['worried', 'khawatir cemas gugup ragu bingung gelisah tersesat menunggu worried nervous unsure'],
-  ['determined', 'berani bertekad nekat semangat berjuang bangkit mencoba memutuskan harus brave determined'],
+  ['determined', 'bertahan melindungi survive protect berani bertekad nekat semangat berjuang bangkit mencoba memutuskan harus brave determined'],
   ['tired', 'lelah capek letih lemas mengantuk kelelahan lapar kelaparan tired hungry'],
-  ['curious', 'penasaran heran menemukan melihat mencari berpikir curious wonder'],
+  ['curious', 'menariknya anehnya misterius misteri rahasia strange mystery penasaran heran menemukan melihat mencari berpikir curious wonder'],
   ['calm', 'tenang damai diam calm quiet'],
 ].map(([id, words]) => ({id, words: words.split(' ')}));
 export const actions = verbs.map(({id, label}) => ({id, label}));
 // Everyone in the scene joins these. For the others, companions watch.
 const shared = new Set(['run', 'jump', 'dance', 'walk', 'cheer', 'sleep', 'fly', 'scared', 'wave', 'sit', 'stagger', 'flex', 'eat', 'hug']);
 
-const strong = new Set(['walk', 'run', 'sit', 'sleep', 'fly', 'stagger', 'eat', 'work', 'read', 'dance', 'jump', 'fall', 'fight', 'flex']);
+const strong = new Set(['walk', 'run', 'sit', 'sleep', 'fly', 'stagger', 'eat', 'work', 'read', 'dance', 'jump', 'fall', 'fight', 'flex', 'shrink', 'grow', 'ball', 'float']);
 
 const settings = [
   ['park', 'Taman', 'taman lapangan bermain park garden'],
@@ -125,6 +130,9 @@ const settings = [
   ['mountain', 'Gunung', 'gunung bukit puncak lembah mountain hill'],
   ['beach', 'Pantai', 'pantai laut pulau kapal samudra beach sea island ocean'],
   ['castle', 'Istana', 'istana kerajaan kastil castle kingdom palace'],
+  ['orbit', 'Orbit Bumi', 'orbit mengorbit hampa satelit wahana satellite vacuum'],
+  ['lab', 'Laboratorium', 'laboratorium lab mikroskop eksperimen percobaan laboratory microscope experiment'],
+  ['moss', 'Hutan lumut', 'lumut moss mikroskopis'],
   ['space', 'Luar angkasa', 'angkasa antariksa galaksi planet saturnus mars jupiter bintang bulan roket space galaxy star moon'],
   ['shop', 'Pasar', 'pasar toko warung kedai market shop store'],
   ['plain', 'Polos', ''],
@@ -190,21 +198,22 @@ const skies = [['rain', ['hujan', 'badai', 'gerimis', 'rain', 'storm']], ['snow'
 const habit = {sleep: 'house', work: 'office', read: 'school', eat: 'kitchen'};
 
 export function verbIn(text) {
-  const find = finder(text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+[\p{L}-]+/giu, '$1'));
+  const find = finder(text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+(?:(?:perlu|usah|harus|akan|bisa|dapat|boleh|pernah|need to|have to|can)\s+)?[\p{L}-]+/giu, '$1'));
   return find('jatuh-cinta') >= 0 ? 'love' : first(verbs.filter(v => strong.has(v.id) || v.id === 'hug'), find)?.id ?? null;
 }
+export const feelingIn = text => { const plainly = text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+[\p{L}-]+/giu, '$1'); return first(feelings, finder(plainly))?.id ?? null; };
 export const together = action => shared.has(action);
 // Words that carry the story: what is done, felt, or where.
 const telling = new Set([...verbs, ...feelings, ...settings].flatMap(entry => entry.words));
 export const tells = word => telling.has(word) || telling.has(root(word));
 
 // Reads the whole story once, so a pronoun can refer to whoever came before.
-export function direct(parts, cast = []) {
+export function direct(parts, cast = [], {voiceover = false} = {}) {
   const known = readCast(cast);
   let present = [], recent = [], place = 'park', time = 'siang', weather = 'clear', named = false;
-  const hearts = new Map();
+  const hearts = new Map(), curled = new Set();
   return parts.map((part, index) => {
-    const plainly = part.replace(/tiba-tiba/gi, 'mendadak'), find = finder(plainly), sense = finder(plainly.replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+[\p{L}-]+/giu, '$1')), found = [];
+    const plainly = part.replace(/tiba-tiba/gi, 'mendadak'), find = finder(plainly), sense = finder(plainly.replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+(?:(?:perlu|usah|harus|akan|bisa|dapat|boleh|pernah|need to|have to|can)\s+)?[\p{L}-]+/giu, '$1')), found = [];
     const include = (person, at) => {
       if (at >= 0 && !found.some(f => f.person.name === person.name)) found.push({person, at});
     };
@@ -212,6 +221,8 @@ export function direct(parts, cast = []) {
       // Titles such as "Kakek" are shared, so only the distinctive part of a name counts.
       const own = words(person.name), last = own.at(-1);
       include(person, find(last));
+      // "The animal" and "this creature" mean the one the story is about.
+      if (byId.get(person.base).group === 'Hewan') include(person, Math.max(...['hewan', 'binatang', 'makhluk', 'satwa', 'animal', 'creature'].map(find)));
     }
     for (const c of characters) {
       const at = Math.min(...c.words.map(find).filter(i => i >= 0));
@@ -247,9 +258,13 @@ export function direct(parts, cast = []) {
     // A storm that suddenly comes is not a person walking in.
     const steps = moving?.id === 'walk' && felt === 'shocked' && !/\b(berjalan|melangkah|walk)/i.test(plainly) ? undefined : moving;
     const said = /["“”]/.test(part);
-    const action = gone && !steps ? felt === 'sad' ? 'sad' : 'scared' : love ? 'love' : steps?.id ?? (felt === 'determined' && stirring?.id === 'cheer' ? 'idle' : stirring?.id) ?? (felt === 'shocked' ? 'scared' : felt ? 'idle' : null) ?? (said ? 'talk' : index === 0 ? 'wave' : index % 2 ? 'talk' : 'point');
+    const action = gone && !steps ? felt === 'sad' ? 'sad' : 'scared' : love ? 'love' : steps?.id ?? (felt === 'determined' && stirring?.id === 'cheer' ? 'idle' : stirring?.id) ?? (felt === 'shocked' ? 'scared' : felt ? 'idle' : null) ?? (said ? 'talk' : voiceover ? 'idle' : index === 0 ? 'wave' : index % 2 ? 'talk' : 'point');
     if (!named && people.length && habit[action]) place = habit[action];
-    const act = (person, i) => person.base === 'zombie' && ['idle', 'talk', 'wave', 'point', 'walk', 'run'].includes(action) ? 'stagger' : !i || shared.has(action) ? action : action === 'fight' ? 'scared' : action === 'love' ? 'love' : 'idle';
+    if (action === 'shrink') people.slice(0, 1).forEach(q => curled.add(q.name)); else if (action === 'grow') people.forEach(q => curled.delete(q.name));
+    // Nothing stands or walks where there is no ground.
+    const settle = (person, does) => ['idle', 'talk', 'wave', 'point', 'think', 'walk'].includes(does) ? curled.has(person.name) && does === 'idle' ? 'ball' : place === 'orbit' ? 'float' : does : does;
+    const act = (person, i) => settle(person, acts(person, i));
+    const acts = (person, i) => person.base === 'zombie' && ['idle', 'talk', 'wave', 'point', 'walk', 'run'].includes(action) ? 'stagger' : !i || shared.has(action) ? action : action === 'fight' ? 'scared' : action === 'love' ? 'love' : 'idle';
     return {place, time, weather, felt: !!felt, actors: people.map((person, i) => {
       const does = act(person, i), before = hearts.get(person.name);
       // A feeling lingers for a sentence or two unless something replaces it.

@@ -6,6 +6,7 @@ import {join, resolve} from 'node:path';
 import {execFileSync} from 'node:child_process';
 import {chromium} from 'playwright-core';
 import {browserPath, canvasFlags} from '../tools/canvas-render.mjs';
+import {characters} from '../workbench/cast.mjs';
 import {startWorkbench} from '../workbench/server.mjs';
 
 const shots = process.argv[2] ? resolve(process.argv[2]) : null;
@@ -192,7 +193,7 @@ try {
   await act('[data-act="template"][data-arg="stick-telat"]');
   assert.equal(await page.locator('.person').count(), 2);
   await act('[data-act="castDialog"]');
-  assert.equal(await page.locator('.card.face').count(), 48);
+  assert.equal(await page.locator('.card.face').count(), characters.length);
   await act('[data-act="casting"][data-arg="base:cat"]');
   await page.locator('#person').fill('Mochi');
   await act('[data-act="savePersona"]');

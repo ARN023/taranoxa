@@ -76,12 +76,15 @@ function assistant(){
     throw Error('No usable response. Check the model, endpoint and host authorization.');
   }};
 }
-export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),openWindow=false}={}){
+export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),openWindow=false,voiceRequest}={}){
+  // Child processes must not inherit the key.
+  const voiceKey=process.env.ELEVENLABS_API_KEY??'';
+  delete process.env.ELEVENLABS_API_KEY;
   const director=directorAI(bytes),ai=assistant(),health=system(),artifacts=new Map();
   const secret=randomBytes(32).toString('base64url');
   const bearer=Buffer.from('Bearer '+secret);
   const staticFiles=new Map([['/player.js',['text/javascript',await bundleCanvas(false,true)]]]);
-  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript'],['soundtrack.mjs','text/javascript'],['acting.mjs','text/javascript']]){
+  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript'],['soundtrack.mjs','text/javascript'],['acting.mjs','text/javascript'],['speech.mjs','text/javascript'],['cast.mjs','text/javascript'],['delivery.mjs','text/javascript']]){
     staticFiles.set(path==='index.html'?'/':path==='app.html'?'/studio':'/'+path,[type,await readFile(new URL(path,import.meta.url))]);
   }
   for(const face of ['cormorant-garamond','caveat','ibm-plex-mono','source-sans-3','space-grotesk','plus-jakarta-sans']){
@@ -101,7 +104,7 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
     return {ticket,name:basename(file),size:s.size};
   }
   const app=catalog(root,register,launch,dir=>({mcpServers:{taranoxa:{command:process.execPath,
-    args:[fileURLToPath(new URL('./mcp.mjs',import.meta.url)),dir]}}}));
+    args:[fileURLToPath(new URL('./mcp.mjs',import.meta.url)),dir]}}}),{voiceKey,request:voiceRequest});
   let active=0,origin;
   const server=createServer({requestTimeout:20000,maxHeaderSize:8192},async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
@@ -133,6 +136,12 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
         return;
       }
       if(req.url==='/voice')return reply(200,await app.action({op:'voice',pid:req.headers['x-project']},await bytes(req,11520044)));
+      if(req.url==='/speech')return reply(200,await app.action({op:'takeKeep',draft:req.headers['x-draft']},await bytes(req,25000000)));
+      if(req.url==='/take'){
+        const sound=await app.action({op:'takeSound',id:(await bytes(req,48)).toString()});
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':sound.length});
+        return res.end(sound);
+      }
       if(req.url==='/restoreFilm')return reply(200,await app.action({op:'restoreFilm'},parseJSON(await bytes(req,archiveLimit))));
       if(req.url==='/pack'||req.url==='/png'){
         const upload=await bytes(req,req.url==='/png'?2097152:8585216);
@@ -140,7 +149,7 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
       }
       if(req.url!=='/v1'||req.headers['content-type']!=='application/json')return reply(400,{error:'Expected JSON'});
       const q=parseJSON(await bytes(req,160*1024));
-      if(['upload','restoreFilm','voice'].includes(q.op))throw Error('Choose a file');
+      if(['upload','restoreFilm','voice','takeKeep','takeSound'].includes(q.op))throw Error('Choose a file');
       if(q.op==='system')return reply(200,{...health,provider:ai.provider});
       if(['aiStatus','aiTest','aiClear','aiQuote','aiSend'].includes(q.op)){
         const prompt=['aiQuote','aiSend'].includes(q.op)?(await app.action({...q,op:'filmPrompt'})).prompt:undefined;

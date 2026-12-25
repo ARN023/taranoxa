@@ -2,10 +2,12 @@
 
 ## Unreleased
 
-- Add nineteen studio styles, 48 reusable characters with 25 actions and 17 places, 41 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
+- Add nineteen studio styles, 49 reusable characters with 29 actions and 20 places, 41 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
 - Film studio stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
 - Give studio characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, lighting and colour that follow the feeling, and fourteen smoother transitions that keep both shots moving.
 - Add generated sound to the studio: a score, the air of each place, effects in time with the picture, and an optional wordless voice.
+- Add a narration room to the studio. Build a film from your own recording, timed on this computer, or from an ElevenLabs voice after one approval. It includes script notes, voice directions for Eleven v4 and a writing brief.
+- Check each stored scene revision in full once per session. Every read still verifies its hash. Changing one shot in a 24-shot project took 0.25 seconds instead of 2.
 - Draw full-size studio exports on up to three pages at once. Output is identical to a single page.
 - Add shade, mix and animated blur to graph layers, and roll to cameras.
 - Add an optional pixel size or blur on graph layers, outlined text, and named transitions between project shots.

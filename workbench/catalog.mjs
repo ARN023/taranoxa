@@ -18,13 +18,17 @@ import {dependencies} from '../src/graph/schema.js';
 import {editor,change} from './editor.mjs';
 import * as Director from './directed.mjs';
 import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
-import {compose,storyboard} from './narration.mjs';
+import {compose,inserts,storyboard} from './narration.mjs';
 import {actions,characters,persona,places,readCast,times,weathers} from './cast.mjs';
 import {joins,moves,shots} from './shots.mjs';
 import {moods} from './acting.mjs';
 import {soundtrack,toPCM} from './soundtrack.mjs';
 import {formats,styles,styleOf} from './styles.mjs';
 import {stories} from './stories.mjs';
+import {shelf} from './takes.mjs';
+import {voiceStudio} from './voice.mjs';
+import {spokenText} from './speech.mjs';
+import {tones} from './delivery.mjs';
 import * as Film from './film.mjs';
 import {fullHD} from './film.mjs';
 import {review,interpret} from './artistry.mjs';
@@ -53,7 +57,7 @@ export function folder(dir){
   if(!lstatSync(dir).isDirectory())throw Error('Use a regular local directory.');
   return realpathSync(dir);
 }
-export function catalog(root,register,launch,config){
+export function catalog(root,register,launch,config,{voiceKey='',request}={}){
   const speech=speechPermission();
   root=folder(root);
   const db=new DatabaseSync(join(root,'workbench.sqlite'));
@@ -66,6 +70,7 @@ export function catalog(root,register,launch,config){
     CREATE TABLE IF NOT EXISTS personas (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS library (pid TEXT, ref TEXT, title TEXT, thumb TEXT, PRIMARY KEY(pid,ref))`);
   const jobs=queue(register);
+  const takes=shelf(db,()=>folder(join(root,'Narasi'))),voice=voiceStudio({key:voiceKey,...(request?{request}:{})}),drafts=new Map();
   let checking=false,narration;
   const projects=()=>db.prepare('SELECT * FROM projects ORDER BY rowid DESC').all().map(({refs,...r})=>({...r,refs:JSON.parse(refs)}));
   const locate=pid=>{
@@ -108,14 +113,19 @@ export function catalog(root,register,launch,config){
     if(refs.length>book.shots.length)book.shots.push({});
     return commit(p,refs,book);
   }
+  const voiceOf=book=>{if(!book.studio?.take)return null;try{return takes.brief(takes.get(book.studio.take))}catch{return {id:book.studio.take,missing:true}}};
   async function narrate(q){
     const p=q.pid?projects().find(x=>x.id===q.pid):undefined;
     if(q.pid&&!p)throw Error('Select an existing Workbench project.');
     // Added narration keeps the project's own style and cast unless told otherwise.
     const kept=p?journal(p).studio??{}:{},cast=readCast(q.cast??kept.cast??[]);
-    const board=storyboard(q.text,{ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',format:q.format??kept.format??'none',from:p?.refs.length?staged(p.id,p.refs.at(-1))?.step??p.refs.length:0,room:32-(p?.refs.length??0),cast});
+    const take=q.take?takes.get(q.take):null;
+    if(take&&p?.refs.length)throw Error('Narasi bersuara menyusun videonya dari awal. Buat proyek baru dari Beranda.');
+    if(take)q={...q,text:spokenText(take.script)};
+    const board=storyboard(q.text,{...(take?{speech:{words:take.words,seconds:take.seconds}}:{}),ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',format:q.format??kept.format??'none',from:p?.refs.length?staged(p.id,p.refs.at(-1))?.step??p.refs.length:0,room:32-(p?.refs.length??0),cast});
     const id=p?.id??randomUUID(),dir=p?locate(id):folder(join(root,id));
     const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look,style:board.style,format:board.format,cast}};
+    if(take)book.studio={...book.studio,take:take.id};
     const rows=[];
     if(p&&book.studio&&q.cast)book.studio.cast=cast;
     if(book.film)throw Error('Film terpandu memakai waktu tetap. Buat proyek baru.');
@@ -140,7 +150,36 @@ export function catalog(root,register,launch,config){
   }
   async function action(q,upload){
     if(q.op==='narrate')return narrate(q);
-    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look})=>({id,name,about,look})),actions,places,times,weathers,moods,shots,moves,joins,stories,formats,personas:personas(),
+    // Voices. The key goes in and never comes out.
+    if(q.op==='voiceStatus')return {...voice.status(),tones:tones.map(({id,name,about,settings})=>({id,name,about,settings})),takes:takes.list()};
+    if(q.op==='voiceConnect')return voice.connect(q.key);
+    if(q.op==='voiceClear')return voice.clear();
+    if(q.op==='voiceList')return voice.voices(q.search);
+    if(q.op==='voiceSample')return voice.sample(q.voiceId);
+    if(q.op==='voiceQuote')return voice.quote(q);
+    if(q.op==='voiceSpeak'){
+      const made=await voice.speak(q.ticket,q.approve);
+      return takes.brief(await takes.keep(made.bytes,{script:made.script,words:made.words,label:q.label,source:'elevenlabs',voice:{id:made.voiceId,name:made.voice},settings:made.settings}));
+    }
+    if(q.op==='takeDraft'){
+      if(typeof q.script!=='string'||!spokenText(q.script)||q.script.length>3000)throw Error('Tulis dulu teks yang diucapkan di rekaman itu.');
+      if(drafts.size>8)drafts.delete(drafts.keys().next().value);
+      const id=randomUUID();drafts.set(id,{script:q.script,label:q.label});
+      return {id};
+    }
+    if(q.op==='takeKeep'){
+      const draft=drafts.get(q.draft);drafts.delete(q.draft);
+      if(!draft)throw Error('Pilih ulang berkas suaranya.');
+      return takes.brief(await takes.keep(upload,{...draft,source:'file'}));
+    }
+    if(q.op==='takeSound')return takes.pcm(q.id);
+    if(q.op==='takeRetime')return takes.retime(q.id,q.script);
+    if(q.op==='takeDrop'){
+      const user=projects().find(x=>journal(x).studio?.take===q.id);
+      if(user)throw Error('Rekaman ini masih dipakai proyek “'+user.title+'”.');
+      return takes.drop(q.id);
+    }
+    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look})=>({id,name,about,look})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,personas:personas(),
       characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
     if(q.op==='castPreview'){
       // Small sample scenes that the page draws itself as pictures for its pickers.
@@ -441,7 +480,7 @@ export function catalog(root,register,launch,config){
         case 'clips':{
           const book=journal(p),spec=p.refs.length?planProject(lib,p.refs,book):{shots:[]};
           return {rev:p.rev,title:p.title,film:!!book.film,narration:book.concept??'',
-            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:book.studio?.cast??[],
+            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:book.studio?.cast??[],take:voiceOf(book),
             clips:spec.shots.map((shot,i)=>{
               const {scene}=get(shot.ref),{caption='',purpose='',notes=''}=book.shots[i];
               return {ref:shot.ref,in:shot.in,out:shot.out,dissolve:shot.dissolve??0,via:shot.via??null,caption,purpose,notes,made:staged(pid,shot.ref),
@@ -482,7 +521,7 @@ export function catalog(root,register,launch,config){
           if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
           const book=journal(p),refs=p.refs.slice(),{index,set}=q;
           if(book.film)throw Error('Film terpandu memakai waktu tetap.');
-          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','time','weather','shot','move','angle','format'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
+          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','time','weather','shot','move','angle','format','topic'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
           const chosen=index===undefined?refs.map((_,i)=>i).filter(i=>staged(pid,refs[i])):[index];
           if(!chosen.length||chosen.some(i=>!refs[i]||!staged(pid,refs[i])))throw Error('Hanya adegan dari naskah yang bisa digambar ulang.');
           for(const i of chosen){
@@ -507,7 +546,9 @@ export function catalog(root,register,launch,config){
           // The sound follows the same shots, so it is made from the compiled cut.
           const wanted=Object.fromEntries(['music','ambience','voices'].map(k=>[k,q.sound===true?k!=='voices':!!q.sound?.[k]]));
           const clips=compiled.shots.map((s,i)=>({start:s.start,length:s.end-s.start,inset:s.in,via:s.via,dissolve:s.dissolve??0,made:staged(pid,s.ref)??{},text:book.shots[i].caption??''}));
-          const track=Object.values(wanted).some(Boolean)?async()=>Buffer.from(toPCM(await soundtrack(clips,{...wanted,pause:()=>new Promise(setImmediate)}))):undefined;
+          const take=q.sound?.narration===false?null:book.studio?.take;
+          const speech=take?await takes.samples(take):null;
+          const track=speech||Object.values(wanted).some(Boolean)?async()=>Buffer.from(toPCM(await soundtrack(clips,{...wanted,speech,pause:()=>new Promise(setImmediate)}))):undefined;
           return jobs.submit(pid,dir,output(pid),plan,compiled.total,{height:720,fps:30,quality:'Balanced',
             sound:track?'film':'silent',volume:18,surface:{width:surface[0],height:surface[1]}},undefined,p.rev,track);
         }

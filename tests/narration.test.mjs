@@ -32,7 +32,7 @@ test('topics are recognised in Indonesian and English', () => {
 });
 
 test('every concept composes a valid scene that samples on every ratio', () => {
-  const example={saturn:'Saturnus.',blackhole:'Gravitasi kuat.',system:'Orbit planet kecil.',galaxy:'Galaksi luas.',earth:'Bumi biru.',
+  const example={saturn:'Saturnus.',blackhole:'Gravitasi kuat.',system:'Tata surya kita.',capsule:'Satelit di orbit.',microscope:'Mikroskop tua.',cell:'Sel kecil.',drop:'Tetes air.',brand:'Taranoxa.',galaxy:'Galaksi luas.',earth:'Bumi biru.',
     moon:'Bulan purnama.',sun:'Matahari terbit.',helix:'DNA kita.',ocean:'Laut dalam.',rain:'Hujan deras.',mountain:'Gunung tinggi.',
     character:'Kamu hebat.',forest:'Hutan lebat.',city:'Kota ramai.',growth:'Harga naik.',clock:'Waktu berjalan.',network:'Jaringan internet.',
     flower:'Bunga mekar.',letter:'Surat tua.',cake:'Kue manis.',gift:'Hadiah indah.',key:'Kunci emasnya.',lamp:'Lampu menyala.',fire:'Asap tebal.',photo:'Foto lama.',phone:'Telepon berdering.',boat:'Kapal berlayar.',umbrella:'Payung merah.',treasure:'Harta karun.',

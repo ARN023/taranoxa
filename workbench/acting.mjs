@@ -32,7 +32,7 @@ export const isMood = id => Object.hasOwn(feelings, id);
 export const heatOf = mood => feelings[mood]?.heat ?? .3;
 // What an action feels like when the story does not say.
 const natural = {sad: 'sad', scared: 'scared', cheer: 'happy', dance: 'happy', love: 'love', hug: 'love', scold: 'angry', think: 'curious', fight: 'determined', fall: 'shocked', run: 'determined', flex: 'proud', jump: 'happy',
-  fly: 'determined', point: 'curious', wave: 'happy', sleep: 'calm', read: 'calm', eat: 'happy', stagger: 'calm'};
+  fly: 'determined', point: 'curious', wave: 'happy', sleep: 'calm', read: 'calm', eat: 'happy', stagger: 'calm', float: 'calm', shrink: 'tired', ball: 'calm', grow: 'happy'};
 export const moodFor = action => natural[action] ?? 'calm';
 // How company reacts to whoever leads.
 export const answer = {angry: 'worried', sad: 'worried', scared: 'scared', happy: 'happy', love: 'love', shocked: 'shocked', worried: 'worried', proud: 'happy', determined: 'curious', curious: 'curious', tired: 'worried', calm: 'calm'};
@@ -44,7 +44,7 @@ export function pose(action, {phase = 0, mood = moodFor(action), prior, fresh = 
   const steady = (speed, shift = 0) => sin(add(mul('t', speed), shift + phase));
   const droop = b.droop ?? 0;
   const rest = {armL: [.05 + droop * .4, .14 - droop * .5, .15], armR: [.05 + droop * .4, .14 - droop * .5, .15], legL: [0, .06, 0], legR: [0, .06, 0], x: 0, up: 0,
-    lean: mul(.02, wave(1.8)), nod: mul(.03, wave(1.3)), roll: 0, cock: 0, turn: .3, breath: mul(.013, wave(2.6)), squash: 0, face: {}};
+    lean: mul(.02, wave(1.8)), nod: mul(.03, wave(1.3)), roll: 0, cock: 0, turn: .3, breath: mul(.013, wave(2.6)), squash: 0, size: 1, face: {}};
   const reachOf = droop > .1 ? .68 : 1;
   const stride = (speed, reach, knee, arm, elbow) => ({
     legL: [mul(reach * reachOf, wave(speed)), .03, mul(knee, max(0, wave(speed, Math.PI / 2)))],
@@ -54,6 +54,9 @@ export function pose(action, {phase = 0, mood = moodFor(action), prior, fresh = 
   // Speech is uneven: syllables of different size, and quiet once the line is said.
   const syllables = max(0, add(.2, add(mul(.44, steady(8.7)), mul(.32, steady(13.9, 1)))));
   const voice = speaking ? mul('say', syllables) : 0;
+  // Drying up and coming back take a moment, and hold through a cut.
+  const settle = 'dry';
+  const tucked = p => ({armL: [mul(.6, p), sub(.14, mul(.3, p)), add(.15, mul(.7, p))], armR: [mul(.6, p), sub(.14, mul(.3, p)), add(.15, mul(.7, p))], legL: [mul(1.3, p), .08, mul(1.7, p)], legR: [mul(1.3, p), .08, mul(1.7, p)]});
   const poses = {
     idle: {},
     walk: {...stride(6.4, .55, .8, .5, .3), lean: .05, travel: 1},
@@ -81,6 +84,11 @@ export function pose(action, {phase = 0, mood = moodFor(action), prior, fresh = 
     stagger: {legL: [mul(.34, wave(3.2)), .05, .12], legR: [mul(-.34, wave(3.2)), .05, .12], armL: [add(1.35, mul(.1, wave(3.2))), .02, .12], armR: [add(1.5, mul(-.1, wave(3.2))), .02, .05], roll: mul(.07, wave(1.6)), nod: add(.16, mul(.1, wave(1.6))), cock: mul(.12, wave(1.6, 1)), travel: 1, turn: .8, face: {lid: 1.1, pupil: .6, open: .5, smile: -.3}},
     flex: {armL: [0, 1.5, 0, 1.75], armR: [0, 1.5, 0, 1.75], up: mul(.03, abs(wave(4))), nod: mul(.08, wave(2)), emote: 'spark'},
     eat: {armR: [add(.75, mul(.12, wave(3))), -.1, add(1.75, mul(.2, wave(3)))], armL: [.2, .1, .4], prop: 'cup', turn: .5, face: {open: mul(.5, abs(wave(6))), y: .2}},
+    float: {drift: true, up: add(.34, mul(.1, wave(1.1))), roll: mul(.22, wave(.62)), armL: [mul(.35, wave(1.3)), add(.95, mul(.2, wave(.9))), .35], armR: [mul(.35, wave(1.3, 2)), add(.95, mul(.2, wave(.9, 1))), .35],
+      legL: [add(.3, mul(.22, wave(1.2, 1))), .22, .45], legR: [add(.05, mul(.22, wave(1.2, 3))), .22, .5], nod: mul(.06, wave(.8)), turn: .4},
+    shrink: {size: sub(1, mul(.5, settle)), ...tucked(settle), up: mul(-.3, settle), face: {lid: sub(.9, mul(.9, settle)), arc: -1, smile: -.2, open: 0, brow: .3, tilt: -.6}},
+    ball: {size: .5, ...tucked(1), up: -.3, breath: mul(.02, wave(.7)), nod: .1, face: {lid: 0, arc: -1, smile: .05, open: 0, tear: 0, blush: 0}},
+    grow: {size: add(.5, mul(.5, settle)), ...tucked(sub(1, settle)), up: mul(-.3, sub(1, settle)), squash: mul(.05, mul(settle, wave(7))), face: {lid: mul(1.05, settle), smile: mul(.8, settle), arc: 0}},
     hug: {armL: [1.18, -.12, .5], armR: [1.3, -.16, .42], lean: .07, nod: .1, cock: .1, roll: mul(.025, wave(1.6)), turn: 1.05, face: {lid: .02, arc: 1, open: 0}},
     love: {armL: [.95, -.35, 1.7], armR: [.95, -.35, 1.7], up: mul(.03, abs(wave(3))), roll: mul(.05, wave(3)), cock: .08, emote: 'heart'},
   };
@@ -102,7 +110,7 @@ export function pose(action, {phase = 0, mood = moodFor(action), prior, fresh = 
     const lids = {lid: 'gaze', x: 'gaze', y: 'gaze', pupil: 'gaze', brow: 'gaze', tilt: 'gaze'};
     face = Object.fromEntries(Object.entries(face).map(([key, value]) => [key, ['grit', 'arc', 'round'].includes(key) ? value : mix(was[key], value, lids[key] ?? 'look')]));
     p.nod = mix(before.nod ?? 0, p.nod, 'look'); p.cock = mix(0, p.cock, 'look');
-    if (!['lying', 'seat', 'hover', 'tumble', 'desk', 'travel'].some(key => p[key])) {
+    if (!['lying', 'seat', 'hover', 'tumble', 'desk', 'travel', 'drift'].some(key => p[key])) {
       for (const key of ['armL', 'armR', 'legL', 'legR']) p[key] = Array.from({length: 4}, (_, i) => mix(rest[key][i] ?? 0, p[key][i] ?? 0, 'act')).filter((v, i) => i < 3 || v !== 0);
       p.lean = mix(before.lean ?? 0, p.lean, 'act'); p.up = mul(p.up, 'act'); p.roll = mul(p.roll, 'act'); p.x = mul(p.x, 'act');
       p.squash = add(mul(p.squash, 'act'), mul(.05, sub(1, abs(sub(mul(2, 'look'), 1)))));
@@ -118,7 +126,7 @@ export function pose(action, {phase = 0, mood = moodFor(action), prior, fresh = 
 export function cues(seconds, from, speech) {
   const at = frame => Math.min(.999, Math.max(0, (from + frame) / (seconds * 30 - 1)));
   const track = (...keys) => { const list = []; for (const [frame, value] of keys) { const u = at(frame); if (!list.length || u > list.at(-1)[0] + 1e-4) list.push([+u.toFixed(5), value]); else list.at(-1)[1] = value; } return {keys: list.length > 1 ? list : [[0, list[0][1]], [1, list[0][1]]], ease: 'smooth'}; };
-  return [['gaze', track([1, 0], [6, 1.06], [9, 1])], ['look', track([4, 0], [7, -.1], [14, 1.08], [19, 1])], ['act', track([7, 0], [11, -.14], [19, 1.12], [26, .97], [31, 1])],
+  return [['dry', ['sin', ['*', 1.5708, ['clamp', ['/', ['-', 't', .35], 1.5], 0, 1]]]], ['gaze', track([1, 0], [6, 1.06], [9, 1])], ['look', track([4, 0], [7, -.1], [14, 1.08], [19, 1])], ['act', track([7, 0], [11, -.14], [19, 1.12], [26, .97], [31, 1])],
     ['say', track([2, 1], [Math.max(6, speech), 1], [Math.max(6, speech) + 5, 0])]];
 }
 export const paceOf = mood => feelings[mood]?.pace ?? 1;
