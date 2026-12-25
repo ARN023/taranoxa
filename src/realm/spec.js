@@ -2,8 +2,12 @@
 // place, who stands where, what each hand and eye does and where the camera is. It never
 // carries code, shapes or file names.
 import {checkLook, resolve} from './look.js';
+import {checkSetting, inside} from './setting.js';
 export const places = {forest: 'A misty forest road with a ruined gate', home: 'A bamboo house with a porch', gate: 'The town gate, seen from outside', market: 'A street of houses and food stalls', shop: 'The inside of a small shop', photo: 'A plain room for portraits'};
 export const actors = {hero: 'A hooded traveler with a beard', mother: 'A mother in batik and a headscarf', seller: 'A shopkeeper with an apron', guard: 'A gate guard with a helmet', elder: 'An old man with a long beard', farmer: 'A young farmer in a straw hat', woman: 'A young woman in a headscarf'};
+// A described place is flat. Cloth only needs to know whether there is wind.
+const levels = ['indoors', 'outdoors'];
+export const levelOf = place => place && typeof place === 'object' ? inside(place) ? 'indoors' : 'outdoors' : place;
 // Someone new is described by a look instead of a name.
 export const identity = a => a.person ? 'person-' + hash(JSON.stringify(a.person)) : a.who;
 export const props = ['lantern', 'spear', 'cane'];
@@ -24,7 +28,7 @@ const track = (list, check, what) => { if (!Array.isArray(list) || !list.length 
 
 export function checkRealm(layer) {
   only(layer, ['space', 'place', 'cast', 'camera', 'light', 'words', 'mix', 'draft'], 'layer');
-  if (!Object.hasOwn(places, layer.place)) fail('place');
+  if (layer.place && typeof layer.place === 'object') checkSetting(layer.place); else if (!Object.hasOwn(places, layer.place) && !levels.includes(layer.place)) fail('place');
   if (layer.draft !== undefined && layer.draft !== true) fail('draft');
   if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
   for (const a of layer.cast) {
@@ -66,7 +70,7 @@ const hash = text => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < t
 const moves = ['at', 'walk', 'prop', 'left', 'right', 'look', 'bow', 'slant', 'breeze', 'seed'];
 export function rehearsal(layer, index, seconds) {
   const a = layer.cast[index], act = Object.fromEntries(moves.filter(k => a[k] !== undefined).map(k => [k, a[k]])), words = (layer.words ?? []).filter(w => w[0] === index).map(w => [0, w[1], w[2], '']);
-  return {kind: 'drape', ...(a.person ? {person: a.person} : {who: a.who}), place: layer.place, seconds, act, words};
+  return {kind: 'drape', ...(a.person ? {person: a.person} : {who: a.who}), place: levelOf(layer.place), seconds, act, words};
 }
 export const nameOf = need => need.kind === 'body' ? 'body-' + identity(need) : 'drape-' + identity(need) + '-' + hash(JSON.stringify([need.place, need.seconds, need.act, need.words]));
 export function needsOf(scene) {

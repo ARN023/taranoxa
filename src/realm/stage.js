@@ -6,8 +6,10 @@ import {S} from './body.js';
 import {Person, open} from './cast.js';
 import {grounds, lanes, local} from './grounds.js';
 import {builders} from './places.js';
+import {scenery} from './scenery.js';
+import {patch} from './world.js';
 import {lens} from './post.js';
-import {identity, moods, nameOf, rehearsal} from './spec.js';
+import {identity, levelOf, moods, nameOf, rehearsal} from './spec.js';
 
 const {sin, cos, min, max} = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), skies = {}, places = new Map(), people = new Map(), acts = new Map(), lenses = new Map();
 let R, stage, camera, key, rim, fill;
@@ -20,36 +22,39 @@ function begin() {
 // The least recently used go first.
 const keep = (map, name, make, most, free) => { let v = map.get(name); if (v) map.delete(name); else v = make(); map.set(name, v); while (map.size > most) { const [old, gone] = map.entries().next().value; map.delete(old); free?.(gone); } return v; };
 const clear = root => root.traverse(o => { o.geometry?.dispose(); });
-function placeOf(name) { return keep(places, name, () => { const scene = new THREE.Scene(), info = builders[name](scene); info.root = new THREE.Group(); info.fog = scene.fog; info.root.add(...scene.children); return info; }, 3, p => clear(p.root)); }
+// Reflections for a described place: its own sky, its sun on one side and its lamps on the other.
+function gleam({top, low, sun, lamps, fill}) { const dome = new THREE.Scene(), v = a => new THREE.Vector3(...a), ground = new THREE.Color(fill[1]), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, uniforms: {top: {value: v(top)}, low: {value: v(low)}, sun: {value: v(sun)}, base: {value: new THREE.Vector3(ground.r, ground.g, ground.b)}, k: {value: lamps}}, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 top,low,sun,base;uniform float k;void main(){vec3 n=normalize(d);vec3 c=mix(base*.55,low*.8+.06,smoothstep(-.30,.12,n.y));c=mix(c,top*1.1+.05,smoothstep(.15,.8,n.y));c+=sun*.8*pow(max(0.,dot(n,normalize(vec3(-.45,.35,-.82)))),9.);c+=vec3(1.5,1.15,.8)*(.35+.65*k)*pow(max(0.,dot(n,normalize(vec3(.62,.42,.66)))),7.);gl_FragColor=vec4(c,1.);}'})); dome.add(ball); const maker = new THREE.PMREMGenerator(R), t = maker.fromScene(dome, .02).texture; maker.dispose(); ball.geometry.dispose(); ball.material.dispose(); return t; }
+const keyOf = place => typeof place === 'object' ? JSON.stringify(place) : place;
+function placeOf(place) { return keep(places, keyOf(place), () => { const scene = new THREE.Scene(), info = typeof place === 'object' ? scenery(scene, place) : builders[place](scene); if (info.air) info.env = gleam(info.air); info.root = new THREE.Group(); info.fog = scene.fog; info.root.add(...scene.children); return info; }, 3, p => { clear(p.root); p.env?.dispose(); }); }
 const both = {up: 'eyebrows-?-up', worry: 'eyebrows-?-inner-up', down: 'eyebrows-?-down', wide: 'eye-?-opened-up', shut: 'eye-?-closure', smile: 'mouth-corner-puller', open: 'mouth-open', press: 'mouth-compression', sad: 'mouth-depression'};
 const feel = (list, t) => { const out = {}; list.forEach(([at, mood], i) => { const from = i ? S(at, at + .35, t) : 1, next = list[i + 1], left = next ? 1 - S(next[0], next[0] + .35, t) : 1; if (from * left > 0) for (const [k, v] of Object.entries(moods[mood])) for (const s of both[k].includes('?') ? ['left', 'right'] : ['']) { const name = both[k].replace('?', s); out[name] = (out[name] ?? 0) + v * from * left; } }); return out; };
 const looks = {forest: {}, home: {key: [2.2, 2.0, 3.2], rim: [-2.5, 4.0, -5]}, gate: {key: [2.4, 1.9, 3.3], rim: [-2.6, 4.6, -5]}, market: {key: [2.2, 1.9, 3.5]}, photo: {key: [1.9, 1.7, 3.2], rim: [-2.2, 3.4, -2.6], rimPower: 2.6, fill: 1.0, env: .50}, shop: {key: [1.7, 1.2, 3.4], rim: [-2.4, 3.6, -3.4], env: .46, fill: 1.05, rimPower: 2.4}};
 
 function arrange(canvas, layer, resources) {
   R ?? begin();
-  const {time: t, place, cast} = layer, W = placeOf(place), ground = grounds[place], fine = layer.draft ? 1 : canvas.width * canvas.height > 1.2e6 ? 1.2 : 1.35, w = Math.round(canvas.width * fine), h = Math.round(canvas.height * fine);
+  const {time: t, place, cast} = layer, W = placeOf(place), level = levelOf(place), ground = grounds[level], fine = layer.draft ? 1 : canvas.width * canvas.height > 1.2e6 ? 1.2 : 1.35, w = Math.round(canvas.width * fine), h = Math.round(canvas.height * fine);
   if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
   const count = {}, crew = [];
   for (const [i, a] of cast.entries()) {
     const id = identity(a), body = resources.get('body-' + id); if (!body) continue;
     const slot = id + '#' + (count[id] = (count[id] ?? 0) + 1), P = keep(people, slot, () => new Person(body), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
-    const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[place])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i));
+    const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[level])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i));
     P.hold(a.prop); P.give(a.hold, a.glow); P.both = !a.prop; P.dye(a.dye); P.group.position.set(a.at[0], 0, a.at[1]); P.group.rotation.y = a.at[2];
     const seed = a.seed ?? 0, blinks = a.blink ?? Array.from({length: Math.ceil(layer.seconds / 2) + 1}, (_, n) => .7 + seed * .43 + n * (2.3 + .17 * (seed % 5)) + .5 * sin(n * 5 + seed)), blink = max(0, ...blinks.map(b => { const d = t - b; return d < 0 ? 1 + d / .06 : 1 - d / .13; })), face = feel(a.mood ?? [[-10, 'calm']], t); for (const [k, v] of Object.entries(mouth.face(t))) face[k] = (face[k] ?? 0) * .5 + v;
     P.show(pose, film, t * 30, face, min(1, blink));
     // Loose hair is pulled by how the head speeds up, a moment late, and by the air.
-    const [p0, p1, p2] = [0, .09, .18].map(d => act.pose(t - .04 - d)), pull = p0.root.clone().sub(p1.root.clone().multiplyScalar(2)).add(p2.root), turnBack = (p1.yaw ?? 0) - (p0.yaw ?? 0), air = (a.breeze ?? 1) * (place === 'shop' || place === 'photo' ? .25 : 1); P.drift.value.set(-pull.x * 1.6 + turnBack * .10 + .012 * air * sin(t * 1.7 + 1), 0, -pull.z * 1.6 - (a.walk ? .030 : .008) * air + .010 * air * sin(t * 2.3));
+    const [p0, p1, p2] = [0, .09, .18].map(d => act.pose(t - .04 - d)), pull = p0.root.clone().sub(p1.root.clone().multiplyScalar(2)).add(p2.root), turnBack = (p1.yaw ?? 0) - (p0.yaw ?? 0), air = (a.breeze ?? 1) * (['shop', 'photo', 'indoors'].includes(level) ? .25 : 1); P.drift.value.set(-pull.x * 1.6 + turnBack * .10 + .012 * air * sin(t * 1.7 + 1), 0, -pull.z * 1.6 - (a.walk ? .030 : .008) * air + .010 * air * sin(t * 2.3));
     // Eyes stay at one height while someone walks, so the camera does not bob.
     const [x, z, turn] = a.at, u = pose.root.x, v = pose.root.z, wx = x + u * cos(turn) + v * sin(turn), wz = z - u * sin(turn) + v * cos(turn), tall = P.tall ??= P.body.tall - P.body.P1[P.body.id['upperleg01.L']].y + P.body.P1[P.body.id.head].y + .055; crew[i] = {P, eyes: V(wx * (a.walk ? .4 : 1) + (a.walk ? x * .6 : 0), ground(wx, wz) + tall - (a.who === 'elder' ? .05 : 0), wz)};
   }
   const cut = layer.camera.findLast(c => c.t <= t + 1e-6) ?? layer.camera[0], next = layer.camera[layer.camera.indexOf(cut) + 1]?.t ?? layer.seconds, along = min(1, max(0, (t - cut.t) / max(.5, next - cut.t))), base = crew[cut.of]?.eyes ?? V(), push = cut.push ?? [0, 0, 0], eye = V(...cut.eye).add(V(...push).multiplyScalar(along)).add(base), look = V(...cut.look).add(base);
   const {zoom = 1, roll = 0} = layer.lens ?? {}; camera.fov = 2 * Math.atan(Math.tan(cut.fov * Math.PI / 360) / zoom) * 180 / Math.PI; camera.aspect = w / h; camera.position.copy(eye); camera.lookAt(look); if (roll) camera.rotateZ(roll); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  stage.add(W.root); for (const c of crew) if (c) stage.add(c.P.group); stage.fog = W.fog; W.time.value = t; if (W.hero) W.hero.value = crew.find(Boolean)?.eyes.z ?? 0; W.tick?.(t);
+  stage.add(W.root); for (const c of crew) if (c) stage.add(c.P.group); stage.fog = W.fog; W.time.value = t; patch.snow.value = W.snow ?? 0; if (W.hero) W.hero.value = crew.find(Boolean)?.eyes.z ?? 0; W.tick?.(t);
   // The key light is tight around whoever is seen, so its shadows stay sharp.
-  const L = {...looks[place], ...layer.light}, middle = crew[cut.of] ? base.clone().add(V(0, -.75, 0)) : look.clone().setY(.9), kd = V(...(L.key ?? [-2, 1.6, 3.4])), rd = V(...(L.rim ?? [1.9, 4.6, -8])), wide = L.reach ?? 1.6, size = (l, box, near, far) => { Object.assign(l.shadow.camera, {left: -box, right: box, top: box, bottom: -box, near, far}); l.shadow.camera.updateProjectionMatrix(); };
-  key.position.copy(middle).add(kd); key.target.position.copy(middle); key.intensity = L.power ?? 3; size(key, wide, max(.3, kd.length() - (wide > 2 ? 5 : 1.55)), kd.length() + 8); rim.position.copy(middle).add(rd); rim.target.position.copy(middle); rim.intensity = L.rimPower ?? 4.2; size(rim, 4.6, .3, 40); fill.intensity = L.fill ?? .85; for (const l of [key, rim]) l.target.updateMatrixWorld(); stage.environment = skies[!!L.back]; stage.environmentIntensity = L.env ?? .40;
+  const air = W.air, L = {...(air ? {key: [2.2, 1.9, 3.5], rim: air.side ?? [-2.4, 4.2, -5], power: air.key[1], rimPower: air.rim[1], fill: air.fill[2], env: air.env} : looks[place]), ...layer.light}; key.color.set(air?.key[0] ?? '#fff0dc'); rim.color.set(air?.rim[0] ?? '#ffb070'); fill.color.set(air?.fill[0] ?? '#9fb6c6'); fill.groundColor.set(air?.fill[1] ?? '#5a5338'); const middle = crew[cut.of] ? base.clone().add(V(0, -.75, 0)) : look.clone().setY(.9), kd = V(...(L.key ?? [-2, 1.6, 3.4])), rd = V(...(L.rim ?? [1.9, 4.6, -8])), wide = L.reach ?? 1.6, size = (l, box, near, far) => { Object.assign(l.shadow.camera, {left: -box, right: box, top: box, bottom: -box, near, far}); l.shadow.camera.updateProjectionMatrix(); };
+  key.position.copy(middle).add(kd); key.target.position.copy(middle); key.intensity = L.power ?? 3; size(key, wide, max(.3, kd.length() - (wide > 2 ? 5 : 1.55)), kd.length() + 8); rim.position.copy(middle).add(rd); rim.target.position.copy(middle); rim.intensity = L.rimPower ?? 4.2; size(rim, 4.6, .3, 40); fill.intensity = L.fill ?? .85; for (const l of [key, rim]) l.target.updateMatrixWorld(); stage.environment = W.env ?? skies[!!L.back]; stage.environmentIntensity = L.env ?? .40;
   const view = keep(lenses, w + 'x' + h, () => lens(R, stage, camera, w, h), 2, v => v.free()), focus = Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
-  return {view, focus, blur: cut.soft ?? .5, time: t, W, people: crew.filter(Boolean).map(c => c.P)};
+  return {view, focus, blur: cut.soft ?? .5, time: t, grade: air, W, people: crew.filter(Boolean).map(c => c.P)};
 }
 const strike = ({W, people}) => { stage.remove(W.root); for (const p of people) stage.remove(p.group); };
 export function drawRealm(canvas, layer, resources) {
