@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import {soften} from './skin.js';
+import {noise, soften} from './skin.js';
 // Grows strands out of the head. where(p) is the density, comb(p, n, r) the direction, long(p) the length in metres.
 export function grow(head, {count, where, comb, long, width = .00042, color, segments = 3, seed = 1, curl = 0, droop = 0, still = false, lift = .10, tidy = false}) {
   let s = seed * 7919 % 2147483647; const r = () => (s = s * 48271 % 2147483647) / 2147483647, g = head.geometry, P = g.attributes.position, N = g.attributes.normal, C = g.attributes.rest ?? P, I = g.index.array, bi = g.attributes.skinIndex, bw = g.attributes.skinWeight, M = still ? [] : g.morphAttributes.position, v = (a, i) => new THREE.Vector3().fromBufferAttribute(a, i);
@@ -17,12 +17,18 @@ export function grow(head, {count, where, comb, long, width = .00042, color, seg
 }
 export function strand() { const m = new THREE.MeshPhysicalMaterial({vertexColors: true, specularIntensity: 0, roughness: 1, side: THREE.DoubleSide, envMapIntensity: .55}); m.onBeforeCompile = s => soften(s, '.5,.4,.35'); m.customProgramCacheKey = () => 'strand'; return m; }
 // Combed hair: two bands of light run along the strands, and loose ends lag behind the head.
-export function lock(drift = {value: new THREE.Vector3()}) {
+export function lock(drift = {value: new THREE.Vector3()}, sheet = false, cute = false) {
   const m = new THREE.MeshPhysicalMaterial({vertexColors: true, specularIntensity: 0, roughness: 1, side: THREE.DoubleSide, envMapIntensity: .62}); m.onBeforeCompile = s => {
     soften(s, '.45,.36,.32'); s.uniforms.drift = drift;
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 way;varying vec3 vWay;uniform vec3 drift;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed+=drift*way.w*way.w;').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n{vec3 w_=way.xyz;\n#ifdef USE_SKINNING\nw_=(skinMatrix*vec4(w_,0.)).xyz;\n#endif\nvWay=normalMatrix*w_;}');
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWay;').replace('vec3(1.25))*directLight.color;', 'vec3(1.25))*directLight.color;{vec3 T_=normalize(vWay),H_=normalize(directLight.direction+geometryViewDir);float a_=dot(T_,H_),k_=vColor.g*9.,s1=pow(max(0.,1.-pow(a_+.07,2.)),46.),s2=pow(max(0.,1.-pow(a_-.10,2.)),14.),f_=smoothstep(-.15,.45,dot(geometryNormal,directLight.direction));reflectedLight.directSpecular+=directLight.color*f_*(s1*.050*(.55+.5*min(1.,k_))+s2*vColor.rgb*.42);}');
-  }; m.customProgramCacheKey = () => 'lock'; return m;
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWay;').replace('vec3(1.25))*directLight.color;', 'vec3(1.25))*directLight.color;{vec3 T_=normalize(vWay),H_=normalize(directLight.direction+geometryViewDir);float a_=dot(T_,H_),k_=vColor.g*9.,s1=pow(max(0.,1.-pow(a_+.07,2.)),46.),s2=pow(max(0.,1.-pow(a_-.10,2.)),14.),f_=smoothstep(-.15,.45,dot(geometryNormal,directLight.direction));reflectedLight.directSpecular+=directLight.color*f_*(s1*' + (cute ? '.055*mix(vec3(1.),vColor.rgb*3.,.6)' : '.050') + '*(.55+.5*min(1.,k_))+s2*vColor.rgb*' + (cute ? '.30' : '.42') + ');}');
+    if (!sheet) return;
+    // A lock is a surface. Its strands are drawn as fine, long streaks, and the light runs round the head in one soft ring.
+    s.vertexShader = s.vertexShader.replace('attribute vec4 way;', 'attribute vec4 way;attribute vec2 cuv;varying vec2 vCuv;').replace('#include <begin_vertex>', '#include <begin_vertex>\nvCuv=cuv;');
+    s.fragmentShader = s.fragmentShader.replace('varying vec3 vWay;', 'varying vec3 vWay;varying vec2 vCuv;\n' + noise + 'float streak_;').replace('#include <color_fragment>', `#include <color_fragment>
+      {float a_=n3(vec3(vCuv.x*11.,vCuv.y*.55,floor(vCuv.y*.1))),b_=n3(vec3(vCuv.x*31.,vCuv.y*.9,7.));streak_=mix(.5,a_*.62+b_*.38,smoothstep(2.2,.5,fwidth(vCuv.x)*31.));float e_=abs(vCuv.x);diffuseColor.rgb*=(${cute ? '.90+.20' : '.84+.32'}*streak_)*mix(1.,${cute ? '.80' : '.84'},smoothstep(.55,1.,e_));if(!gl_FrontFacing)diffuseColor.rgb*=.62;}`)
+      .replace('float a_=dot(T_,H_),k_=vColor.g*9.,', `float a_=dot(T_,H_)+(streak_-.5)*${cute ? '.10' : '.14'},k_=vColor.g*9.,`);
+  }; const own = 'lock' + (sheet ? 'S' : '') + (cute ? 'C' : ''); m.customProgramCacheKey = () => own; return m;
 }
 const S = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, vec = (x, y, z) => new THREE.Vector3(x, y, z);
 const arch = ax => ax < .032 ? 1.5572 + (ax - .012) * .32 : 1.5636 - (ax - .032) * .30 - ((ax - .032) / .022) ** 2 * .0035;

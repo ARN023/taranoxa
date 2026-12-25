@@ -1,6 +1,7 @@
 // The realm: a fantasy town with human actors, drawn by its own renderer. A scene names a
 // place, who stands where, what each hand and eye does and where the camera is. It never
 // carries code, shapes or file names.
+import {beatNames, faces as moods} from './feel.js';
 import {checkLook, resolve} from './look.js';
 import {checkSetting, inside} from './setting.js';
 export const places = {forest: 'A misty forest road with a ruined gate', home: 'A bamboo house with a porch', gate: 'The town gate, seen from outside', market: 'A street of houses and food stalls', shop: 'The inside of a small shop', photo: 'A plain room for portraits'};
@@ -11,13 +12,14 @@ export const levelOf = place => place && typeof place === 'object' ? inside(plac
 // Someone new is described by a look instead of a name.
 export const identity = a => a.person ? 'person-' + hash(JSON.stringify(a.person)) : a.who;
 export const props = ['lantern', 'spear', 'cane'];
-export const gestures = ['hang', 'hips', 'stop', 'point', 'aside', 'scold', 'offer', 'usher', 'chin', 'heart', 'carry', 'lift', 'wave', 'cup'];
-export const paces = {stroll: {len: .705, time: .565}, hurry: {len: .86, time: .435}};
+export const gestures = ['hang', 'hips', 'stop', 'point', 'aside', 'scold', 'offer', 'usher', 'chin', 'heart', 'carry', 'lift', 'wave', 'cup', 'cheek', 'cover', 'palm', 'wipe', 'cross', 'fist', 'clench', 'peace', 'pray', 'shrug', 'hold', 'raise', 'reach', 'clap', 'hug', 'read', 'serve', 'shelter'];
+export const things = ['phone', 'umbrella', 'cup', 'letter', 'bag', 'book', 'onigiri', 'cloth', 'tray'];
+// How people get from one place to another. fly is the part of a step with no foot on the ground.
+export const paces = {stroll: {len: .705, time: .565}, hurry: {len: .86, time: .435}, run: {len: 1.02, time: .335, fly: 1}, trot: {len: .60, time: .270, fly: .75}, skip: {len: .66, time: .400, fly: .9}, drag: {len: .44, time: .800}, sneak: {len: .50, time: .720}};
 // Faces are mixes of a few shapes, on both sides of the face.
-export const moods = {
-  calm: {}, happy: {smile: .7, up: .3}, sad: {worry: .9, sad: .45}, angry: {down: .85, wide: .25, press: .15}, scared: {worry: .9, up: .6, wide: .8, open: .08}, shocked: {up: .9, wide: .95, open: .14}, love: {smile: .6, worry: .2},
-  worried: {worry: .85, press: .2}, determined: {down: .45, press: .2}, tired: {worry: .3, shut: .30, sad: .2}, curious: {up: .5, wide: .35}, proud: {smile: .45, up: .2}, stern: {down: .5, press: .2},
-};
+export {faces as moods} from './feel.js';
+// Small signs that pop up beside a head, as in comics.
+export const signs = ['wow', 'what', 'sweat', 'vein', 'heart', 'note', 'spark', 'dots', 'gloom', 'steam', 'bulb', 'flowers'];
 export const limits = {actors: 3, cuts: 6, marks: 24, words: 80, seconds: 60};
 
 const fail = text => { throw Error('Graph realm: ' + text); }, finite = v => typeof v === 'number' && Number.isFinite(v);
@@ -32,17 +34,19 @@ export function checkRealm(layer) {
   if (layer.draft !== undefined && layer.draft !== true) fail('draft');
   if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
   for (const a of layer.cast) {
-    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'blink', 'breeze', 'dye', 'seed'], 'actor');
+    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'dusk', 'thin', 'lie', 'emote'], 'actor');
     if (a.person !== undefined) { if (a.who !== undefined) fail('an actor has a name or a description'); checkLook(a.person); } else if (!Object.hasOwn(actors, a.who)) fail('actor');
     vector(a.at, 3, 40, 'actor mark');
-    if (a.walk !== undefined) { only(a.walk, ['from', 'pace'], 'walk'); number(a.walk.from, -40, 10, 'walk start'); if (!Object.hasOwn(paces, a.walk.pace)) fail('walk pace'); }
+    if (a.walk !== undefined) { only(a.walk, ['from', 'to', 't', 'pace'], 'walk'); number(a.walk.from, -40, 10, 'walk start'); if (a.walk.to !== undefined) { number(a.walk.to, -40, 12, 'walk end'); if (a.walk.to - a.walk.from < .9) fail('walk is too short'); } if (a.walk.t !== undefined) number(a.walk.t, -6, limits.seconds, 'walk time'); if (!Object.hasOwn(paces, a.walk.pace)) fail('walk pace'); }
     if (a.prop !== undefined && !props.includes(a.prop)) fail('prop');
     if (a.hold !== undefined && a.hold !== 'eggs') fail('held thing');
     if (a.glow !== undefined && a.glow !== true) fail('glow');
-    for (const side of ['left', 'right']) if (a[side] !== undefined) track(a[side], m => { if (m.length !== 2 || !gestures.includes(m[1])) fail('gesture'); }, 'hand');
+    for (const side of ['left', 'right']) if (a[side] !== undefined) track(a[side], m => { if (m.length !== (m[1] === 'reach' ? 3 : 2) || !gestures.includes(m[1])) fail('gesture'); if (m[1] === 'reach') vector(m[2], 3, 40, 'reach'); }, 'hand');
     if (a.look !== undefined) track(a.look, m => { if (m.length !== 3) fail('look'); number(m[1], -1.2, 1.2, 'look'); number(m[2], -.8, .8, 'look'); }, 'look');
     for (const key of ['bow', 'slant']) if (a[key] !== undefined) track(a[key], m => { if (m.length !== 2) fail(key); number(m[1], -.6, .6, key); }, key);
     if (a.mood !== undefined) track(a.mood, m => { if (m.length !== 2 || !Object.hasOwn(moods, m[1])) fail('mood'); }, 'mood');
+    if (a.beats !== undefined) track(a.beats, m => { if (m.length < 2 || m.length > 4 || !beatNames.includes(m[1])) fail('beat'); if (m[2] !== undefined) number(m[2], .1, 12, 'beat length'); if (m[3] !== undefined) number(m[3], -2, 2, 'beat strength'); }, 'beats');
+    if (a.thing !== undefined) { const {item, color} = typeof a.thing === 'string' ? {item: a.thing} : (only(a.thing, ['item', 'color', 'hand'], 'thing'), a.thing); if (!things.includes(item) || color !== undefined && !/^#[0-9a-f]{6}$/i.test(color) || ![undefined, 'left', 'right'].includes(a.thing.hand)) fail('thing'); } if (a.shadow !== undefined && typeof a.shadow !== 'boolean') fail('shadow'); for (const [key, low] of [['thin', .01], ['dusk', 0], ['lie', 0]]) if (a[key] !== undefined) track(a[key], m => { if (m.length !== 2) fail(key); number(m[1], low, 1, key); }, key); if (a.emote !== undefined) track(a.emote, m => { if (m.length < 2 || m.length > 3 || !signs.includes(m[1])) fail('emote'); if (m[2] !== undefined) number(m[2], .2, 12, 'emote length'); }, 'emote');
     if (a.blink !== undefined) { if (!Array.isArray(a.blink) || a.blink.length > limits.marks) fail('blink'); a.blink.forEach(v => number(v, 0, limits.seconds, 'blink')); }
     if (a.breeze !== undefined) number(a.breeze, 0, 4, 'breeze');
     if (a.dye !== undefined && !/^#[0-9a-f]{6}$/i.test(a.dye)) fail('dye');
@@ -52,11 +56,11 @@ export function checkRealm(layer) {
   if (!Array.isArray(layer.camera) || !layer.camera.length || layer.camera.length > limits.cuts || layer.camera[0].t !== 0) fail('camera');
   let last = -1;
   for (const cut of layer.camera) {
-    only(cut, ['t', 'of', 'eye', 'look', 'push', 'fov', 'soft', 'focus'], 'camera');
+    only(cut, ['t', 'of', 'aim', 'eye', 'look', 'push', 'fov', 'soft', 'focus', 'roll'], 'camera'); if (cut.aim !== undefined && !(Number.isInteger(cut.aim) && cut.aim >= 0 && cut.aim < layer.cast.length)) fail('camera aim'); if (cut.roll !== undefined) number(cut.roll, -.5, .5, 'camera roll');
     if (number(cut.t, 0, limits.seconds, 'camera time') <= last) fail('camera order'); last = cut.t;
     if (cut.of !== undefined && !(Number.isInteger(cut.of) && cut.of >= 0 && cut.of < layer.cast.length)) fail('camera subject');
     if (cut.focus !== undefined && !(Number.isInteger(cut.focus) && cut.focus >= 0 && cut.focus < layer.cast.length) && !(finite(cut.focus) && cut.focus > 0 && cut.focus <= 60)) fail('camera focus');
-    vector(cut.eye, 3, 40, 'camera eye'); vector(cut.look, 3, 40, 'camera look'); if (cut.push !== undefined) vector(cut.push, 3, 4, 'camera push');
+    vector(cut.eye, 3, 40, 'camera eye'); vector(cut.look, 3, 40, 'camera look'); if (cut.push !== undefined) vector(cut.push, 3, 16, 'camera push');
     number(cut.fov, 10, 80, 'camera fov'); if (cut.soft !== undefined) number(cut.soft, 0, 1.5, 'camera softness');
   }
   if (layer.light !== undefined) { only(layer.light, ['key', 'rim', 'power', 'reach', 'back'], 'light'); for (const k of ['key', 'rim']) if (layer.light[k] !== undefined) vector(layer.light[k], 3, 12, 'light'); if (layer.light.power !== undefined) number(layer.light.power, .2, 8, 'light power'); if (layer.light.reach !== undefined) number(layer.light.reach, .8, 6, 'light reach'); if (layer.light.back !== undefined && layer.light.back !== true) fail('light back'); }
@@ -67,9 +71,9 @@ export function checkRealm(layer) {
 // What must be sewn or rehearsed before a scene can be drawn. Names are the same in the
 // browser and in the workshop, so either side can ask.
 const hash = text => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0'); };
-const moves = ['at', 'walk', 'prop', 'left', 'right', 'look', 'bow', 'slant', 'breeze', 'seed'];
+const moves = ['at', 'walk', 'prop', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'breeze', 'seed'];
 export function rehearsal(layer, index, seconds) {
-  const a = layer.cast[index], act = Object.fromEntries(moves.filter(k => a[k] !== undefined).map(k => [k, a[k]])), words = (layer.words ?? []).filter(w => w[0] === index).map(w => [0, w[1], w[2], '']);
+  const a = layer.cast[index], act = Object.fromEntries(moves.filter(k => a[k] !== undefined && (a.person || k !== 'mood' && k !== 'beats')).map(k => [k, a[k]])), words = (layer.words ?? []).filter(w => w[0] === index).map(w => [0, w[1], w[2], '']);
   return {kind: 'drape', ...(a.person ? {person: a.person} : {who: a.who}), place: levelOf(layer.place), seconds, act, words};
 }
 export const nameOf = need => need.kind === 'body' ? 'body-' + identity(need) : 'drape-' + identity(need) + '-' + hash(JSON.stringify([need.place, need.seconds, need.act, need.words]));

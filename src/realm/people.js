@@ -1,6 +1,6 @@
 // Who they are. Bodies are mixes of open MakeHuman shapes. Their clothes are cut in tailor.js.
 // Only these face shapes are used, so only these are packed.
-export const faces = ['eye-left-closure', 'eye-right-closure', 'eye-left-opened-up', 'eye-right-opened-up', 'eyebrows-left-up', 'eyebrows-right-up', 'eyebrows-left-inner-up', 'eyebrows-right-inner-up', 'eyebrows-left-down', 'eyebrows-right-down', 'mouth-open', 'mouth-retraction', 'mouth-pursing', 'mouth-protusion', 'mouth-corner-puller', 'mouth-depression', 'mouth-compression'];
+export const faces = ['eye-left-closure', 'eye-right-closure', 'eye-left-opened-up', 'eye-right-opened-up', 'eyebrows-left-up', 'eyebrows-right-up', 'eyebrows-left-inner-up', 'eyebrows-right-inner-up', 'eyebrows-left-down', 'eyebrows-right-down', 'mouth-open', 'mouth-retraction', 'mouth-pursing', 'mouth-protusion', 'mouth-corner-puller', 'mouth-depression', 'mouth-compression', 'eye-left-slit', 'eye-right-slit', 'eyebrows-left-extern-up', 'eyebrows-right-extern-up', 'mouth-upward-retraction', 'mouth-depression-retraction', 'nose-left-elevation', 'nose-right-elevation'];
 export const heroRecipe = {'asian-male-young': .5, 'asian-male-old': .22, 'caucasian-male-young': .18, 'caucasian-male-old': .10, 'universal-male-young-averagemuscle-averageweight': .3, 'universal-male-young-maxmuscle-averageweight': .38, 'universal-male-old-averagemuscle-averageweight': .32};
 export const people = {
   hero: {recipe: heroRecipe, tone: '#a3806a', build: {}, hair: ['brow', 'beard', 'scalp']},

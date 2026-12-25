@@ -1,0 +1,71 @@
+// Hair for the round heads. It is moulded, not combed: a few large, smooth locks that all start
+// at the crown (or at a tie), swell a little over the head and end in soft points.
+import * as THREE from 'three';
+import {MIDDLE, reach} from './doll.js';
+const {sin, cos, abs, max, min, PI, sqrt, atan2, floor, sign, hypot} = Math, S = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, mix = (a, b, t) => a + (b - a) * t, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), C = V(...MIDDLE);
+// The way over a head from a pole: down the round part, then straight down.
+function around(pole, hug = 0) {
+  const K = pole.clone().normalize(), F = V(0, 0, 1).addScaledVector(K, -K.z).normalize(), X = V().crossVectors(K, F).negate(); if (X.x < 0) X.negate(); if (F.lengthSq() < .5) F.set(0, 1, 0);
+  const dir = (a, f) => V().addScaledVector(K, cos(f)).addScaledVector(F, sin(f) * cos(a)).addScaledVector(X, sin(f) * sin(a)).normalize(), R = .109;
+  const turn = a => { const A = F.y * cos(a) + X.y * sin(a); return atan2(K.y, -A); };
+  return {R, dir, at(a, s, off = 0, free = false) { const f = s / R, stop = free ? PI : max(.6, turn(a)); if (f <= stop) { const d = dir(a, f); return d.multiplyScalar(reach(d) + off).add(C); } const d = dir(a, stop), p = d.clone().multiplyScalar(reach(d) + off).add(C), down = s - stop * R; p.y -= down; if (hug) { const k = 1 - hug * .26 * S(.0, .10, down) * min(1.6, down / .07); p.x *= k; p.z = C.z + (p.z - C.z) * k; } return p; }};
+}
+// Where hair stops and skin begins, on the head itself.
+const line = z => mix(.056, -.066, S(.060, -.012, z));
+export const moulds = {
+  bob: {fringe: 'full', side: [1.452, .26], back: {n: 11, y: 1.436, jag: .006, tuck: .55}, blunt: .55, puff: .015},
+  messy: {fringe: 'loose', side: [1.492, .20], back: {n: 13, y: 1.462, jag: .030, tuck: -.8, twist: .22}, puff: .017, spring: 1}, crop: {fringe: 'short', side: [1.528, .18], back: {n: 12, y: 1.474, jag: .016, tuck: -.15}, puff: .010, spring: 1}, pixie: {fringe: 'sweep', side: [1.488, .20], back: {n: 11, y: 1.458, jag: .020, tuck: -.45, twist: .15}, puff: .014, spring: 1},
+  curls: {fringe: 'loose', side: [1.496, .20], back: {n: 14, y: 1.466, jag: .022, tuck: -.3}, puff: .021, wave: [.011, 1.6], spring: 1}, part: {fringe: 'sweep', side: [1.518, .18], back: {n: 11, y: 1.470, jag: .014, tuck: -.2}, puff: .013}, curtain: {fringe: 'curtain', side: [1.484, .20], back: {n: 11, y: 1.462, jag: .016, tuck: -.35}, puff: .015}, slick: {fringe: 'up', side: [1.530, .16], back: {n: 11, y: 1.470, jag: .010, tuck: -.1}, puff: .012},
+  buzz: {fringe: null, side: null, back: {n: 16, y: 1.480, jag: .002, tuck: 0}, puff: .001, cap: 1},
+  shoulder: {fringe: 'curtain', side: [1.40, .24], back: {n: 11, y: 1.345, jag: .022, tuck: -.7}, puff: .015}, fringe: {fringe: 'full', side: [1.30, .24], back: {n: 11, y: 1.20, jag: .012, tuck: .1}, blunt: .5, puff: .013}, long: {fringe: 'curtain', side: [1.28, .24], back: {n: 11, y: 1.18, jag: .030, tuck: 0}, puff: .013}, waves: {fringe: 'sweep', side: [1.30, .25], back: {n: 10, y: 1.20, jag: .034, tuck: -.3}, puff: .017, wave: [.013, 2.0]},
+  pony: {fringe: 'full', side: [1.462, .17], ties: [[0, .62, -.80]], tail: {L: .27, R: .036, way: [0, .5, -1]}, puff: .013}, twin: {fringe: 'full', side: [1.470, .17], ties: [[.86, .42, -.30], [-.86, .42, -.30]], tail: {L: .25, R: .031, way: [1, .28, -.15]}, puff: .013}, bun: {fringe: 'sweep', side: [1.462, .17], ties: [[0, .86, -.52]], knot: .043, puff: .013},
+};
+const fringes = {
+  full: [[-.74, 1.545, .19], [-.50, 1.558, .17], [-.25, 1.563, .17], [0, 1.551, .16], [.25, 1.563, .17], [.50, 1.558, .17], [.74, 1.545, .19]],
+  loose: [[-.76, 1.538, .19, -.10], [-.50, 1.556, .17, .14], [-.22, 1.546, .19, .20], [.04, 1.562, .15, .16], [.28, 1.543, .18, .12], [.52, 1.558, .17, -.06], [.76, 1.536, .19, .06]],
+  sweep: [[-.80, 1.548, .18, .04], [-.52, 1.572, .19, .30], [-.24, 1.566, .20, .34], [.06, 1.560, .21, .38], [.36, 1.552, .21, .34], [.64, 1.540, .20, .22], [.86, 1.530, .18, .08]],
+  curtain: [[-.82, 1.520, .20, -.10], [-.58, 1.538, .21, -.22], [-.33, 1.558, .20, -.30], [-.15, 1.574, .17, -.20], [.15, 1.574, .17, .20], [.33, 1.560, .20, .30], [.58, 1.538, .21, .22], [.82, 1.520, .20, .10]],
+  short: [[-.74, 1.566, .18, .08], [-.50, 1.576, .17, .12], [-.25, 1.572, .17, .14], [0, 1.578, .17, .14], [.25, 1.570, .17, .12], [.50, 1.577, .17, .10], [.74, 1.566, .18, .04]],
+  up: [[-.74, 1.588, .19, .10], [-.50, 1.596, .18, .22], [-.25, 1.600, .18, .28], [0, 1.602, .18, .30], [.25, 1.600, .18, .28], [.50, 1.594, .18, .20], [.74, 1.586, .19, .08]],
+};
+export function mould({cut, color, tips = null, seed = 1}, {shift, bone, hat = null}) {
+  const style = moulds[cut] ?? moulds.bob; let q = (seed * 7919 + 31) % 2147483647; const r = () => (q = q * 48271 % 2147483647) / 2147483647; for (let i = 0; i < 5; i++) r();
+  const pos = [], nor = [], col = [], way = [], uv = [], rest = [], idx = [], tint = new THREE.Color(color), end = tips ? new THREE.Color(tips) : null, crown = around(V(.02, 1, -.30), !style.back ? 0 : style.back.y > 1.43 ? 1 : 0), puff = style.puff;
+  // One lock. at(e, t) is a point of its surface; across e from -1 to 1, along t from 0 to 1.
+  const sheet = (at, {rows = 20, across = 9, loose = 0, dark = 1, size = .03, away = p => V(p.x, (p.y - 1.55) * .8, p.z - .02)} = {}) => {
+    const first = pos.length / 3, grid = []; for (let i = 0; i <= rows; i++) for (let j = 0; j < across; j++) grid.push(at(j / (across - 1) * 2 - 1, i / rows)); const g = (i, j) => grid[min(rows, max(0, i)) * across + min(across - 1, max(0, j))], one = dark * (.94 + .12 * r()), id = floor(r() * 40); let face = 0; for (let i = 1; i < rows; i++) { const p = g(i, across >> 1), d = g(i + 1, across >> 1).clone().sub(g(i - 1, across >> 1)), side = g(i, (across >> 1) + 1).clone().sub(g(i, (across >> 1) - 1)); face += sign(V().crossVectors(side, d).dot(away(p, i / rows))); }
+    for (let i = 0; i <= rows; i++) for (let j = 0; j < across; j++) { const p = g(i, j), t = i / rows, e = j / (across - 1) * 2 - 1, d = g(i + 1, j).clone().sub(g(i - 1, j)).normalize(), side = g(i, j + 1).clone().sub(g(i, j - 1)); let n = V().crossVectors(side, d); const out = away(p, t).normalize(); if (n.lengthSq() < 1e-14) n.copy(out); n.normalize(); if (n.dot(out) < 0) n.negate(); n.lerp(out, .22).normalize();
+      const f = one * mix(.72, 1.06, S(0, .45, t)) * mix(1, 1.10, S(.7, 1, t)), c = end ? tint.clone().lerp(end, S(.35, .95, t) * .9) : tint; pos.push(p.x + shift.x, p.y + shift.y, p.z + shift.z); rest.push(p.x, p.y, p.z); nor.push(n.x, n.y, n.z); col.push(min(1, c.r * f), min(1, c.g * f), min(1, c.b * f)); way.push(d.x, d.y, d.z, loose * S(.35, 1, t)); uv.push(e, id * 10 + t * size * 60);
+      if (i && j) { const b = first + i * across + j; if (face < 0) idx.push(b - across - 1, b - 1, b - across, b - across, b - 1, b); else idx.push(b - across - 1, b - across, b - 1, b - across, b, b - 1); } }
+  };
+  const hem = (sys, a, y, off) => { let lo = .02, hi = .75; for (let i = 0; i < 26; i++) { const m = (lo + hi) / 2; sys.at(a, m, off).y > y ? lo = m : hi = m; } return (lo + hi) / 2; };
+  const lens = e => sqrt(max(0, 1 - e * e)), under = (p, off) => hat ? min(off, .0015 + max(0, 1.576 - p.y) * .38) : off;
+  // Long hair goes to the back or to the front of the shoulders.
+  const settle = (p, a) => { if (p.y > 1.455) return p; const k = S(1.455, 1.395, p.y), ahead = abs(a) < 1.25, lim = ahead ? .078 : .088; if (abs(p.x) > lim) p.x -= sign(p.x) * (abs(p.x) - lim) * k * .8; const z = ahead ? max(p.z, .094) : min(p.z, -.088); p.z += (z - p.z) * k; return p; };
+  const strandOf = (a0, a1, y, w, {top = w, o = 0, tuck = 0, blunt = style.blunt ?? 0, thick = 1, wave = style.wave, lift = puff} = {}) => {
+    const s1 = hem(crown, a1, y, lift), long = s1 / .3, u = r() * 6.28, dye = 1; sheet((e, t) => {
+      const k = S(.05, .75, t), body = mix(top, w, S(.1, .5, t)), tip = blunt ? 1 - (1 - blunt) * S(.80, 1, t) : 1 - max(0, (t - .42) / .58) ** 1.7, half = body * max(.012, tip), wander = wave ? wave[0] * sin(t * wave[1] * 6.28 + u) * S(.25, .7, t) / .10 : 0, a = mix(a0, a1, k) + e * half + wander, s = s1 * t * (1 - (blunt ? .05 : .02) * e * e) + .0005, wide = half * .105 * min(1, sin(min(1.57, s / .109)) + .02), bulge = lens(e) * min(.0125, wide * .62) * thick, rise = lift * S(0, .28, t);
+      let p = crown.at(a, s, 0); const off = under(p, rise + bulge - (1 - lens(e)) * min(.005, rise * .4) + o); p = crown.at(a, s, off); if (tuck) { const d = V(p.x, 0, p.z - .015).normalize(); p.addScaledVector(d, -tuck * .030 * S(.70, 1, t) ** 1.4); } return settle(p, a1); }, {rows: round_(10 + 34 * long), loose: S(.16, .42, s1) * .9, dark: dye, size: s1}); };
+  const round_ = x => max(12, min(34, Math.round(x))), knots = [];
+  // A cap closes the gaps between the locks.
+  if (style.ties) for (const [n, w] of style.ties.entries()) {
+    const sys = around(V(...w)), tie = sys.at(0, .0001, .010), many = 11, two = style.ties.length > 1; knots.push(tie); const stops = a => { for (let s = .03; s < .5; s += .004) { const p = sys.at(a, s, 0, true), y = p.y - MIDDLE[1]; if (y < line(p.z - MIDDLE[2]) - .003 || two && p.x * w[0] < 0 || p.z > .10 && p.y > 1.60) return s; } return .3; };
+    for (let i = 0; i < many; i++) { const a = (i + .5) / many * 2 * PI - PI, h = PI / many * 1.16, ends = [-1, -.5, 0, .5, 1].map(e => stops(a + e * h)); sheet((e, t) => { const x = (e + 1) * 2, j = min(3, floor(x)), s = max(.006, mix(ends[j], ends[j + 1], x - j) * t), p = sys.at(a + e * h, s, 0, true), wide = h * .1 * sin(min(1.57, s / .109)); return sys.at(a + e * h, s, under(p, .0045 * (1 - S(.75, 1, t)) + .0012 + lens(e) * min(.0055, wide * .5) * (1 - .8 * S(.8, 1, t))), true); }, {rows: 18, size: .15}); }
+  } else { const Y = max(1.470, style.back.y); sheet((e, t) => { const a = e * PI, front = abs(a) < .92, y = front ? 1.612 : mix(1.612, Y, S(.92, 1.6, abs(a))), s = hem(crown, a, y, .002) * t + .0004, p = crown.at(a, s, 0); return crown.at(a, s, under(p, .0015 + (style.cap ? .0005 : puff * .35 * S(0, .3, t)))); }, {rows: 20, across: 65, dark: .72, size: .02}); }
+  if (!style.cap) {
+    if (!style.ties) { const {n, y, jag, tuck = 0, twist = 0} = style.back, from = 1.16, span = 2 * (PI - from); for (const layer of [1, 0]) for (let i = 0; i < n - layer; i++) { const a = from + (i + .5 + layer * .5) / n * span, k = a > PI ? a - 2 * PI : a, w = span / n * .5 * (layer ? 1.1 : 1.22); strandOf(k, k + twist * (r() - .5) * 2, y + jag * (r() - .35) + (layer ? .008 : 0), w, {top: w * 1.1, o: layer ? -.004 : 0, tuck: tuck * (.8 + .4 * r())}); } }
+    if (style.side) for (const k of [-1, 1]) { const [y, w] = style.side; if (y < 1.5) strandOf(k * 1.16, k * 1.19, y + .022, w * .9, {o: -.002, tuck: style.back?.tuck > 0 ? .3 : 0}); strandOf(k * 1.0, k * 1.03, y, w * .8, {o: .002, blunt: style.blunt ? .3 : 0}); }
+    if (style.fringe) { const list = fringes[style.fringe], order = [...list.keys()].sort((a, b) => abs(list[b][0]) - abs(list[a][0])); for (const i of order) { const [a, y, w, sweep = 0] = list[i]; strandOf(a - sweep * .75, a + sweep * .25, y + .004 * (r() - .5), w, {top: w * 1.05, o: (i % 2) * .0025, blunt: style.fringe === 'full' && style.blunt ? .35 : 0, wave: style.wave && [style.wave[0] * .5, 1]}); } }
+    // One lock that will not lie down.
+    if (style.spring && !hat) { const k = r() < .5 ? -1 : 1, base = crown.at(0, .012, puff * .7); sheet((e, t) => base.clone().add(V(k * (.012 * t + .034 * t * t), .046 * sin(t * 2.3) - .004, -.012 * t + e * .0085 * (1 - t ** 1.6) + 0)).add(V(0, lens(e) * .002, 0)), {rows: 14, loose: .4, size: .06}); }
+  }
+  // Locks round a bent line: a tail.
+  const tail = (P, R, n, loose) => { const M = 24, pts = [...Array(M + 1).keys()].map(i => P(i / M)), T = i => pts[min(M, i + 1)].clone().sub(pts[max(0, i - 1)]).normalize(), frames = []; let u = V(1, 0, 0); for (let i = 0; i <= M; i++) { const d = T(i); u = u.clone().addScaledVector(d, -u.dot(d)).normalize(); frames.push([u, V().crossVectors(d, u)]); }
+    for (let k = 0; k < n; k++) { const a0 = k / n * 2 * PI + .2, L = .80 + .20 * r(), h = PI / n * 1.2, sw = (r() - .5) * .5; sheet((e, t) => { const x = t * L * M, i = min(M - 1, floor(x)), f = x - i, p = pts[i].clone().lerp(pts[i + 1], f), a = a0 + sw * t + e * h * (1 - max(0, (t - .55) / .45) ** 1.8), rad = R * (S(-.12, .30, t) * (1 - .62 * S(.45, 1, t)) + .16) * (1 + .20 * lens(e)); return p.addScaledVector(frames[i][0], cos(a) * rad).addScaledVector(frames[i][1], sin(a) * rad); }, {rows: 22, loose, size: .25, away: (p, t) => p.clone().sub(pts[min(M, Math.round(t * L * M))]).add(V(0, .002, 0))}); } };
+  if (style.tail) for (const [n, tie] of knots.entries()) { const {L, R, way: w} = style.tail, k = style.ties.length > 1 ? sign(tie.x) : 1, d = V(w[0] * k, w[1], w[2]).normalize(), wave = style.wave ? .012 : .006; tail(t => tie.clone().addScaledVector(d, .070 * sin(min(1, t * 2.2) * 1.57)).add(V(k * .008 * sin(t * 5), -L * 1.02 * max(0, t - .10) ** 1.25 + .012 * sin(min(1, t * 4) * 1.57), 0)).add(V(0, 0, wave * sin(t * 7))), R, 7, 1.0); void n; }
+  if (style.knot) for (const tie of knots) { const R = style.knot, d = tie.clone().sub(C).normalize(), c = tie.clone().addScaledVector(d, R * .72), sys = around(d); for (let k = 0; k < 7; k++) { const a0 = k / 7 * 2 * PI; sheet((e, t) => { const f = .06 + t * 2.7, a = a0 + 1.5 * t + e * PI / 7 * 1.2; return sys.dir(a, f).multiplyScalar(R * (1 + .10 * lens(e) * sin(f))).multiply(V(1, .92, 1)).add(c); }, {rows: 18, size: .1, away: p => p.clone().sub(c)}); } }
+  const n = pos.length / 3, g = new THREE.BufferGeometry(), si = new Uint16Array(n * 4), sw = new Float32Array(n * 4); for (let i = 0; i < n; i++) { si[i * 4] = bone; sw[i * 4] = 1; }
+  for (const [name, a, z] of [['position', pos, 3], ['normal', nor, 3], ['color', col, 3], ['way', way, 4], ['cuv', uv, 2], ['rest', rest, 3]]) g.setAttribute(name, new THREE.BufferAttribute(new Float32Array(a), z)); g.setAttribute('skinIndex', new THREE.BufferAttribute(si, 4)); g.setAttribute('skinWeight', new THREE.BufferAttribute(sw, 4)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); g.userData.names = [];
+  return {locks: g, ties: knots.map(k => k.clone().add(shift).toArray())};
+}
+void hypot;
