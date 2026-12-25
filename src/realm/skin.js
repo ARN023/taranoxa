@@ -9,22 +9,26 @@ vec3 bend(vec3 pos,vec3 n,float h,float k){vec3 sx=dFdx(pos),sy=dFdy(pos),r1=cro
 // Light bleeds a little past the edge of shade, red furthest. That is most of what makes skin look alive.
 export const soften = (shader, wrap) => { shader.fragmentShader = shader.fragmentShader.replace('#include <lights_physical_pars_fragment>', THREE.ShaderChunk.lights_physical_pars_fragment.replace('vec3 irradiance = dotNL * directLight.color;', `vec3 irradiance = dotNL * directLight.color;vec3 w_=vec3(${wrap});vec3 soft_=pow(clamp((vec3(dot(geometryNormal,directLight.direction))+w_)/(1.+w_),0.,1.),vec3(1.25))*directLight.color;`).replace(/directDiffuse \+= irradiance \*/g, 'directDiffuse += soft_ *')); };
 const rest = (shader, own = true) => { shader.vertexShader = shader.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;' + (own ? 'attribute vec3 rest;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=' + (own ? 'rest' : 'position') + ';'); shader.fragmentShader = shader.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;\n' + noise); };
-export function skin({tone = '#a3806a', female = false, age = .3} = {}) {
+// glam: rested skin and drawn lids. scalp: the colour of hair where it is parted.
+export function skin({tone = '#a3806a', female = false, age = .3, glam = 0, lips = null, scalp = null} = {}) {
   const m = new THREE.MeshPhysicalMaterial({color: tone, roughness: .52, sheen: .25, sheenRoughness: .5, sheenColor: new THREE.Color('#ffb89a'), specularIntensity: .6, side: THREE.DoubleSide});
-  m.customProgramCacheKey = () => 'skin'; m.onBeforeCompile = s => { rest(s); s.uniforms.who = {value: new THREE.Vector3(female ? 0 : 1, age, female ? 1 : 0)}; s.fragmentShader = s.fragmentShader.replace('varying vec3 vRest;', 'varying vec3 vRest;uniform vec3 who;'); soften(s, '.26,.13,.09');
+  m.customProgramCacheKey = () => 'skin'; m.onBeforeCompile = s => { rest(s); s.uniforms.who = {value: new THREE.Vector3(female ? 0 : 1, age, female ? 1 : 0)}; s.uniforms.care = {value: new THREE.Vector4(glam, lips ? 1 : 0, scalp ? 1 : 0, 0)}; s.uniforms.lipTint = {value: new THREE.Color(lips ?? '#000000')}; s.uniforms.rootTint = {value: new THREE.Color(scalp ?? '#000000')}; s.fragmentShader = s.fragmentShader.replace('varying vec3 vRest;', 'varying vec3 vRest;uniform vec3 who,lipTint,rootTint;uniform vec4 care;'); soften(s, '.26,.13,.09');
     s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', `
       vec3 p=vRest;float ax=abs(p.x),front=smoothstep(.06,.115,p.z),big=fb(p*46.),mid=fb(p*150.),fine=n3(p*900.);
       vec3 c=diffuseColor.rgb*(.90+.18*big)*(.96+.08*mid);
       float nose=exp(-pow(length((p-vec3(0.,1.506,.156))*vec3(1.,.9,.8))/.019,2.)),cheek=exp(-pow(length((vec3(ax,p.y,p.z)-vec3(.040,1.503,.128))*vec3(1.,1.1,1.))/.024,2.)),ear=smoothstep(.068,.082,ax)*smoothstep(1.47,1.50,p.y);
-      c*=mix(vec3(1.),vec3(1.16,.80,.74),clamp(nose*.75+cheek*.55*(.6+.8*mid)+ear*.7,0.,1.));
-      float sock=exp(-pow(length((vec3(ax,p.y,0.)-vec3(.030,1.538,0.))*vec3(.8,1.25,0.))/.017,2.))*front;c*=mix(vec3(1.),vec3(.70,.58,.60),sock*.62);
+      c*=mix(vec3(1.),vec3(1.16,.80,.74),(1.-.45*care.x)*clamp(nose*.75+cheek*.55*(.6+.8*mid)+ear*.7,0.,1.));
+      float sock=exp(-pow(length((vec3(ax,p.y,0.)-vec3(.030,1.538,0.))*vec3(.8,1.25,0.))/.017,2.))*front;c*=mix(vec3(1.),vec3(.70,.58,.60),sock*.62*(1.-.85*care.x));
       // Mouth.
       float u=clamp(p.x/.0245,-1.,1.),arch=1.-u*u,mid_=1.4722+.0016*u*u,up=mid_+.0112*pow(arch,.75)*(1.-.22*exp(-pow(p.x/.0045,2.))),lo=mid_-.0118*pow(arch,.62),lip=smoothstep(.0014,-.0010,max(p.y-up,lo-p.y))*step(ax,.0245)*front;
-      vec3 lc=mix(vec3(.300,.098,.076),vec3(.315,.092,.080),who.z)*(.75+.5*n3(vec3(p.x*1500.,p.y*160.,0.)))*(p.y>mid_?.82:1.05);c=mix(c,lc,lip*.82);
+      vec3 lc=mix(vec3(.300,.098,.076),vec3(.315,.092,.080),who.z);lc=mix(lc,lipTint,care.y);lc*=(.75+.5*n3(vec3(p.x*1500.,p.y*160.,0.)))*(p.y>mid_?.82:1.05);c=mix(c,lc,lip*(.82-.30*who.x*care.x));
       // A day without shaving.
       float jaw=smoothstep(1.505,1.482,p.y+ax*.12)*smoothstep(1.375,1.415,p.y)*smoothstep(.0,.055,p.z)*(1.-lip),lipTop=smoothstep(.030,.016,ax)*smoothstep(1.4995,1.4925,p.y)*step(1.478,p.y)*front;
-      float beard=clamp(max(jaw,lipTop),0.,1.)*(.55+.6*big),dots=smoothstep(.60,.80,n3(p*2100.));c=mix(c,c*vec3(.50,.50,.56),beard*(.34+.26*dots)*who.x);
+      float beard=clamp(max(jaw,lipTop),0.,1.)*(.55+.6*big),dots=smoothstep(.60,.80,n3(p*2100.));c=mix(c,c*vec3(.50,.50,.56),beard*(.34+.26*dots)*who.x*(1.-.80*care.x));
       float spot=smoothstep(.80,.86,n3(p*240.+5.));c*=1.-.08*spot*front;
+      // A soft line along the lids, and warmth on the cheeks.
+      {vec2 e_=vec2(ax-.0293,(p.y-1.5435-.0012*smoothstep(.0,.018,ax-.0293))*1.75);float lid=length(e_)-.0165;c=mix(c,c*vec3(.30,.24,.24),smoothstep(.0030,.0,abs(lid))*step(1.5415,p.y)*front*care.x*(.25+.60*who.z));float blush=exp(-pow(length((vec3(ax,p.y,p.z)-vec3(.047,1.507,.118))*vec3(1.,1.2,1.))/.019,2.));c*=mix(vec3(1.),vec3(1.14,.80,.78),blush*care.x*who.z*.55);}
+      {float d_=max(0.,.075-p.z),ln=1.602-.30*d_-.9*max(0.,ax-.045)*(p.z>.03?.4:1.);float hair=max(smoothstep(ln-.016,ln+.014,p.y),p.z<.035?smoothstep(1.458,1.488,p.y)*(ax>.062&&p.y<1.553&&p.z>-.02?0.:1.):0.);hair=max(hair,smoothstep(.052,.062,ax)*smoothstep(.024,.036,p.z)*smoothstep(.076,.060,p.z)*smoothstep(1.500,1.526,p.y)*.8);c=mix(c,rootTint*(.55+.5*big),hair*care.z*.97);}
       diffuseColor.rgb=gl_FrontFacing?c:vec3(.012,.004,.004);`)
       .replace('#include <roughnessmap_fragment>', 'float roughnessFactor=roughness;{float t=exp(-pow(vRest.x/.022,2.))*smoothstep(1.49,1.60,vRest.y);roughnessFactor=clamp(.56-.13*t-.16*lip-.10*nose+.10*(fine-.5),.24,.9);}')
       .replace('#include <normal_fragment_maps>', `
@@ -32,7 +36,7 @@ export function skin({tone = '#a3806a', female = false, age = .3} = {}) {
        vec2 e=vec2(ax-.049,p.y-1.543);float ang=atan(e.y,e.x),crow=smoothstep(.004,.010,length(e))*smoothstep(.026,.014,length(e))*step(0.,e.x)*(-pow(max(0.,sin(ang*9.+n3(p*300.)*1.6)),6.));
        float fold_n;{vec2 a=vec2(ax,p.y),q0=vec2(.0175,1.505),q1=vec2(.0325,1.474),d=q1-q0;float u=clamp(dot(a-q0,d)/dot(d,d),0.,1.);vec2 on=q0+d*u+vec2(.0022*sin(u*3.14),0.);fold_n=exp(-pow(length(a-on)/.0014,2.))*smoothstep(0.,.2,u)*smoothstep(1.,.75,u)*front;}
        float pore=-smoothstep(.62,.86,n3(p*1250.))*.00006-.00003*n3(p*2600.),lips=-.00016*n3(vec3(p.x*1700.,p.y*120.,2.))*lip;
-       float grain=mix(1.,.22,who.z),h=pore*grain*(1.-lip)+lips+line*brow*.00052*smoothstep(.15,.9,who.y)+(crow*.00034-.00050*fold_n)*smoothstep(.2,.9,who.y)+.00016*grain*fb(p*330.);
+       float grain=mix(1.,.22,who.z)*(1.-.6*care.x),h=pore*grain*(1.-lip)+lips+line*brow*.00052*smoothstep(.15,.9,who.y)+(crow*.00034-.00050*fold_n)*smoothstep(.2,.9,who.y)+.00016*grain*fb(p*330.);
        normal=bend(-vViewPosition,normal,h,1.35);}`); };
   return m;
 }

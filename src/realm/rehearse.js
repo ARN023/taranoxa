@@ -12,7 +12,7 @@ export function drape(need, body) {
   const meta = headOf(body), bones = meta.bones.map(() => new THREE.Bone()); meta.bones.forEach((b, i) => b.parent >= 0 && bones[b.parent].add(bones[i]));
   const R = rig(bones, meta), ground = local(grounds[need.place], need.act.at), acting = actor(R, ground, play(need, lanes[need.place])), frames = need.seconds * 30 + 1;
   const film = rehearse(R, meta, acting, ground, frames, {breeze: (need.act.breeze ?? 1) * (need.place === 'shop' ? .25 : 1), warm: need.act.walk ? 50 : 36}), parts = [], head = {lamp: film.lamp.map(p => p.map(v => v.toArray().map(x => +x.toFixed(4)))), pouch: film.pouch.map(p => p.map(v => v.toArray().map(x => +x.toFixed(4))))};
-  let at = 0; for (const n of ['cloak', 'skirt']) {
+  let at = 0; for (const n of ['cloak', 'skirt', 'tail']) {
     if (!film[n].length) continue;
     // Each frame is stored around its own first point, in eighths of a millimetre.
     const m = film[n][0].length, whole = new Int16Array(m * film[n].length), from = film[n].map(x => [x[0], x[1], x[2]]); film[n].forEach((x, f) => { for (let i = 0; i < m; i++) whole[f * m + i] = Math.max(-32767, Math.min(32767, Math.round((x[i] - from[f][i % 3]) * reach))); });

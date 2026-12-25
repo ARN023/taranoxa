@@ -1,7 +1,7 @@
 // Acting: walking, standing, looking and what hands do, played by springs.
 import * as THREE from 'three';
 import {clamp, mix, walkPlan} from './body.js';
-import {paces} from './spec.js';
+import {mannerOf, paces} from './spec.js';
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), {sin, cos, PI, max, min, sqrt, hypot, floor} = Math, euler = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x, y, z, 'YXZ'));
 // Everything with weight follows its target like a spring, worked out once from the first frame on.
 export const track = (target, {from = -2, to = 13, hz = 120, freq = 2, damp = 1} = {}) => { const n = Math.round((to - from) * hz), out = new Float32Array(n + 1), w = 2 * PI * freq, sub = 2, h = 1 / hz / sub; let x = target(from), v = 0; for (let i = 0; i <= n; i++) { out[i] = x; for (let k = 0; k < sub; k++) { v += (w * w * (target(from + (i + k / sub) / hz) - x) - 2 * damp * w * v) * h; x += v * h; } } return t => { const u = clamp((t - from) * hz, 0, n - 1), i = floor(u); return mix(out[i], out[i + 1], u - i); }; };
@@ -59,8 +59,7 @@ export function lips(words) {
 // Speech with its short gaps closed, so a head does not stop at every space.
 export const speaking = words => t => words.some(([, from, to]) => t > from - .08 && t < to + .12) ? 1 : 0;
 // The plain description of a scene, turned into something to play. Stage and rehearsal share it.
-const stoops = {elder: .155}, still = {seller: .3, guard: .6, elder: .6}, sways = {mother: 1.4};
-export function play({who, place, seconds, act, words}, lane) {
-  const pace = act.walk && paces[act.walk.pace], hang = [[-10, 'hang']];
-  return {to: seconds + 1, seed: act.seed ?? 0, lane, prop: act.prop, tall: who === 'elder' ? .98 : 1, stoop: stoops[who] ?? 0, hip: sways[who] ?? still[who] ?? 1, left: act.left ?? hang, right: act.prop ? [] : act.right ?? hang, look: act.look ?? [], bow: act.bow ?? [], slant: act.slant ?? [], talk: words.length ? speaking(words) : undefined, ...(act.walk ? {walk: {...pace, from: act.walk.from, steps: Math.ceil((seconds + 6) / pace.time), start: -2.4, stop: false}} : {stand: {stand: 0}})};
+export function play({who, person, seconds, act, words}, lane) {
+  const manner = mannerOf({who, person}), pace = act.walk && paces[act.walk.pace], hang = [[-10, 'hang']];
+  return {to: seconds + 1, seed: act.seed ?? 0, lane, prop: act.prop, ...manner, left: act.left ?? hang, right: act.prop ? [] : act.right ?? hang, look: act.look ?? [], bow: act.bow ?? [], slant: act.slant ?? [], talk: words.length ? speaking(words) : undefined, ...(act.walk ? {walk: {...pace, from: act.walk.from, steps: Math.ceil((seconds + 6) / pace.time), start: -2.4, stop: false}} : {stand: {stand: 0}})};
 }

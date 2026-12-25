@@ -16,6 +16,14 @@ export function grow(head, {count, where, comb, long, width = .00042, color, seg
   return G;
 }
 export function strand() { const m = new THREE.MeshPhysicalMaterial({vertexColors: true, specularIntensity: 0, roughness: 1, side: THREE.DoubleSide, envMapIntensity: .55}); m.onBeforeCompile = s => soften(s, '.5,.4,.35'); m.customProgramCacheKey = () => 'strand'; return m; }
+// Combed hair: two bands of light run along the strands, and loose ends lag behind the head.
+export function lock(drift = {value: new THREE.Vector3()}) {
+  const m = new THREE.MeshPhysicalMaterial({vertexColors: true, specularIntensity: 0, roughness: 1, side: THREE.DoubleSide, envMapIntensity: .62}); m.onBeforeCompile = s => {
+    soften(s, '.45,.36,.32'); s.uniforms.drift = drift;
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 way;varying vec3 vWay;uniform vec3 drift;').replace('#include <skinning_vertex>', '#include <skinning_vertex>\ntransformed+=drift*way.w*way.w;').replace('#include <defaultnormal_vertex>', '#include <defaultnormal_vertex>\n{vec3 w_=way.xyz;\n#ifdef USE_SKINNING\nw_=(skinMatrix*vec4(w_,0.)).xyz;\n#endif\nvWay=normalMatrix*w_;}');
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vWay;').replace('vec3(1.25))*directLight.color;', 'vec3(1.25))*directLight.color;{vec3 T_=normalize(vWay),H_=normalize(directLight.direction+geometryViewDir);float a_=dot(T_,H_),k_=vColor.g*9.,s1=pow(max(0.,1.-pow(a_+.07,2.)),46.),s2=pow(max(0.,1.-pow(a_-.10,2.)),14.),f_=smoothstep(-.15,.45,dot(geometryNormal,directLight.direction));reflectedLight.directSpecular+=directLight.color*f_*(s1*.050*(.55+.5*min(1.,k_))+s2*vColor.rgb*.42);}');
+  }; m.customProgramCacheKey = () => 'lock'; return m;
+}
 const S = (a, b, x) => { x = Math.min(1, Math.max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, vec = (x, y, z) => new THREE.Vector3(x, y, z);
 const arch = ax => ax < .032 ? 1.5572 + (ax - .012) * .32 : 1.5636 - (ax - .032) * .30 - ((ax - .032) / .022) ** 2 * .0035;
 export const crops = {
@@ -35,3 +43,5 @@ Object.assign(crops, {
   sidehair: {count: 16000, width: .00026, color: '#beb8ac', seed: 43, segments: 4, curl: .3, droop: .3, still: true, where: p => { const ax = Math.abs(p.x), back = p.z < .035 ? S(1.455, 1.48, p.y) * S(1.60, 1.58, p.y) * (ax > .062 && p.y < 1.553 && p.z > -.02 ? 0 : 1) : 0; return back; }, comb: (p, n, r) => vec(p.x * 4 + (r() - .5) * .5, -.8, -.7).addScaledVector(n, .30), long: () => .030},
   tied: {count: 60000, width: .00021, color: '#1c1411', seed: 47, segments: 3, curl: .04, droop: .0, still: true, lift: .035, where: p => { const ax = Math.abs(p.x), line = 1.602 - .30 * Math.max(0, .075 - p.z) - 2.3 * Math.max(0, ax - .046) * (p.z > .03 ? 1 : .5); return Math.max(S(line - .010, line + .010, p.y), p.z < .035 ? S(1.462, 1.485, p.y) * (ax > .066 && p.y < 1.553 && p.z > -.02 ? 0 : 1) : 0); }, comb: (p, n, r) => vec(-p.x * 5 + (r() - .5) * .10, (1.56 - p.y) * 5, -.09 - p.z - .35).addScaledVector(n, .0), long: () => .017},
 });
+crops.shortbeard = {...crops.beard, count: 12000, long: p => p.y > 1.482 ? .0055 : .0060, curl: .2, droop: .12};
+crops.trimtash = {...crops.moustache, count: 4200, width: .00020, long: p => .0085 + .0035 * S(.008, .026, Math.abs(p.x)), droop: .22};

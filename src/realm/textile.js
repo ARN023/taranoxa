@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {noise, sameAs, soften} from './skin.js';
 const f = x => Number(x).toFixed(4), rgb = c => { const k = new THREE.Color(c); return `vec3(${f(k.r)},${f(k.g)},${f(k.b)})`; };
-const lib = `
+export const lib = `
 float n2(vec2 p){return n3(vec3(p,3.7));}
 // Over and under: every thread is round, takes its own dye and passes above or below the next.
 float weave(vec2 uv,float fr,out float tone){vec2 q=uv*fr,c=floor(q),t=fract(q)-.5;float o=mod(c.x+c.y,2.),a=cos(t.x*3.1416)*(.50+.50*o),b=cos(t.y*3.1416)*(1.-.50*o);tone=a>b?h3(vec3(c.x,floor(c.y*.09),1.)):h3(vec3(c.y,floor(c.x*.09),2.));float k=smoothstep(.95,.30,max(fwidth(q.x),fwidth(q.y)));tone=mix(.5,tone,k);return mix(.62,max(a,b),k);}

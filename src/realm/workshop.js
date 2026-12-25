@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {Worker} from 'node:worker_threads';
 import {nameOf} from './spec.js';
 
-const used = {body: ['sew', 'tailor', 'cloth', 'hair', 'knit', 'mix', 'garments', 'drape', 'people'], drape: ['sew', 'tailor', 'cloth', 'knit', 'mix', 'people', 'rehearse', 'acts', 'body', 'garments', 'drape', 'grounds', 'spec']};
+const used = {body: ['sew', 'tailor', 'cloth', 'hair', 'knit', 'mix', 'garments', 'drape', 'people', 'look', 'closet', 'style'], drape: ['sew', 'tailor', 'cloth', 'knit', 'mix', 'people', 'rehearse', 'acts', 'body', 'garments', 'drape', 'grounds', 'spec']};
 // Results belong to the code that made them. New code makes new results.
 const stamps = Object.fromEntries(Object.entries(used).map(([kind, files]) => { const h = createHash('sha256'); for (const f of files) h.update(readFileSync(new URL(f + '.js', import.meta.url))); h.update(readFileSync(new URL('bodies.bin', import.meta.url))); return [kind, h.digest('hex').slice(0, 12)]; }));
 export const stamp = stamps.body + stamps.drape;
@@ -38,7 +38,7 @@ function build(folder, {most = 1.5e9} = {}) {
     const file = join(folder, nameOf(need) + '-' + stamps[need.kind] + '.realm');
     const found = await readFile(file).catch(() => null);
     if (found) { const now = new Date(); utimes(file, now, now).catch(() => {}); return found; }
-    const body = need.kind === 'drape' ? await get({kind: 'body', who: need.who}, signal) : null, bytes = await run({need, body, signal});
+    const body = need.kind === 'drape' ? await get({kind: 'body', ...(need.person ? {person: need.person} : {who: need.who})}, signal) : null, bytes = await run({need, body, signal});
     await mkdir(folder, {recursive: true}); const draft = file + '.' + randomUUID(); await writeFile(draft, bytes); await rename(draft, file).catch(async () => { await rm(draft, {force: true}); }); tidy().catch(() => {});
     return bytes;
   }

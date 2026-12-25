@@ -1,6 +1,7 @@
 // One person, sewn and packed: numbers in one block, a list of what they are in another.
 import {NU, NV, SU, apron, cape, rows} from './garments.js';
 import {person} from './mix.js';
+import {checkLook, resolve} from './look.js';
 import {heroRecipe, people} from './people.js';
 import {tailor} from './tailor.js';
 
@@ -8,15 +9,16 @@ const near = 16000, byte = (a, k) => { const n = a.length / k, out = new Int8Arr
 const tight = {
   // Metres in sixteen bits: steps of a sixteenth of a millimetre, up to two metres away.
   position: a => [Int16Array.from(a, v => Math.round(Math.max(-2.04, Math.min(2.04, v)) * near)), 3], rest: a => [Int16Array.from(a, v => Math.round(Math.max(-2.04, Math.min(2.04, v)) * near)), 3],
-  normal: a => [byte(a, 3), 4], color: a => [byte(a, 3), 4], cuv: a => [new Float32Array(a), 2], skinIndex: a => [Uint8Array.from(a), 4],
+  normal: a => [byte(a, 3), 4], way: a => [byte(a, 4), 4], color: a => [byte(a, 3), 4], cuv: a => [new Float32Array(a), 2], skinIndex: a => [Uint8Array.from(a), 4],
   // Weights add up to exactly one, or the body would shift by millimetres at every seam.
   skinWeight: a => { const out = new Uint8Array(a.length); for (let i = 0; i < a.length; i += 4) { const w = [a[i], a[i + 1], a[i + 2], a[i + 3]], sum = w[0] + w[1] + w[2] + w[3] || 1, r = w.map(v => Math.round(v / sum * 255)), top = w.indexOf(Math.max(...w)); r[top] += 255 - (r[0] + r[1] + r[2] + r[3]); out.set(r, i); } return [out, 4]; },
 };
-export function sew(who) {
-  const common = person(heroRecipe), spec = people[who]; if (!spec) throw Error('Unknown person');
-  const me = who === 'hero' ? common : person(spec.recipe, spec.tweak, common), {pieces, meta, lay} = tailor(who, spec, me, common);
+export function sew({who, person: look}) {
+  const common = person(heroRecipe), spec = look ? resolve(checkLook(look)) : people[who]; if (!spec) throw Error('Unknown person');
+  const me = !look && who === 'hero' ? common : person(spec.recipe, spec.tweak, common), {pieces, meta, lay} = tailor(who ?? 'look', spec, me, common);
   if (meta.skirts.cloak) meta.cape = lay(cape, NU, NV);
   if (meta.skirts.skirt) meta.apron = lay(apron(meta.skirts.skirt), SU, rows(meta.skirts.skirt));
+  if (meta.skirts.tail) meta.tails = lay(apron(meta.skirts.tail), SU, rows(meta.skirts.tail));
   const parts = [], list = []; let size = 0;
   const put = a => { const b = Buffer.from(a.buffer, a.byteOffset, a.byteLength), at = size, rest = (4 - b.length % 4) % 4; parts.push(b, Buffer.alloc(rest)); size += b.length + rest; return [at, a.length, a.constructor.name]; };
   for (const {name, g, stuff, ...more} of pieces) {

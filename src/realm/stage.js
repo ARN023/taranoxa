@@ -7,7 +7,7 @@ import {Person, open} from './cast.js';
 import {grounds, lanes, local} from './grounds.js';
 import {builders} from './places.js';
 import {lens} from './post.js';
-import {moods, nameOf, rehearsal} from './spec.js';
+import {identity, moods, nameOf, rehearsal} from './spec.js';
 
 const {sin, cos, min, max} = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), skies = {}, places = new Map(), people = new Map(), acts = new Map(), lenses = new Map();
 let R, stage, camera, key, rim, fill;
@@ -23,7 +23,7 @@ const clear = root => root.traverse(o => { o.geometry?.dispose(); });
 function placeOf(name) { return keep(places, name, () => { const scene = new THREE.Scene(), info = builders[name](scene); info.root = new THREE.Group(); info.fog = scene.fog; info.root.add(...scene.children); return info; }, 3, p => clear(p.root)); }
 const both = {up: 'eyebrows-?-up', worry: 'eyebrows-?-inner-up', down: 'eyebrows-?-down', wide: 'eye-?-opened-up', shut: 'eye-?-closure', smile: 'mouth-corner-puller', open: 'mouth-open', press: 'mouth-compression', sad: 'mouth-depression'};
 const feel = (list, t) => { const out = {}; list.forEach(([at, mood], i) => { const from = i ? S(at, at + .35, t) : 1, next = list[i + 1], left = next ? 1 - S(next[0], next[0] + .35, t) : 1; if (from * left > 0) for (const [k, v] of Object.entries(moods[mood])) for (const s of both[k].includes('?') ? ['left', 'right'] : ['']) { const name = both[k].replace('?', s); out[name] = (out[name] ?? 0) + v * from * left; } }); return out; };
-const looks = {forest: {}, home: {key: [2.2, 2.0, 3.2], rim: [-2.5, 4.0, -5]}, gate: {key: [2.4, 1.9, 3.3], rim: [-2.6, 4.6, -5]}, market: {key: [2.2, 1.9, 3.5]}, shop: {key: [1.7, 1.2, 3.4], rim: [-2.4, 3.6, -3.4], env: .46, fill: 1.05, rimPower: 2.4}};
+const looks = {forest: {}, home: {key: [2.2, 2.0, 3.2], rim: [-2.5, 4.0, -5]}, gate: {key: [2.4, 1.9, 3.3], rim: [-2.6, 4.6, -5]}, market: {key: [2.2, 1.9, 3.5]}, photo: {key: [1.9, 1.7, 3.2], rim: [-2.2, 3.4, -2.6], rimPower: 2.6, fill: 1.0, env: .50}, shop: {key: [1.7, 1.2, 3.4], rim: [-2.4, 3.6, -3.4], env: .46, fill: 1.05, rimPower: 2.4}};
 
 function arrange(canvas, layer, resources) {
   R ?? begin();
@@ -31,12 +31,14 @@ function arrange(canvas, layer, resources) {
   if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
   const count = {}, crew = [];
   for (const [i, a] of cast.entries()) {
-    const body = resources.get('body-' + a.who); if (!body) continue;
-    const slot = a.who + '#' + (count[a.who] = (count[a.who] ?? 0) + 1), P = keep(people, slot, () => new Person(body), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
+    const id = identity(a), body = resources.get('body-' + id); if (!body) continue;
+    const slot = id + '#' + (count[id] = (count[id] ?? 0) + 1), P = keep(people, slot, () => new Person(body), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
     const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[place])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i));
     P.hold(a.prop); P.give(a.hold, a.glow); P.both = !a.prop; P.dye(a.dye); P.group.position.set(a.at[0], 0, a.at[1]); P.group.rotation.y = a.at[2];
     const seed = a.seed ?? 0, blinks = a.blink ?? Array.from({length: Math.ceil(layer.seconds / 2) + 1}, (_, n) => .7 + seed * .43 + n * (2.3 + .17 * (seed % 5)) + .5 * sin(n * 5 + seed)), blink = max(0, ...blinks.map(b => { const d = t - b; return d < 0 ? 1 + d / .06 : 1 - d / .13; })), face = feel(a.mood ?? [[-10, 'calm']], t); for (const [k, v] of Object.entries(mouth.face(t))) face[k] = (face[k] ?? 0) * .5 + v;
     P.show(pose, film, t * 30, face, min(1, blink));
+    // Loose hair is pulled by how the head speeds up, a moment late, and by the air.
+    const [p0, p1, p2] = [0, .09, .18].map(d => act.pose(t - .04 - d)), pull = p0.root.clone().sub(p1.root.clone().multiplyScalar(2)).add(p2.root), turnBack = (p1.yaw ?? 0) - (p0.yaw ?? 0), air = (a.breeze ?? 1) * (place === 'shop' || place === 'photo' ? .25 : 1); P.drift.value.set(-pull.x * 1.6 + turnBack * .10 + .012 * air * sin(t * 1.7 + 1), 0, -pull.z * 1.6 - (a.walk ? .030 : .008) * air + .010 * air * sin(t * 2.3));
     // Eyes stay at one height while someone walks, so the camera does not bob.
     const [x, z, turn] = a.at, u = pose.root.x, v = pose.root.z, wx = x + u * cos(turn) + v * sin(turn), wz = z - u * sin(turn) + v * cos(turn), tall = P.tall ??= P.body.tall - P.body.P1[P.body.id['upperleg01.L']].y + P.body.P1[P.body.id.head].y + .055; crew[i] = {P, eyes: V(wx * (a.walk ? .4 : 1) + (a.walk ? x * .6 : 0), ground(wx, wz) + tall - (a.who === 'elder' ? .05 : 0), wz)};
   }

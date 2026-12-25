@@ -4,6 +4,7 @@ import {readFileSync, writeFileSync} from 'node:fs';
 import {join} from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {gzipSync} from 'node:zlib';
+import {shapes} from '../src/realm/look.js';
 import {faces, people} from '../src/realm/people.js';
 
 const folder = process.argv[2];
@@ -40,7 +41,7 @@ const target = path => {
   }
   return [put(Uint16Array.from(index)), put(whole(move))];
 };
-table.bodies = Object.fromEntries([...new Set(Object.values(people).flatMap(p => Object.keys(p.recipe)))].sort().map(key => [key, target('macrodetails/' + key)]));
+table.bodies = Object.fromEntries([...new Set([...shapes, ...Object.values(people).flatMap(p => Object.keys(p.recipe))])].sort().map(key => [key, target('macrodetails/' + key)]));
 table.faces = Object.fromEntries(faces.map(key => [key, target('expression/units/asian/' + key)]));
 
 // Bones below the head are left out: the face moves by shapes.
