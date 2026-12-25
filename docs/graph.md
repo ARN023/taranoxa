@@ -102,9 +102,9 @@ A layer with `space: "realm"` shows human actors in a fantasy town. A scene name
 ```
 
 - `place` is `forest`, `home`, `gate`, `market` or `shop`. `who` is `hero`, `mother`, `seller`, `guard`, `elder`, `farmer` or `woman`.
-- `at` is x, z and a turn in radians, in metres. `walk` takes a start and a pace, `stroll` or `hurry`.
+- `at` is x, z and a turn in radians, in metres. `walk` takes a start, a pace (`stroll`, `hurry`, `run`, `trot`, `skip`, `drag` or `sneak`), and optionally `t`, when it begins, and `to`, where it stops.
 - Hands, looks, moods and bows are lists of moments in seconds. Springs carry each one into the next.
-- A camera cut measures `eye` and `look` from the eyes of actor `of`, or from the ground without it. `push` moves it slowly until the next cut.
+- A camera cut measures `eye` and `look` from the eyes of actor `of`, or from the ground without it. `push` moves it slowly until the next cut. `aim` names an actor to follow with the lens while the camera itself stays where it is, and `roll` tilts it.
 - `words` hold an actor, a start, an end and the word. Lips follow the letters.
 
 ### People and places
@@ -118,7 +118,7 @@ An actor can have a `person` instead of a `who`, and `place` can be a setting in
                      {"item": "pleats", "motif": "check", "color": "#2e3440"}, {"item": "sneakers"}]}}
 ```
 
-- `figure` is `lead`, `plain` or `small`. `age` and `muscle` go from 0 to 1, `heft` from -1 to 1. `face` moves nine traits between -1 and 1.
+- `figure` is `lead`, `plain`, `small` or `cute`. The cute figure has a round head, a painted face and moulded hair, and `iris` sets the colour of its eyes. `age` and `muscle` go from 0 to 1, `heft` from -1 to 1. `face` moves nine traits between -1 and 1.
 - `wear` needs a top, trousers or a skirt, and shoes. Each piece takes one place on the body. `fabric`, `motif`, `loose`, `long` and a `word` of up to 8 capitals change it. [look.js](../src/realm/look.js) lists every piece, haircut, fabric and motif.
 
 ```json
@@ -126,6 +126,18 @@ An actor can have a `person` instead of a `who`, and `place` can be a setting in
 ```
 
 - The same setting always builds the same place. Change `seed` for other buildings and colours. `full` from 0 to 1 sets how many things stand around. [setting.js](../src/realm/setting.js) lists the kinds, hours, weathers and moods.
+
+Someone described by a `person` acts with the whole body:
+
+```json
+{"mood": [[-2, "calm"], [0.6, "shocked"]], "beats": [[1.4, "hop"], [2.2, "shake", 1.2]], "emote": [[0.7, "wow", 1.5]],
+ "thing": {"item": "umbrella", "color": "#e98a9a"}, "right": [[-2, "shelter"]], "left": [[-2, "hang"], [1.0, "reach", [0.4, 0.9, -1.6]]]}
+```
+
+- A new `mood` changes face, posture, breathing and hands, and starts with its own reaction. `beats` add short movements at a moment, with an optional length and strength. [feel.js](../src/realm/feel.js) lists both.
+- `thing` is a phone, umbrella, cup, letter, bag, book, onigiri, cloth or tray. The gestures `read`, `hold`, `serve` and `shelter` carry them. `reach` stretches a hand to a point in the place.
+- `emote` shows a comic sign beside the head for some seconds.
+- `shadow: false` leaves someone without a shadow. `dusk` turns a cute figure into a shadow with a glowing face, `thin` makes them flat as paper, and `lie` lays them on the ground. Each is a list of moments from 0 to 1, so a shadow can get up and walk away.
 
 Bodies and hanging cloth are prepared before drawing. `needsOf(scene)` lists them, and `workshop(folder).get(need)` in `src/realm/workshop.js` makes and keeps them. The exporter does this by itself. To rebuild the packed body data, run `node tools/realm-data.mjs FOLDER` with MakeHuman's data folder.
 

@@ -19,6 +19,8 @@ function typeset(g,v){
   if(v.color==='none')return;
   const face={serif:'Georgia,serif',sans:'Arial,sans-serif',mono:'monospace',grotesk:'"Plus Jakarta Sans",Arial,sans-serif',plex:'"IBM Plex Mono",monospace',fable:'"Cormorant Garamond",Georgia,serif'}[v.family??'sans'];
   if(v.track)g.letterSpacing=v.track+'px';
+  // A thick outline eats the space between words, so lettering can ask for more of it.
+  if(v.gap)g.wordSpacing=v.gap+'px';
   let size=v.size??24,rows;
   const fit=v.fit??1280,limit=v.lines??6;
   const width=s=>g.measureText(s).width;

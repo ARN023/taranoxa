@@ -11,7 +11,7 @@ import {film2d, film3d} from './staging.mjs';
 import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
 import {sentences} from './speech.mjs';
 import {cards, dramatize, letterRealm, script, stageRealm} from './realm.mjs';
-import {code, dressCast, kinds as spots, readScenery} from './wardrobe.mjs';
+import {code, dressCast, kinds as spots, local, readScenery} from './wardrobe.mjs';
 import {direct as shoot, handle, joins, motion, moves, shots} from './shots.mjs';
 
 // Plane units. drawPlane covers the surface, so a tall frame shows only the middle.
@@ -413,7 +413,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   if (style.realm) {
     // People, clothes and the town are drawn by the realm. Only lettering is added here.
     const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent, theme: style.theme ?? null, scenery: style.theme ? readScenery(scenery) : null, time, weather});
-    const nodes = [...letterRealm({part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
+    const nodes = [...letterRealm({theme: style.theme ?? null, part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
     const scene = {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', layers: [layer, ...(nodes.length ? [{space: '2d', overlay: true, nodes}] : [])]}};
     return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...(speaker ? {speaker} : {}), ...(card ? {card} : {}), ...(about && about !== part ? {about} : {}), ...(scenery ? {scenery} : {}), ...framing}};
   }
@@ -557,7 +557,7 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
     const {theme} = styleOf(style), entered = new Set(), own = code(parts.join(' ')) % 9000, dressed = theme ? dressCast([...readCast(cast), ...list.flatMap(s => s.actors ?? [])], theme) : null; let line = -1;
     for (const shot of list) {
       // The new places have names of their own. One story keeps one number, so a place looks the same each time.
-      if (theme) { shot.scenery = {kind: shot.place, seed: own + Object.keys(spots).indexOf(shot.place)}; shot.place = 'plain'; shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)})); }
+      if (theme) { shot.scenery = {kind: local(shot.place, theme), seed: own + Object.keys(spots).indexOf(shot.place)}; shot.place = 'plain'; shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)})); }
       const first = shot.sentence !== line, {speaker, label} = told_?.[shot.sentence] ?? {}; line = shot.sentence;
       // People who are talking are cut like a conversation: nothing dissolves between two lines.
       const before = list[list.indexOf(shot) - 1]; if (speaker && before && told_[before.sentence]?.speaker && JSON.stringify(before.scenery ?? before.place) === JSON.stringify(shot.scenery ?? shot.place) && before.time === shot.time) shot.via = 'cut';

@@ -8,7 +8,7 @@ import {join} from 'node:path';
 import {Worker} from 'node:worker_threads';
 import {nameOf} from './spec.js';
 
-const used = {body: ['sew', 'tailor', 'cloth', 'hair', 'knit', 'mix', 'garments', 'drape', 'people', 'look', 'closet', 'style'], drape: ['sew', 'tailor', 'cloth', 'knit', 'mix', 'people', 'rehearse', 'acts', 'body', 'garments', 'drape', 'grounds', 'spec']};
+export const used = {body: ['sew', 'tailor', 'cloth', 'hair', 'knit', 'mix', 'garments', 'drape', 'people', 'look', 'closet', 'style', 'mould', 'doll'], drape: ['sew', 'tailor', 'cloth', 'knit', 'mix', 'people', 'look', 'closet', 'rehearse', 'acts', 'feel', 'body', 'garments', 'drape', 'grounds', 'spec']};
 // Results belong to the code that made them. New code makes new results.
 const stamps = Object.fromEntries(Object.entries(used).map(([kind, files]) => { const h = createHash('sha256'); for (const f of files) h.update(readFileSync(new URL(f + '.js', import.meta.url))); h.update(readFileSync(new URL('bodies.bin', import.meta.url))); return [kind, h.digest('hex').slice(0, 12)]; }));
 export const stamp = stamps.body + stamps.drape;

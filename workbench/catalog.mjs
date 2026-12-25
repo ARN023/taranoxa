@@ -190,7 +190,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
       const {look}=styleOf(q.style);
       if(!Array.isArray(q.people)||q.people.length>48)throw Error('Terlalu banyak karakter.');
       // The people of the realm are photographed once. Sewing seven of them for a menu would take too long.
-      if(styleOf(q.style).theme)return {pictures:q.people.map(entry=>'/press/realm/'+faceFor(persona(entry).base)+'.jpg')};
+      if(styleOf(q.style).theme)return {pictures:q.people.map(entry=>'/press/realm/'+faceFor(persona(entry).base,styleOf(q.style).theme)+'.jpg')};
       if(styleOf(q.style).realm)return {pictures:q.people.map(entry=>'/press/realm/'+castRealm([persona(entry)])[0].who+'.jpg')};
       return {scenes:q.people.map(entry=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:q.style,look:q.look??look,place:'plain',shot:'stage',actors:[{...persona(entry),action:'idle'}]}).scene)};
     }

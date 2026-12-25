@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {checkLook, resolve} from '../src/realm/look.js';
 import {checkSetting, kinds} from '../src/realm/setting.js';
-import {guess, outfitOf, settingFor, shuffle} from '../workbench/wardrobe.mjs';
+import {guess, lookFor, outfitOf, settingFor, shuffle} from '../workbench/wardrobe.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, readFile, readdir, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -10,12 +10,15 @@ import test from 'node:test';
 import {actor, lips, play} from '../src/realm/acts.js';
 import {grounds, lanes, local} from '../src/realm/grounds.js';
 import {actors, checkNeed, checkRealm, gestures, moods, nameOf, needsOf, places} from '../src/realm/spec.js';
-import {workshop} from '../src/realm/workshop.js';
+import {used, workshop} from '../src/realm/workshop.js';
 import {validateScene} from '../src/scene/spec.js';
 import {characters, places as studioPlaces} from '../workbench/cast.mjs';
 import {compose, split, storyboard} from '../workbench/narration.mjs';
 import {castRealm, placeIn, script} from '../workbench/realm.mjs';
 import {recast} from '../workbench/timeline.mjs';
+import {Vector3} from 'three';
+import {beatNames, performer} from '../src/realm/feel.js';
+import {mould, moulds, veil} from '../src/realm/mould.js';
 
 const layerOf = scene => scene.graph.layers.find(l => l.space === 'realm');
 const base = () => ({space: 'realm', place: 'home', cast: [{who: 'mother', at: [0, .5, 0]}], camera: [{t: 0, of: 0, eye: [0, 0, 2], look: [0, 0, 0], fov: 30}]});
@@ -170,4 +173,59 @@ test('the packed bodies are the recorded CC0 data', async () => {
   const bytes = await readFile(new URL('../src/realm/bodies.bin', import.meta.url)), notice = await readFile(new URL('../notices/makehuman/SOURCE.md', import.meta.url), 'utf8');
   assert.ok(bytes.length < 2 << 20); assert.ok(notice.includes(createHash('sha256').update(bytes).digest('hex')));
   assert.ok(gestures.length > 8 && Object.keys(moods).length > 10);
+});
+
+test('the gentle town dresses everyone as a small, round-headed person', () => {
+  for (let seed = 1; seed < 160; seed++) for (const sex of ['m', 'f']) {
+    const look = shuffle(seed, {sex, theme: 'imut', age: seed % 3 ? .05 : .8, veil: sex === 'f' && seed % 7 === 0}); assert.equal(look.figure, 'cute'); assert.deepEqual(look, shuffle(seed, {sex, theme: 'imut', age: seed % 3 ? .05 : .8, veil: sex === 'f' && seed % 7 === 0}));
+  }
+  const real = shuffle(12, {sex: 'm', age: .6, role: 'side'}), small = lookFor({base: 'boy', name: 'Budi', look: real}, 'imut'); assert.equal(small.figure, 'cute'); assert.deepEqual([small.wear, small.skin, small.hair], [real.wear, real.skin, real.hair]); assert.notEqual(lookFor({base: 'boy', name: 'Budi', look: small}, 'kota').figure, 'cute');
+  assert.deepEqual([settingFor({place: 'plain', time: 'siang', theme: 'imut', scenery: {kind: 'sakura'}}).weather, settingFor({place: 'plain', time: 'siang', theme: 'imut', scenery: {kind: 'tatami'}}).weather, settingFor({place: 'plain', time: 'siang', weather: 'rain', theme: 'imut', scenery: {kind: 'sakura'}}).weather], ['petals', 'clear', 'rain']);
+});
+
+test('moulded hair is whole for every haircut, with and without a hat', () => {
+  for (const cut of Object.keys(moulds)) for (const hat of [null, 'beanie']) {
+    const {locks, ties} = mould({cut, color: '#3a231a', seed: 4}, {shift: new Vector3(), bone: 3, hat}), {position, normal, skinIndex} = locks.attributes;
+    assert.ok(position.count > 200 && position.array.every(Number.isFinite) && normal.array.every(Number.isFinite), cut); assert.ok(locks.index.array.every(i => i < position.count), cut); assert.ok(skinIndex.array.every((v, i) => i % 4 || v === 3));
+    assert.equal(ties.length, {twin: 2, pony: 1, bun: 1}[cut] ?? 0);
+  }
+});
+
+test('a headscarf leaves the painted face open and covers the rest of a round head', () => {
+  const g = veil({shift: new Vector3(), bone: 3}), {rest, position} = g.attributes; assert.ok(position.array.every(Number.isFinite)); let face = 0, crown = 0; for (let i = 0; i < rest.count; i++) { const [x, y, z] = [rest.getX(i), rest.getY(i), rest.getZ(i)]; if (z > .10 && Math.abs(x) < .055 && y > 1.47 && y < 1.585) face++; if (y > 1.62) crown++; } assert.equal(face, 0); assert.ok(crown > 100);
+});
+
+test('new code in any file that shapes a body or its movement makes new results', async () => {
+  // Followed from the workers' own imports. The files left out only colour things.
+  const walk = async (name, seen = new Set()) => { if (seen.has(name)) return seen; seen.add(name); for (const [, next] of (await readFile(new URL('../src/realm/' + name + '.js', import.meta.url), 'utf8')).matchAll(/from '\.\/([\w-]+)\.js'/g)) await walk(next, seen); return seen; };
+  for (const [kind, start, free] of [['body', 'sew', ['skin', 'body']], ['drape', 'rehearse', ['skin', 'hair', 'style', 'mould', 'doll', 'setting']]]) assert.deepEqual([...await walk(start)].filter(f => !used[kind].includes(f) && !free.includes(f)), [], kind);
+});
+
+test('feelings move the whole body, smoothly and always the same way', () => {
+  const track = (f, {to}) => t => f(Math.min(to, t));
+  for (const mood of Object.keys(moods)) {
+    const play = () => performer({mood: [[-3, 'calm'], [.5, mood]], beats: beatNames.map((b, i) => [1 + i * .4, b])}, {track, to: 10, seed: 3}), a = play(), b = play(); let last = a.at(0);
+    for (let t = 0; t < 10; t += 1 / 30) { const now = a.at(t); assert.deepEqual(now, b.at(t)); assert.ok(Object.values(now).every(v => Number.isFinite(v) && Math.abs(v) < 60), mood); assert.ok(Math.abs(now.y - last.y) < .08 && now.air >= 0, mood); last = now; }
+  }
+  // A beat of any length begins and ends at rest, and never jumps: a millisecond changes almost nothing.
+  for (const name of beatNames) for (const length of [undefined, .7, 1.2, 3]) {
+    const {at} = performer({beats: [[1, name, length, 1]]}, {track, to: 6}), rest = performer({}, {track, to: 6}).at(5), keys = ['lean', 'bend', 'tilt', 'shrug', 'twist', 'y', 'z', 'air'];
+    for (let t = .9; t < 4.5; t += .001) { const now = at(t), next = at(t + .001); for (const k of keys) if (Math.abs(next[k] - now[k]) > .012) assert.fail([name, length, k, t.toFixed(3)].join(' ')); }
+    assert.ok(keys.every(k => Math.abs(at(5)[k] - rest[k]) < .01), name);
+  }
+});
+
+test('people arrive, react, share an umbrella and comfort each other', () => {
+  const layers = (text, style = 'imut') => storyboard(text, {style, cast: [{base: 'girl', name: 'Mika'}, {base: 'boy', name: 'Haru'}]}).scenes.map(s => s.scene.graph.layers.find(l => l.space === 'realm'));
+  const [walk] = layers('Mika berjalan di jalan sakura.'); assert.ok(walk.cast[0].walk && walk.camera[0].aim === 0 && walk.camera[0].of === undefined, 'the camera stands while she walks');
+  const calm = layers('Mika menangis di taman.\nHaru: Tenang, jangan sedih.').at(-1); assert.ok([...calm.cast[0].left ?? [], ...calm.cast[0].right ?? []].some(m => m[1] === 'reach')); assert.equal(calm.cast.length, 2);
+  assert.ok(layers('Mika: Lho? Bayanganku mana?!').some(l => l.words && l.cast[0].mood.some(m => m[1] === 'shocked') && l.cast[0].emote));
+  for (const l of layers('Hujan turun. Haru berjalan di jalan.')) if (l.cast[0].walk) assert.equal(l.cast[0].thing.item, 'umbrella');
+  const named = layers('Mika tersenyum.\nMalam itu Haru berjalan pulang sendirian.', 'kini').at(-1); assert.equal(named.cast.length, 1); assert.equal(named.cast[0].person.sex, 'm');
+});
+
+test('things in hands, signs and shadow people are checked', () => {
+  const ok = more => { const l = base(); Object.assign(l.cast[0], more); return checkRealm(l); };
+  for (const more of [{thing: 'phone'}, {thing: {item: 'umbrella', color: '#e98a9a', hand: 'left'}}, {emote: [[0, 'wow', 1]]}, {dusk: [[0, 1]], thin: [[0, .01]], lie: [[0, 1], [1, 0]], shadow: false}]) assert.doesNotThrow(() => ok(more));
+  for (const more of [{thing: 'sword'}, {thing: {item: 'cup', url: 'x'}}, {emote: [[0, 'boom']]}, {thin: [[0, 0]]}, {dusk: [[0, 2]]}, {shadow: 'no'}]) assert.throws(() => ok(more), /Graph realm/);
 });

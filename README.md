@@ -35,8 +35,8 @@ These features are on `main` and are newer than the last tagged release. The [ch
 
 ![Six built-in stories: a galaxy, a toy classroom without gravity, a cat in the rain, a water bear in moss, a runner drawn as a comic, and a paper cut-out living room](docs/studio-styles.jpg)
 
-- **24 styles**, from painted science documentary to stickman, comic, clay, pixel art, a block town and three played by human actors: a modern city, a neon night and a misty fantasy town. Switch the whole story to another style at any time.
-- **51 characters, 22 places and 59 story templates**, plus characters you save yourself. Twelve feelings change faces, movement, light and music.
+- **25 styles**, from painted science documentary to stickman, comic, clay, pixel art, a block town and four with 3D actors: a small town of cherry trees with round-headed, large-eyed people, a modern city, a neon night and a misty fantasy town. Switch the whole story to another style at any time.
+- **51 characters, 22 places and 62 story templates**, plus characters you save yourself. Twelve feelings change faces, movement, light and music.
 - **32 transitions**, chosen to fit the story. Most keep the picture still, and camera moves are used sparingly.
 - **Sound made on your computer**: a score, the air of each place and effects in time with the picture.
 - **Your own voice.** Click **Buat dengan suara narator** and drop in a recording. The film is cut to it without a network. ElevenLabs is optional, needs your own key and asks before every paid request.

@@ -1,6 +1,6 @@
 // What people carry in a hand, and the small signs that pop up beside a head, as in comics.
 import * as THREE from 'three';
-const {sin, cos, PI, min, max, abs, floor} = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
+const {sin, cos, PI, min, max, abs} = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), S = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); };
 const plain = (color, rough = .55, more = {}) => new THREE.MeshPhysicalMaterial({color, roughness: rough, specularIntensity: .4, ...more}), mesh = (g, m, x = 0, y = 0, z = 0, r = [0, 0, 0]) => { const o = new THREE.Mesh(g, m); o.position.set(x, y, z); o.rotation.set(...r); return o; };
 const block = (w, h, d, r) => { const s = new THREE.Shape(), x = w / 2 - r, y = h / 2 - r; s.absarc(x, y, r, 0, PI / 2); s.absarc(-x, y, r, PI / 2, PI); s.absarc(-x, -y, r, PI, PI * 1.5); s.absarc(x, -y, r, PI * 1.5, PI * 2); const e = min(d * .3, r * .4), g = new THREE.ExtrudeGeometry(s, {depth: d - 2 * e, bevelEnabled: true, bevelSize: e, bevelThickness: e, bevelSegments: 3, curveSegments: 10}); g.translate(0, 0, -d / 2 + e); return g; };
 const picture = (w, h, draw) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t; };
@@ -50,6 +50,5 @@ export function sign(kind) { const map = drawn.get(kind) ?? drawn.set(kind, pict
 // Where a sign is and how large, t seconds after it appeared.
 export function pop(s, kind, t, length, head, camera, size = 1) {
   const k = S(0, .10, t) * (1 + .45 * Math.exp(-t * 9) * sin(t * 26)) * S(length, length - .18, t), right = V(1, 0, 0).applyQuaternion(camera.quaternion), up = V(0, 1, 0), near = camera.position.clone().sub(head).normalize(), over = kind === 'gloom', drift = kind === 'steam' || kind === 'note' || kind === 'heart' || kind === 'flowers' ? .05 * t : 0;
-  s.visible = k > .01; s.position.copy(head).addScaledVector(up, (over ? .150 : .105) * size + drift).addScaledVector(right, (over ? 0 : .150) * size + (drift ? .012 * sin(t * 5) : 0)).addScaledVector(near, .16 * size); s.scale.setScalar(max(.001, k) * (over ? .22 : kind === 'dots' ? .13 : .125) * size); s.material.rotation = over ? 0 : .10 * sin(t * 7) * Math.exp(-t * .8) - (kind === 'vein' ? .1 : 0);
+  s.visible = k > .01; const place = s.position.copy(head).addScaledVector(up, (over ? .150 : .105) * size + drift).addScaledVector(right, (over ? 0 : .150) * size + (drift ? .012 * sin(t * 5) : 0)).addScaledVector(near, .16 * size); if (!over) { place.project(camera); place.x = max(-.74, min(kind === 'dots' ? .58 : .72, place.x)); place.y = max(-.8, min(.74, place.y)); place.unproject(camera); } s.scale.setScalar(max(.001, k) * (over ? .22 : kind === 'dots' ? .13 : .125) * size); s.material.rotation = over ? 0 : .10 * sin(t * 7) * Math.exp(-t * .8) - (kind === 'vein' ? .1 : 0);
 }
-void floor;

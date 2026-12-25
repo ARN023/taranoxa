@@ -15,7 +15,7 @@ const patterns=['weave','timber','fleck','checker','bark','pitted','mottled','br
 const paint='stroke lineWidth gradient';
 const mixes=['multiply','screen','overlay','soft-light','color','saturation'];
 const shapes={
-  nebula:'',rect:'w h corner '+paint, circle:'radius glow '+paint, text:'plate text size weight align family fit lines highlight accent reveal counter stroke lineWidth track',
+  nebula:'',rect:'w h corner '+paint, circle:'radius glow '+paint, text:'plate text size weight align family fit lines highlight accent reveal counter stroke lineWidth track gap',
   path:'points closed '+paint, particles:'count w h radius speed', image:'asset w h',
 };
 const solids={
@@ -32,7 +32,7 @@ export const registry={
     rig:'bones skins',model:'asset material clipTime',line3:'points',ambient:'intensity ground',point:'intensity',directional:'intensity shadow softness'},
 };
 const shared='id type x y sx sy rz opacity color repeat';
-export const numeric=new Set('counter reveal track x y z rx ry rz sx sy sz tx ty tz fov span roll w h d radius height top tube opacity intensity metalness roughness lineWidth corner size speed round softness'.split(' '));
+export const numeric=new Set('counter reveal track gap x y z rx ry rz sx sy sz tx ty tz fov span roll w h d radius height top tube opacity intensity metalness roughness lineWidth corner size speed round softness'.split(' '));
 numeric.add('clipTime');
 const flags=['unlit','wireframe','glow','closed','shadow','foliage','terrain'];
 const camera='type x y z tx ty tz fov span roll shutter';

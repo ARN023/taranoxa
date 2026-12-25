@@ -13,6 +13,7 @@ export const bearing = {
 // A new feeling starts with a reaction.
 const onset = {shocked: 'gasp', scared: 'recoil', panic: 'gasp', happy: 'perk', excited: 'hop', laughing: 'laugh', sad: 'sigh', crying: 'sob', angry: 'lunge', tired: 'sigh', disgust: 'recoil', curious: 'perk', proud: 'perk', shy: 'shrink', love: 'melt'};
 // Each beat adds to the channels for a while. d is the time since it began, k its strength, l its length.
+// A beat that does not read l is stretched to the length asked for, so none is ever cut short.
 export const beats = {
   hop: {l: .85, f: (d, k, o) => { o.y -= k * (.055 * bump(d, 0, .22) + .050 * bump(d, .54, .84)); const u = (d - .17) / .36; if (u > 0 && u < 1) o.air += k * .115 * 4 * u * (1 - u); o.shrug += k * .10 * bump(d, .1, .6); o.bend -= k * .06 * bump(d, .1, .6); }},
   bounce: {l: 1.6, f: (d, k, o, l) => { const e = swell(d, .1, l - .35, .25); o.y -= k * e * .030 * (1 - cos(2 * PI * 2.3 * d)) / 1; o.tilt += k * e * .07 * sin(2 * PI * 1.15 * d); o.shrug += k * e * .04 * (1 + sin(2 * PI * 2.3 * d)); }},
@@ -20,7 +21,7 @@ export const beats = {
   gasp: {l: 1.0, f: (d, k, o) => { const e = swell(d, .07, .22, .7); o.lean -= k * .13 * e; o.bend -= k * .05 * e; o.shrug += k * .17 * e; o.y += k * .012 * e; o.z -= k * .045 * e; }},
   recoil: {l: 1.2, f: (d, k, o) => { const e = swell(d, .10, .45, .6); o.lean -= k * .17 * e; o.shrug += k * .15 * e; o.z -= k * .085 * e; o.y -= k * .030 * e; o.twist += k * .10 * e; }},
   lunge: {l: 1.0, f: (d, k, o) => { const w = bump(d, 0, .20), e = S(.14, .26, d) * (1 - S(.50, 1.0, d)); o.lean += k * (.17 * e - .06 * w); o.z += k * .080 * e; o.bend -= k * .05 * e; o.shrug += k * .08 * e; o.y -= k * .020 * e; }},
-  stomp: {l: .7, f: (d, k, o) => { o.kick += k * .13 * bump(d, .05, .34); const e = d > .33 ? exp(-(d - .33) * 9) : 0; o.y -= k * .035 * e; o.lean += k * .07 * e; o.shrug += k * .10 * bump(d, 0, .5); }},
+  stomp: {l: .7, f: (d, k, o) => { o.kick += k * .13 * bump(d, .05, .34); const e = S(.24, .36, d) * exp(-max(0, d - .36) * 9) * (1 - S(.6, .7, d)); o.y -= k * .035 * e; o.lean += k * .07 * e; o.shrug += k * .10 * bump(d, 0, .5); }},
   sigh: {l: 2.0, f: (d, k, o) => { const a = bump(d, 0, .85), b = S(.55, 1.1, d) * (1 - S(1.5, 2.0, d)); o.shrug += k * (.13 * a - .08 * b); o.lean += k * (-.05 * a + .10 * b); o.bend += k * (-.05 * a + .14 * b); o.y -= k * .012 * b; }},
   sob: {l: 2.4, f: (d, k, o, l) => { const e = swell(d, .15, l - .6, .45), p = max(0, sin(2 * PI * (2.1 * d + .25 * sin(3.1 * d)))) ** 2; o.lean += k * e * .055 * p; o.shrug += k * e * .10 * p; o.bend += k * e * .05 * p; o.y -= k * e * .010 * p; }},
   laugh: {l: 1.8, f: (d, k, o, l) => { const e = swell(d, .12, l - .55, .43), p = .5 + .5 * sin(2 * PI * 4.4 * d); o.lean += k * e * (.045 * p - .05 + .10 * sin(2 * PI * .55 * d)); o.shrug += k * e * (.05 + .07 * p); o.bend -= k * e * (.09 - .05 * p); o.y -= k * e * .010 * p; o.tilt += k * e * .06 * sin(2 * PI * .8 * d); }},
@@ -38,7 +39,7 @@ export function performer({mood = [], beats: asked = []}, {track, to, seed = 0})
   const at = t => {
     const o = {y: 0, z: 0, side: 0, air: 0, kick: 0, lean: 0, bend: 0, tilt: 0, twist: 0, shrug: 0}; for (const k of ['lean', 'bend', 'tilt', 'shrug']) if (slow[k]) o[k] += slow[k](t); if (slow.tilt) o.tilt *= seed % 2 ? 1 : -1; if (slow.low) o.y -= slow.low(t); if (slow.turn) { o.twist += slow.turn(t) * (seed % 2 ? 1 : -1); } if (slow.bob) { const b = slow.bob(t); o.y -= b * (1 - cos(t * 6.6 + seed)); o.tilt += b * 1.6 * sin(t * 3.3 + seed); }
     if (slow.quake) { const q = slow.quake(t); o.side += q * .0045 * sin(t * 67 + seed) * sin(t * 13); o.twist += q * .016 * sin(t * 71 + 1); o.lean += q * .008 * sin(t * 83 + 2); o.shrug += q * .02 * sin(t * 59); }
-    for (const e of events) { const d = t - e.t; if (d > 0 && d < e.l) beats[e.name].f(d, e.k, o, e.l); }
+    for (const e of events) { const d = t - e.t; if (d <= 0 || d >= e.l) continue; const {f, l} = beats[e.name]; f(f.length > 3 ? d : d * l / e.l, e.k, o, e.l); }
     o.breath = breath(t); o.energy = energy(t); return o;
   };
   return {at, still: !used.length && !events.length};

@@ -5,7 +5,7 @@
 ### Studio
 
 - Add a studio that the launcher now opens: narration becomes editable scenes matched by Indonesian and English keywords, with a timeline for trim, split, reorder, dissolve and undo, lens and easing controls, templates, and full-size MP4 export. The classic Workshop remains at Studio klasik.
-- Add 24 styles, 51 reusable characters with 29 actions and 22 places, 59 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
+- Add 25 styles, 51 reusable characters with 29 actions and 22 places, 62 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
 - Film stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
 - Give characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, and lighting and colour that follow the feeling.
 - Add the Sinematik 2.5D style with scientific lettering, a series identity and a closing card. Space subjects in Kosmik and the 3D styles are repainted.
@@ -13,6 +13,9 @@
 - Rebuild block figures as soft plastic toys with drawn faces, hair with volume and a skirt. Furnish the classroom, living room and kitchen, and let a story lift everything in a room and drop it again.
 - Add the Negeri Kabut style: seven human actors in a misty fantasy town, with walking, gestures, feelings, lip movement, cloth that swings, and batik, leather and steel drawn by code. Stories can be written as plays, with a speaker on each line and quest notices in brackets. Four original plays come with it.
 - Add Kota Kita and Malam Neon, two modern styles with the same human actors. People are described by a look: body, face, one of 16 haircuts and up to 12 pieces from a closet of 44. Leads are tall and well proportioned, others look everyday. Shuffle a person, pick an outfit, haircut or colour, and the change follows them through the story.
+- Add Kota Sakura, a gentle style with round-headed, large-eyed people in a small town of cherry trees, a shrine, a covered shopping lane, straw-mat rooms and a bright little store. Faces are painted by a shader, hair is moulded in smooth locks, and three original plays come with it.
+- Let described people act with their whole body. Feelings are read from the words, start with a reaction such as a gasp, a hop or a sob, and are answered by whoever listens. People walk, run, skip or drag their feet across the ground while the camera stands, arrive and stop, comfort each other, share an umbrella and hold what a line mentions.
+- Redraw the hair of human actors as smooth locks under a thin veil of strands.
 - Describe places by a setting: ten kinds from a shopping street to a railway platform, four hours, rain, snow or mist, and a number that rearranges buildings, colours and signs. Six original plays come with the new styles.
 
 ### Transitions
