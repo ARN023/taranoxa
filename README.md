@@ -42,6 +42,10 @@ These features are on `main` and are newer than the last tagged release. The [ch
 - **Your own voice.** Click **Buat dengan suara narator** and drop in a recording. The film is cut to it without a network. ElevenLabs is optional, needs your own key and asks before every paid request.
 - **Vertical, square or wide**, up to 1080 × 1920, 1080 × 1080 or 1920 × 1080.
 
+![Six frames from the built-in play Bayangan yang hilang: a girl in a beanie notices something, gasps, asks a friend at a small shrine, and cries in front of a bright little store while the friend waits](docs/studio-sakura.jpg)
+
+The **Kota Sakura** style reads feelings from the words and lets people act them out: they gasp, cry, comfort each other, and really walk from one place to another. These frames come from a built-in template too. [How people move and react](docs/studio.md#how-people-move-and-react).
+
 ![Six frames from the built-in play Setengah kilo telur: a hooded traveler on a forest road, the gate guard, a mother in batik, an old man in the market and a basket of eggs](docs/studio-kabut.jpg)
 
 The **Negeri Kabut** style plays a script with human actors: `Ibu: Beli telur!` puts Ibu on screen and moves her lips. These frames come from a built-in template. [How to write a play](docs/studio.md#negeri-kabut).
