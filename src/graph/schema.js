@@ -461,7 +461,7 @@ export function describeGraph(scene) {
   }
   for (const layer of scene.graph?.layers??[]) {
     caps.add(layer.space);
-    if (layer.space==='realm') {caps.add('realm');continue}
+    if (layer.space==='realm') {caps.add('realm');if(typeof layer.place==='object'||layer.cast.some(a=>a.person)) caps.add('typeface');continue}
     if (layer.space==='matte') {for (const node of layer.nodes) caps.add('plate-'+node.type);continue}
     if (layer.relief) caps.add('relief');
     if (layer.overlay) caps.add('overlay');

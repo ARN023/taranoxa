@@ -12,6 +12,7 @@ import {limit as archiveLimit} from './portable.mjs';
 import {catalog,starters} from './catalog.mjs';
 import {bundleCanvas} from '../tools/scene-bundle.mjs';
 import {actors as realmActors,checkNeed} from '../src/realm/spec.js';
+import {faces} from './wardrobe.mjs';
 import {workshop} from '../src/realm/workshop.js';
 import {browserPath} from '../tools/canvas-render.mjs';
 import {parseJSON} from '../src/scene/files.js';
@@ -93,7 +94,7 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
     const path='/press/'+face+'.woff2';
     staticFiles.set(path,['font/woff2',await readFile(new URL('.'+path,import.meta.url))]);
   }
-  for(const name of ['style',...Object.keys(realmActors)])staticFiles.set('/press/realm/'+name+'.jpg',['image/jpeg',await readFile(new URL('./press/realm/'+name+'.jpg',import.meta.url))]);
+  for(const name of ['style','kota','neon',...faces.map(f=>'kota-'+f),...Object.keys(realmActors)])staticFiles.set('/press/realm/'+name+'.jpg',['image/jpeg',await readFile(new URL('./press/realm/'+name+'.jpg',import.meta.url))]);
   const realm=workshop(join(root,'realm'));
   for(const file of ['paper','camera','valley','postmark']){
     const path='/press/'+file+'.svg';

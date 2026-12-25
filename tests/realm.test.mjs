@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import {checkLook, resolve} from '../src/realm/look.js';
+import {checkSetting, kinds} from '../src/realm/setting.js';
+import {guess, outfitOf, settingFor, shuffle} from '../workbench/wardrobe.mjs';
 import {createHash} from 'node:crypto';
 import {mkdtemp, readFile, readdir, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -107,6 +110,34 @@ test('hands follow the words, and a sentence keeps its gesture', () => {
 test('the lantern of someone walking never hangs before their face', () => {
   const {scenes} = storyboard('Pengembara berjalan di hutan berkabut. Ia melihat jalan yang panjang. Ia terus berjalan sampai malam.', {style: 'kabut'}), close = scenes.map(s => layerOf(s.scene)).filter(l => l.cast[0].walk && l.cast[0].prop === 'lantern' && l.camera[0].of === 0);
   assert.ok(close.length); for (const l of close) assert.ok(l.camera[0].eye[0] > 0);
+});
+
+test('people are described by checked looks, and a shuffle always gives a valid one', () => {
+  for (let i = 0; i < 1500; i++) { const look = shuffle(i, {sex: i % 2 ? 'm' : 'f', age: (i % 10) / 10, role: i % 3 ? 'lead' : 'side', veil: i % 22 === 0, theme: i % 2 ? 'neon' : 'kota'}); assert.ok(look.wear.length >= 3); if (i % 3) assert.equal(look.figure, 'lead'); if (i % 22 === 0) assert.ok(!look.hair && !look.wear.some(w => ['tee', 'shorts', 'pleats', 'dress'].includes(w.item)), 'covered'); }
+  assert.deepEqual(shuffle(42, {sex: 'f'}), shuffle(42, {sex: 'f'})); assert.notDeepEqual(shuffle(42, {sex: 'f'}), shuffle(43, {sex: 'f'}));
+  const good = shuffle(7, {sex: 'm'}), bad = [{sex: 'x'}, {hair: {cut: 'mohawk'}}, {skin: 'red'}, {wear: []}, {wear: [{item: 'armor'}]}, {face: {eyes: 9}}, {code: 'alert(1)'}, {wear: [...good.wear, {item: 'tee'}]}];
+  for (const change of bad) assert.throws(() => checkLook({...good, ...change}), /Look:/, JSON.stringify(change).slice(0, 60));
+  const plain = resolve(checkLook({...good, figure: 'plain', heft: undefined, wear: good.wear})), lead = resolve(good); assert.ok(lead.build.thigh > plain.build.thigh && lead.build.head < plain.build.head, 'leads have longer legs and a smaller head');
+  assert.equal(guess('Ani'), 'girl'); assert.equal(guess('Budi'), 'boy'); assert.equal(guess('Pak Joko'), 'farmer'); assert.equal(guess('Bu Ratna'), 'woman');
+});
+
+test('places are described by checked settings, and stories pick them', () => {
+  for (const kind of Object.keys(kinds)) for (const time of ['pagi', 'siang', 'sore', 'malam']) assert.equal(settingFor({place: 'plain', time, weather: 'rain', scenery: {kind, seed: 5}, theme: 'kota'}).kind, kind);
+  for (const bad of [{kind: 'moonbase'}, {kind: 'street', seed: -1}, {kind: 'street', signs: ['<b>x</b>']}, {kind: 'street', script: 1}, {kind: 'street', wall: 'red'}]) assert.throws(() => checkSetting(bad), /Setting:/);
+  const {scenes} = storyboard('Sore itu Budi berlari ke stasiun.\nAni: Besok pagi ketemu di pantai?\nBudi: Boleh.\nMalam itu mereka minum kopi di kafe.', {style: 'kini'}), at = scenes.map(s => ({...layerOf(s.scene), caption: s.caption, made: s.made}));
+  assert.equal(at[0].place.kind, 'station'); assert.equal(at[0].place.hour, 'dusk'); const talk = at.filter(s => /Besok|Boleh/.test(s.caption)); assert.ok(talk.length); for (const s of talk) assert.deepEqual([s.place.kind, s.place.hour], ['station', 'dusk'], 'talk does not move anyone'); assert.deepEqual([at.at(-2).place.kind, at.at(-2).place.hour], ['cafe', 'night']);
+  const looks = new Map(); for (const s of at) for (const a of s.made.actors) { if (looks.has(a.name)) assert.deepEqual(a.look, looks.get(a.name), 'one person, one look'); looks.set(a.name, a.look); } assert.equal(looks.get('Ani').sex, 'f'); assert.notEqual(outfitOf(looks.get('Ani')), outfitOf(looks.get('Budi')), 'nobody matches');
+  assert.ok(at.every(s => s.cast.every(c => c.person && !c.who)));
+});
+
+test('one person changes clothes in every clip, and one street everywhere it is seen', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'realm-dress-')), {catalog} = await import('../workbench/catalog.mjs'), app = catalog(root, async () => null, () => {}, () => ({}));
+  try {
+    const made = await app.action({op: 'narrate', text: 'Sore itu Budi berlari ke stasiun.\nAni: Kamu telat lagi?\nBudi: Iya.', style: 'kini', ratio: '9:16', look: 'twilight', cast: [], format: 'none'}), pid = made.id ?? made.pid, clips = async () => (await app.action({op: 'clips', pid})), before = await clips(), looks = (data, who) => data.clips.flatMap(c => c.made.actors.filter(a => a.name === who).map(a => JSON.stringify(a.look)));
+    const ani = looks(before, 'Ani')[0]; await app.action({op: 'dress', pid, rev: before.rev, name: 'Budi', outfit: 'kulit', seed: 3}); let now = await clips(); assert.equal(new Set(looks(now, 'Budi')).size, 1); assert.notEqual(looks(now, 'Budi')[0], looks(before, 'Budi')[0]); assert.equal(looks(now, 'Ani')[0], ani, 'others keep theirs'); assert.match(looks(now, 'Budi')[0], /leather/);
+    await app.action({op: 'dress', pid, rev: now.rev, name: 'Budi', cut: 'curls', dye: '#7a2f3a'}); now = await clips(); assert.deepEqual([JSON.parse(looks(now, 'Budi')[0]).hair.cut, JSON.parse(looks(now, 'Budi')[0]).hair.color], ['curls', '#7a2f3a']);
+    await app.action({op: 'redecorate', pid, rev: now.rev, index: 0, seed: 777, mood: 'pastel'}); now = await clips(); assert.ok(now.clips.every(c => c.made.scenery.seed === 777 && c.made.scenery.mood === 'pastel')); await assert.rejects(() => app.action({op: 'dress', pid, rev: now.rev, name: 'Budi', cut: 'mohawk'}));
+  } finally { app.close?.(); await rm(root, {recursive: true, force: true}).catch(() => {}); }
 });
 
 test('lips open on vowels, close on m and rest in silence', () => {

@@ -4,13 +4,18 @@
 import {moods, paces} from '../src/realm/spec.js';
 import {direct, persona} from './cast.mjs';
 import {phrasesOf} from './plates.mjs';
+import {inside, stageOf} from '../src/realm/setting.js';
+import {guess, lookFor, settingFor, spotIn, spotOf} from './wardrobe.mjs';
 
 const round = v => +v.toFixed(3), {sin, cos, PI, tan, atan, min, max} = Math;
 // Who plays whom. The town has seven people, so animals and robots become townsfolk.
 const roles = {boy: 'farmer', farmer: 'farmer', worker: 'farmer', chef: 'farmer', cat: 'farmer', dog: 'farmer', rabbit: 'woman', grandpa: 'elder', wizard: 'elder', scientist: 'elder', skeleton: 'elder', knight: 'guard', police: 'guard', robot: 'guard', woman: 'mother', grandma: 'mother', teacher: 'mother', girl: 'woman', teengirl: 'woman', hijab: 'woman', queen: 'woman', singer: 'woman', merchant: 'seller'};
 const stand_ins = {hero: ['farmer', 'guard', 'elder'], farmer: ['hero', 'guard', 'elder'], guard: ['hero', 'farmer', 'elder'], elder: ['hero', 'farmer', 'guard'], mother: ['woman', 'seller'], woman: ['mother', 'seller'], seller: ['woman', 'mother']};
 const carries = {hero: 'lantern', guard: 'spear', elder: 'cane'};
-export function castRealm(actors) {
+// In the other styles everyone is described: the same name always looks the same.
+const manners = {woman: 'mother', grandma: 'mother', teacher: 'mother', merchant: 'seller', grandpa: 'elder', wizard: 'elder', girl: 'woman', teengirl: 'woman', hijab: 'woman', singer: 'woman', queen: 'woman', police: 'guard'};
+export function castRealm(actors, theme = null) {
+  if (theme) return actors.map(actor => { const person = lookFor(actor, theme); return {...actor, who: manners[actor.base] ?? (person.sex === 'f' ? 'woman' : 'farmer'), person}; });
   const taken = new Set();
   return actors.map(actor => { const wanted = roles[actor.base] ?? 'hero', who = taken.has(wanted) ? stand_ins[wanted].find(w => !taken.has(w)) ?? wanted : wanted; taken.add(who); return {...actor, who, dye: actor.colors?.top}; });
 }
@@ -38,24 +43,27 @@ export function script(text, split) {
 const homes = {woman: 'house', grandma: 'house', knight: 'castle', police: 'castle', merchant: 'shop'};
 // What someone can do while they talk. Other verbs in a line are what they talk about.
 const aloud = ['point', 'scold', 'wave', 'cheer', 'think', 'love', 'hug', 'sad', 'scared'], greeting = /\b(melambai\w*|halo|hai|dadah|salam|sampai jumpa|wav\w+|hello|goodbye)\b/i, telling = /\b(ber(kata|bicara|cerita)|bilang|menjawab|bertanya|said|says|ask\w*|tell\w*)\b/i;
-export function dramatize(lines, steps, cast) {
-  const named = new Map(), meet = name => { const key = name.toLowerCase(); if (!named.has(key)) { const own = cast.find(p => p.name.toLowerCase() === key || p.name.toLowerCase().split(' ').includes(key)), seen = own ?? direct([name + ' berkata: halo'], [])[0].actors[0]; named.set(key, {...(seen ? {base: seen.base, ...(seen.colors ? {colors: seen.colors} : {})} : persona('traveler')), name: name[0].toUpperCase() + name.slice(1)}); } return named.get(key); };
+const leaving = /\b(pulang|keluar|berjalan|jalan kaki|berlari|bergegas|pergi ke|walk\w*|leaves?|heads? home)\b/i;
+export function dramatize(lines, steps, cast, theme = null) {
+  const named = new Map(), meet = name => { const key = name.toLowerCase(); if (!named.has(key)) { const own = cast.find(p => p.name.toLowerCase() === key || p.name.toLowerCase().split(' ').includes(key)), seen = own ?? direct([name + ' berkata: halo'], [])[0].actors[0]; named.set(key, {...(seen ? {base: seen.base, ...(seen.colors ? {colors: seen.colors} : {})} : persona(theme ? guess(name) : 'traveler')), name: name[0].toUpperCase() + name.slice(1)}); } return named.get(key); };
   const speakers = lines.map(l => l.speaker && meet(l.speaker)), clear = lines.map(l => l.speaker ? [] : direct([l.text], [])[0].actors), told = clear.flat()[0], rename = a => { const known = [...named.values()].find(p => p.base === a.base); return known ? {...a, name: known.name} : a; };
-  const lead = rename(cast[0] ?? speakers.find(p => p?.base === 'traveler') ?? (told && {base: told.base, name: told.name}) ?? persona('traveler'));
-  let place = null, spoke = null, met = null;
+  const lead = rename(cast[0] ?? speakers.find(p => p?.base === 'traveler') ?? (told && {base: told.base, name: told.name}) ?? persona(theme ? 'boy' : 'traveler'));
+  let place = null, spoke = null, met = null, air = null;
   return steps.map((step, i) => {
+    // What people talk about does not move them, and does not change the hour. Only the narrator does.
+    if (theme) { const {text, speaker} = lines[i], seen = direct([text], [])[0], hour = !speaker && (seen.time !== 'siang' || /\b(siang|hari ini|noon|today)\b/i.test(text)) ? seen.time : null, sky = !speaker && (seen.weather !== 'clear' || /\b(cerah|reda|sunny)\b/i.test(text)) ? seen.weather : null; air = {time: hour ?? air?.time ?? (speaker ? 'siang' : step.time), weather: sky ?? air?.weather ?? 'clear'}; step = {...step, ...air}; }
     const {speaker, text} = lines[i], mine = step.actors[0];
     if (speaker) {
-      const who = speakers[i], was = place; place = homes[who.base] ?? place ?? 'house'; if (place !== was) spoke = null;
+      const who = speakers[i], was = place; place = theme ? place ?? spotIn(text) ?? spotOf(step.place === 'park' ? 'city' : step.place) : homes[who.base] ?? place ?? 'house'; if (place !== was) spoke = null;
       const other = spoke && spoke.base !== who.base ? spoke : who.base === lead.base ? null : lead; spoke = who; if (who.base !== lead.base) met = who;
       return {...step, place, actors: [{...who, action: aloud.includes(mine?.action) ? mine.action : 'talk', mood: mine?.mood ?? 'calm'}, ...(other ? [{base: other.base, name: other.name, ...(other.colors ? {colors: other.colors} : {}), action: 'idle', mood: 'calm'}] : [])]};
     }
-    spoke = null; const wanted = placeFor(text, step.place), before = i ? steps[i - 1].place : null; place = i && step.place === before && wanted === step.place && place ? place : wanted === 'park' ? 'forest' : wanted;
+    spoke = null; const wanted = theme ? spotIn(text) ?? (step.place === 'park' ? place ?? 'street' : spotOf(step.place)) : placeFor(text, step.place), before = i ? steps[i - 1].place : null; place = theme ? leaving.test(text) && !spotIn(text) && ['cafe', 'room', 'school', 'rooftop'].includes(place) ? 'street' : !spotIn(text) && step.place === before && place ? place : wanted : i && step.place === before && wanted === step.place && place ? place : wanted === 'park' ? 'forest' : wanted;
     const both = !clear[i].length && met && /\b(mereka|keduanya|berdua|they|both)\b/i.test(text), actors = both ? [lead, met].map(p => ({base: p.base, name: p.name, ...(p.colors ? {colors: p.colors} : {}), action: 'idle', mood: 'calm'})) : clear[i].length ? step.actors.map(rename) : [{base: lead.base, name: lead.name, ...(lead.colors ? {colors: lead.colors} : {}), action: mine?.action ?? 'idle', mood: mine?.mood ?? 'calm'}];
     // The narrator is talking, so the person in the picture only greets or speaks when told to.
     for (const [k, a] of actors.entries()) if (a.action === 'wave' && !greeting.test(text) || a.action === 'talk' && !telling.test(text)) actors[k] = {...a, action: 'idle', mood: a.action === 'wave' ? 'calm' : a.mood};
     // Someone alone on a road is on their way.
-    if (actors.length === 1 && ['forest', 'town'].includes(place) && actors[0].action === 'idle') actors[0] = {...actors[0], action: 'walk'};
+    if (actors.length === 1 && (theme ? ['street', 'alley', 'park', 'shore', 'village'] : ['forest', 'town']).includes(place) && actors[0].action === 'idle') actors[0] = {...actors[0], action: 'walk'};
     return {...step, place, actors};
   });
 }
@@ -84,9 +92,9 @@ function say(who, text, later) {
   if (has(/\b(aku|saya|maaf|terima kasih|sorry|thank)\b/i)) return 'heart';
   return later ? 'aside' : 'offer';
 }
-function perform({who, action, mood}, {from, to, speaking, seed, eggs, prize, text = '', later = false, silent = false}) {
+function perform({who, action, mood}, {free = false, from, to, speaking, seed, eggs, prize, text = '', later = false, silent = false}) {
   if (silent && action === 'talk') action = 'idle';
-  const busy = !!carries[who], beat = from + .35, half = from + (to - from) * .55, out = {left: [[-3, 'hang']], look: [[-3, round(.08 * (seed % 2 ? 1 : -1)), -.03]], mood: [[-3, Object.hasOwn(moods, mood) ? mood : 'calm']]}, both = (l, r = l) => { out.left = l; if (!busy) out.right = r; };
+  const busy = !free && !!carries[who], beat = from + .35, half = from + (to - from) * .55, out = {left: [[-3, 'hang']], look: [[-3, round(.08 * (seed % 2 ? 1 : -1)), -.03]], mood: [[-3, Object.hasOwn(moods, mood) ? mood : 'calm']]}, both = (l, r = l) => { out.left = l; if (!busy) out.right = r; };
   const hips = [[-3, 'hips']], one = g => busy ? both([[-3, 'hang'], [beat, g]]) : both(seed % 2 ? [[-3, 'hips']] : [[-3, 'hang']], [[-3, 'hang'], [beat, g]]);
   if (eggs) { out.hold = 'eggs'; if (prize) out.glow = true; both([[-3, prize || busy ? 'lift' : 'carry']]); out.look = [[-3, .12, .34], [round(half), .05, -.02]]; }
   else if (who === 'guard' && speaking && say(who, text) === 'stop' && ['angry', 'determined', 'calm', 'stern'].includes(mood)) { out.left = [[-3, 'hang'], [round(max(from - .4, -2)), 'stop'], [round(half + .3), 'hips']]; out.slant = [[-3, .34]]; out.mood = [[-3, 'stern'], [round(from), 'angry']]; }
@@ -105,35 +113,38 @@ function perform({who, action, mood}, {from, to, speaking, seed, eggs, prize, te
 }
 const things = /\b(telur|keranjang|belanja\w*|roti|buah|apel|jeruk)\b/i, prized = /\b(akhirnya|harta|langka|berharga|berhasil|didapat|dapat)\b/i;
 
-export function stageRealm({actors: given, part, sentence = part, place: named, shot, move, angle = 0, seed = 1, seconds, inset, frames, start = 0, said = null, spoken, speaker = null, ratio, silent}) {
-  const place = placeIn(named), M = marks[place], cast_ = castRealm(given.length ? given : [{base: 'traveler', action: ['forest', 'market'].includes(place) ? 'walk' : 'idle', mood: 'calm'}]), lead = cast_[0], other = cast_[1], view = heights[shot] * shapes[ratio], fov = lenses[shot], reach = view / (2 * tan(fov * PI / 360));
+export function stageRealm({actors: given, part, sentence = part, place: named, shot, move, angle = 0, seed = 1, seconds, inset, frames, start = 0, said = null, spoken, speaker = null, ratio, silent, theme = null, scenery = null, time = 'siang', weather = 'clear'}) {
+  // A described place has its own marks. Old names below only say how people may move there.
+  const setting = theme && settingFor({place: named, time, weather, scenery, theme}), place = setting ? inside(setting) ? 'inner' : 'outer' : placeIn(named), M = setting ? stageOf(setting) : marks[place], cast_ = castRealm(given.length ? given : [{base: theme ? 'boy' : 'traveler', action: ['forest', 'market', 'outer'].includes(place) ? 'walk' : 'idle', mood: 'calm'}], theme), lead = cast_[0], other = cast_[1], view = heights[shot] * shapes[ratio], fov = lenses[shot], reach = view / (2 * tan(fov * PI / 360));
   const from = (inset + (said?.[0] ?? 2)) / 30, count = part.split(/\s+/).filter(Boolean).length, to = max(from + .4, min(seconds, (inset + (said?.at(-1) ?? spoken)) / 30 + .3)), told = !!speaker && speaker === lead.name, eggs = things.test(sentence) && !['wide', 'high', 'back'].includes(shot);
-  const pace = place !== 'shop' && !eggs && travel[lead.action], pair = !!other && !pace && place !== 'shop' && ['wide', 'full', 'high', 'back', 'stage'].includes(shot), acting = (a, i) => perform(a, {from, to, speaking: told && !i, seed: seed + i, eggs: eggs && !i, prize: prized.test(sentence), text: part, later: start > 0, silent});
-  const actor = (a, at, i) => ({who: a.who, at: at.map(round), ...(carries[a.who] ? {prop: carries[a.who]} : {}), ...acting(a, i), ...(a.dye ? {dye: a.dye} : {}), seed: (seed * 3 + i * 5) % 12}), drift = drifts[move] ?? drifts.still, soft = {eyes: .95, close: .85, dutch: .8, insert: .8, ots: .65, medium: .6, pov: .6, low: .45, track: .5, full: .35, high: .3, back: .3, wide: .2, stage: .3}[shot];
+  const kept = a => theme ? undefined : carries[a.who], named_ = a => a.person ? {person: a.person} : {who: a.who}, pace = !['shop', 'inner'].includes(place) && !eggs && travel[lead.action], pair = !!other && !pace && place !== 'shop' && ['wide', 'full', 'high', 'back', 'stage'].includes(shot), acting = (a, i) => perform(a, {free: !!theme, from, to, speaking: told && !i, seed: seed + i, eggs: eggs && !i, prize: prized.test(sentence), text: part, later: start > 0, silent});
+  const actor = (a, at, i) => ({...named_(a), at: at.map(round), ...(kept(a) ? {prop: kept(a)} : {}), ...acting(a, i), ...(a.dye && !a.person ? {dye: a.dye} : {}), seed: (seed * 3 + i * 5) % 12}), drift = drifts[move] ?? drifts.still, soft = {eyes: .95, close: .85, dutch: .8, insert: .8, ots: .65, medium: .6, pov: .6, low: .45, track: .5, full: .35, high: .3, back: .3, wide: .2, stage: .3}[shot];
   let cast, camera, light = {};
   if (pace) {
     // Someone on the way walks toward us. Shots of one sentence go on where the last one ended.
-    const {len, time} = paces[pace], speed = len / time, wide = ['wide', 'back', 'high', 'full', 'stage'].includes(shot), z0 = {forest: wide ? -12 : -6.5, market: wide ? -12 : -8, home: 1.2, gate: -4.2}[place] + speed * (start / 30), begin = z0 - len * ((inset / 30 + 2.4) / time + .55), end = z0 + speed * frames / 30, x = place === 'gate' ? 0 : place === 'home' ? .25 : 0;
-    const {left, bow, look, mood} = acting(lead, 0); cast = [{who: lead.who, at: [x, 0, 0], ...(carries[lead.who] ? {prop: carries[lead.who]} : {}), walk: {from: round(max(-39, begin)), pace}, look: shot === 'close' || mood ? look : undefined, ...(pace === 'hurry' ? {bow: [[-3, .11]], breeze: 2.2} : bow ? {bow} : {}), mood, ...(lead.dye ? {dye: lead.dye} : {}), seed: (seed * 3) % 12}];
+    const {len, time} = paces[pace], speed = len / time, wide = ['wide', 'back', 'high', 'full', 'stage'].includes(shot), z0 = {forest: wide ? -12 : -6.5, market: wide ? -12 : -8, outer: wide ? -11 : -7, home: 1.2, gate: -4.2}[place] + speed * (start / 30), begin = z0 - len * ((inset / 30 + 2.4) / time + .55), end = z0 + speed * frames / 30, x = place === 'gate' ? 0 : place === 'home' ? .25 : 0;
+    const {left, bow, look, mood} = acting(lead, 0); cast = [{...named_(lead), at: [x, 0, 0], ...(kept(lead) ? {prop: kept(lead)} : {}), walk: {from: round(max(-39, begin)), pace}, look: shot === 'close' || mood ? look : undefined, ...(pace === 'hurry' ? {bow: [[-3, .11]], breeze: 2.2} : bow ? {bow} : {}), mood, ...(lead.dye && !lead.person ? {dye: lead.dye} : {}), seed: (seed * 3) % 12}];
     if (left.some(m => m[1] !== 'hang') && ['wave', 'chin'].includes(left.at(-1)[1])) cast[0].left = left;
     if (wide) { const away = 3.3 * shapes[ratio], near = max(end + away, -30), aside = .30 + .1 * (angle % 2); camera = [{t: 0, eye: [round(aside), 1.50, round(near)], look: [round(aside * (1 - 7 / away)), 1.02, round(near - 7)], push: [0, .02, -.22], fov: ratio === '9:16' ? 43 : 36, soft: .18, focus: 0}]; light = {reach: 2.6}; }
     // A swinging lantern hides the face from the other side.
-    else { const low = shot === 'low' || pace === 'hurry' && shot !== 'close', lit = carries[lead.who] === 'lantern', side = angle % 2 && !lit ? -1 : 1, d = reach * (low ? 1.25 : 1), turn = lit && angle % 2 ? .16 : .30; camera = [{t: 0, of: 0, eye: [round(side * d * turn), low ? -1.05 : -.06, round(d)], look: [round(-side * .05 * view), round(low ? -.42 : -.17 * view), 0], push: drift.map(v => round(v * .12 * d * .5)), fov, soft, focus: 0}]; }
+    else { const low = shot === 'low' || pace === 'hurry' && shot !== 'close', lit = kept(lead) === 'lantern', side = angle % 2 && !lit ? -1 : 1, d = reach * (low ? 1.25 : 1), turn = lit && angle % 2 ? .16 : .30; camera = [{t: 0, of: 0, eye: [round(side * d * turn), low ? -1.05 : -.06, round(d)], look: [round(-side * .05 * view), round(low ? -.42 : -.17 * view), 0], push: drift.map(v => round(v * .12 * d * .5)), fov, soft, focus: 0}]; }
     if (place === 'market' && wide) cast.push({who: lead.who === 'farmer' ? 'elder' : 'farmer', at: [-1.9, -5.42, .62], left: [[-3, 'offer'], [round(seconds * .5), 'wave']], look: [[-3, .3, 0]], mood: [[-3, 'happy']], seed: 5}, {who: lead.who === 'woman' ? 'seller' : 'woman', at: [1.94, -7.72, -.62], right: [[-3, 'offer'], [round(seconds * .35), 'wave']], look: [[-3, -.2, 0]], mood: [[-3, 'happy']], seed: 6});
   } else if (pair) {
-    const [x, z] = middles[place]; cast = [actor(lead, [x - .54, z, 1.05], 0), actor(other, [x + .54, z + .02, -1.05], 1)]; const d = reach * 1.10; camera = [{t: 0, eye: [round(x + (angle % 2 ? -.35 : .35)), shot === 'high' ? 2.7 : 1.45, round(z + d)], look: [round(x), 1.06, round(z)], push: drift.map(v => round(v * .16)), fov, soft, focus: 0}]; light = {reach: 2.0};
+    const [x, z] = setting ? M.middle : middles[place]; cast = [actor(lead, [x - .54, z, 1.05], 0), actor(other, [x + .54, z + .02, -1.05], 1)]; const d = reach * 1.10; camera = [{t: 0, eye: [round(x + (angle % 2 ? -.35 : .35)), shot === 'high' ? 2.7 : 1.45, round(z + d)], look: [round(x), 1.06, round(z)], push: drift.map(v => round(v * .16)), fov, soft, focus: 0}]; light = {reach: 2.0};
   } else {
     // One face at a time. The other one answers from the opposite mark.
-    const second = place === 'shop' ? lead.who !== 'seller' : place === 'gate' ? lead.who !== 'guard' && (!!other || lead.who === 'hero') : lead.who === 'hero' ? !!other || place === 'home' : other?.who === 'hero' || lead.who === 'mother' ? false : !!other && [...lead.name].reduce((n, c) => n + c.charCodeAt(0), 0) > [...other.name].reduce((n, c) => n + c.charCodeAt(0), 0), at = second ? M.two : M.one, turn = at[2], spin = [.20, -.20, .30, -.30, .12, -.12][angle % 6], d = second || place === 'shop' ? min(reach, second ? M.far : 3) : reach, zoomed = 2 * atan(view / 2 / d) * 180 / PI, a = turn + spin;
+    const second = setting ? !!other && [lead.name, other.name].sort()[1] === lead.name : place === 'shop' ? lead.who !== 'seller' : place === 'gate' ? lead.who !== 'guard' && (!!other || lead.who === 'hero') : lead.who === 'hero' ? !!other || place === 'home' : other?.who === 'hero' || lead.who === 'mother' ? false : !!other && [...lead.name].reduce((n, c) => n + c.charCodeAt(0), 0) > [...other.name].reduce((n, c) => n + c.charCodeAt(0), 0), at = second ? M.two : M.one, turn = at[2], spin = [.20, -.20, .30, -.30, .12, -.12][angle % 6], d = second || ['shop', 'inner'].includes(place) ? min(reach, second ? M.far : 3) : reach, zoomed = 2 * atan(view / 2 / d) * 180 / PI, a = turn + spin;
     cast = [actor(lead, at, 0)]; const forward = [sin(a), cos(a)], side = [cos(a), -sin(a)], level = {low: -.75, high: .85, eyes: 0}[shot] ?? -.02, drop = {eyes: 0, close: -.10 * view, dutch: -.10 * view, low: -.30, full: -.30 * view, wide: -.26 * view, high: -.34 * view, back: -.30 * view, stage: -.30 * view}[shot] ?? -.17 * view;
     camera = [{t: 0, of: 0, eye: [forward[0] * d, level, forward[1] * d].map(round), look: [round(-side[0] * spin * .10 * view), round(drop), round(-side[1] * spin * .10 * view)], push: [round((drift[0] * side[0] + drift[2] * forward[0]) * .07 * d), round(drift[1] * .1), round((drift[0] * side[1] + drift[2] * forward[1]) * .07 * d)], fov: round(min(60, max(18, zoomed))), soft, focus: 0}];
-    if (second) light = {key: [-1.8, 1.45, -3.5], rim: [2.4, 4.2, 6], back: true}; if (['wide', 'full', 'high', 'back', 'stage'].includes(shot)) light.reach = 1.9;
+    // Over the shoulder shows whose shoulder it is.
+    if (setting && other && shot === 'ots') { const b = second ? M.one : M.two, gap = [b[0] - at[0], b[1] - at[1]], far = Math.hypot(...gap), u = gap.map(v => v / far), q = second ? 1 : -1, D = far + .62, lens = 2 * atan(view * .5 / D) * 180 / PI; cast.push(actor({...other, action: 'idle', mood: 'calm'}, b, 1)); camera = [{t: 0, of: 0, eye: [u[0] * D - u[1] * .40 * q, .04, u[1] * D + u[0] * .40 * q].map(round), look: [round(u[1] * .10 * q), round(-.16 * view), round(-u[0] * .10 * q)], push: [round(-u[0] * .10), 0, round(-u[1] * .10)], fov: round(min(60, max(18, lens))), soft: .8, focus: 0}]; }
+    if (second && !setting) light = {key: [-1.8, 1.45, -3.5], rim: [2.4, 4.2, 6], back: true}; else if (second) light = {key: [sin(at[2]) * 3.4 - 1.6, 1.7, cos(at[2]) * 3.4], rim: [1.8, 3.6, 5]}; if (['wide', 'full', 'high', 'back', 'stage'].includes(shot)) light.reach = 1.9;
   }
   // Short lines can crowd their gestures. Each keeps its place in the order, a breath apart.
   const spaced = list => { let last = -10; return list.map(([t, ...more], i) => { last = i ? max(last + .06, t) : t; return [round(min(59, last)), ...more]; }); };
   for (const a of cast) for (const k of Object.keys(a)) if (a[k] === undefined) delete a[k]; else if (['left', 'right', 'look', 'bow', 'slant', 'mood'].includes(k)) a[k] = spaced(a[k]);
   const list = part.split(/\s+/).filter(Boolean), when = i => (inset + (said?.[i] ?? 2 + spoken * i / max(1, count))) / 30, words = told && !silent ? list.slice(0, 40).map((w, i) => [0, round(min(seconds, when(i))), round(min(seconds, max(when(i) + .08, i < list.length - 1 ? min(when(i + 1), when(i) + .7) : when(i) + .45))), w.slice(0, 40)]) : [];
-  return {space: 'realm', place, cast, camera, ...(Object.keys(light).length ? {light} : {}), ...(words.length ? {words} : {})};
+  return {space: 'realm', place: setting || place, cast, camera, ...(Object.keys(light).length ? {light} : {}), ...(words.length ? {words} : {})};
 }
 
 // Lettering in the manner of an adventure game: a thin gold rule, a star and quiet serif words.

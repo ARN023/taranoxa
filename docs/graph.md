@@ -107,6 +107,26 @@ A layer with `space: "realm"` shows human actors in a fantasy town. A scene name
 - A camera cut measures `eye` and `look` from the eyes of actor `of`, or from the ground without it. `push` moves it slowly until the next cut.
 - `words` hold an actor, a start, an end and the word. Lips follow the letters.
 
+### People and places
+
+An actor can have a `person` instead of a `who`, and `place` can be a setting instead of a name. Both are lists of choices and numbers, checked before anything is made, so a shuffle or a language model can write them.
+
+```json
+{"person": {"sex": "f", "age": 0.04, "figure": "lead", "from": {"asian": 0.8, "caucasian": 0.2}, "skin": "#c59c80",
+            "hair": {"cut": "waves", "color": "#2a1a14"},
+            "wear": [{"item": "tee", "color": "#e7e1d6"}, {"item": "jacket", "fabric": "denim", "color": "#31465e"},
+                     {"item": "pleats", "motif": "check", "color": "#2e3440"}, {"item": "sneakers"}]}}
+```
+
+- `figure` is `lead`, `plain` or `small`. `age` and `muscle` go from 0 to 1, `heft` from -1 to 1. `face` moves nine traits between -1 and 1.
+- `wear` needs a top, trousers or a skirt, and shoes. Each piece takes one place on the body. `fabric`, `motif`, `loose`, `long` and a `word` of up to 8 capitals change it. [look.js](../src/realm/look.js) lists every piece, haircut, fabric and motif.
+
+```json
+{"place": {"kind": "station", "hour": "dusk", "weather": "rain", "mood": "neon", "seed": 12, "signs": ["STASIUN SENJA"]}}
+```
+
+- The same setting always builds the same place. Change `seed` for other buildings and colours. `full` from 0 to 1 sets how many things stand around. [setting.js](../src/realm/setting.js) lists the kinds, hours, weathers and moods.
+
 Bodies and hanging cloth are prepared before drawing. `needsOf(scene)` lists them, and `workshop(folder).get(need)` in `src/realm/workshop.js` makes and keeps them. The exporter does this by itself. To rebuild the packed body data, run `node tools/realm-data.mjs FOLDER` with MakeHuman's data folder.
 
 ## Matte plates

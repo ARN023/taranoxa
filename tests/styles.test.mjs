@@ -82,7 +82,7 @@ test('a story is filmed in shots that never repeat and keep every word', () => {
   for (const story of stories) {
     const {scenes} = storyboard(story.text, story), words = t => t.split(/\s+/).filter(Boolean).join(' ');
     // A play keeps every spoken word. Names and notices are shown in their own way.
-    const told = story.style === 'kabut' ? script(story.text, split).map(l => l.text).join(' ') : story.text;
+    const told = styles.find(s => s.id === story.style).realm ? script(story.text, split).map(l => l.text).join(' ') : story.text;
     assert.equal(words(scenes.map(s => s.caption).join(' ')), words(told), story.id);
     assert.ok(scenes.length <= 32 && scenes.every(s => s.frames >= 20), story.id);
     assert.ok(new Set(scenes.map(s => s.made.shot)).size >= 2, story.id);

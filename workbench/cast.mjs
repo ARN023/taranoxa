@@ -2,6 +2,7 @@
 // description as a stick figure, a pixel sprite, a block toy and so on.
 
 import {answer, isMood, moodFor} from './acting.mjs';
+import {checkLook} from '../src/realm/look.js';
 
 export const swatches = {
   light: '#f7d3b5', tan: '#e3ac7d', brown: '#a86f45', deep: '#7a4a2e',
@@ -166,7 +167,7 @@ export function persona(input) {
   if (typeof input === 'string') input = {base: input};
   const base = byId.get(input?.base);
   if (!base) throw Error('Karakter tidak ditemukan.');
-  const extra = Object.keys(input).find(k => !['base', 'name', 'colors', 'action', 'mood', 'prior'].includes(k));
+  const extra = Object.keys(input).find(k => !['base', 'name', 'colors', 'look', 'action', 'mood', 'prior'].includes(k));
   if (extra) throw Error('Data karakter tidak dikenal: ' + extra);
   const name = input.name === undefined || input.name === '' ? base.name : input.name;
   if (typeof name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,23}$/u.test(name.trim())) throw Error('Nama karakter maksimal 24 huruf.');
@@ -175,7 +176,8 @@ export function persona(input) {
     if (!colorKeys.includes(key) || !/^#[0-9a-f]{6}$/i.test(value)) throw Error('Warna karakter tidak valid.');
     if (value.toLowerCase() !== base.look[key]) colors[key] = value.toLowerCase();
   }
-  return {base: base.id, name: name.trim(), ...(Object.keys(colors).length ? {colors} : {})};
+  // A described appearance is only used by the styles with human actors.
+  return {base: base.id, name: name.trim(), ...(Object.keys(colors).length ? {colors} : {}), ...(input.look ? {look: checkLook(input.look)} : {})};
 }
 export const lookOf = ({base, colors}) => ({...byId.get(base).look, ...colors});
 export function readCast(value = []) {

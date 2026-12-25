@@ -53,7 +53,7 @@ export function dress(head, body, {cut, color, tips = null, seed = 1}, {thick = 
       // Parted hair falls beside the face, not over it.
       if (c.open === 1 && p.z > .045) { const y = p.y - shift.y, lim = .070 * S(1.606, 1.565, y) * S(1.36, 1.43, y) + .010 * S(1.50, 1.44, y) * S(1.38, 1.43, y), k = (o.rest.x < 0 ? -1 : 1), x = p.x * k; if (x < lim) { p.x = k * (x + (lim - x) * .35); d.x += k * .22; d.normalize(); } }
       // On the shoulders hair goes to the front or the back, never out along the arms.
-      if (c.open === 1) { const y = p.y - shift.y, ahead = o.rest.z > .030 && o.rest.y > 1.53; if (y < 1.52 && !ahead) { const lim = .018 - .035 * S(1.50, 1.42, y); if (p.z > lim) { p.z += (lim - p.z) * .4; d.z = min(d.z, -.05); d.normalize(); } } if (y < 1.43) { const k = p.x < 0 ? -1 : 1, x = abs(p.x), wide = .098; if (f && f.pad > .01) { d.z += (ahead ? .22 : -.22); d.normalize(); } if (x > wide) { p.x -= k * (x - wide) * .30; d.x -= k * .30; d.normalize(); } } }
+      if (c.open === 1) { const y = p.y - shift.y, ahead = o.rest.z > .030 && o.rest.y > 1.53; if (y < 1.52 && !ahead) { const lim = .018 - .035 * S(1.50, 1.42, y); if (p.z > lim) { p.z += (lim - p.z) * .4; d.z = min(d.z, -.05); d.normalize(); } } if (y < 1.485) { const k = p.x < 0 ? -1 : 1, x = abs(p.x), low_ = S(1.485, 1.425, y), wide = mix(.100, .086, low_), goal = ahead ? max(p.z, .088) : min(p.z, -.062); p.z += (goal - p.z) * .22 * low_; if (x > wide) { p.x -= k * (x - wide) * .35 * low_; if (d.x * k > 0) d.x *= .4; d.normalize(); } if (f && f.pad > .01 && abs(d.y) < .55) { d.y -= .5; d.normalize(); } } }
       pts.push(p.clone()); if (p.y < end) break;
     }
     return pts;

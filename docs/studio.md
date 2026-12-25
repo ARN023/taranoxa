@@ -16,7 +16,7 @@ The studio picks a picture by matching Indonesian and English keywords. It does 
 
 ## Styles
 
-Twenty-two styles draw the same story: Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+Twenty-four styles draw the same story: Kota Kita, Malam Neon and Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
 
 All shapes are drawn for this project from graph primitives. Balok and Di kota ini are original block designs. They are not affiliated with Roblox, Minecraft or any other game.
 
@@ -49,6 +49,19 @@ Akhirnya ia mendapat telur itu. [BARANG LANGKA | Telur Setengah Kilo | Jangan sa
 - **The first time takes a while.** Bodies are sewn and cloth is rehearsed on your computer. On a laptop with Intel UHD graphics, a four-clip play took about a minute and a half. Results are kept in the `realm` folder of the workbench, up to 1.5 GB, and later openings are quick. Exports are slower than in other styles: 48 seconds at 1080 × 1920 took about 15 minutes on the same laptop. It needs WebGL 2 and a graphics chip.
 
 The body shapes come from MakeHuman's CC0 data. The town, clothes, faces, names and plays are TARANOXA's own and are not affiliated with any game. The layer behind the style is described in [graph.md](graph.md#realm).
+
+### Kota Kita and Malam Neon
+
+The actors of Negeri Kabut in modern clothes, in places that are built from your story. Kota Kita is an everyday city. Malam Neon is the same city on a lit, late night. Plays are written the same way.
+
+- **Main characters and everyone else.** Budi, Ani and other young leads are tall, with long legs, a small head and a careful haircut. Neighbours, vendors, parents and grandparents have ordinary builds, ages and faces. No two people in one story start in the same outfit.
+- **Change a person.** Select a clip and open **Tokoh**. **Acak penampilan** makes someone new. **Ganti setelan** picks one of 18 outfits, such as a hoodie, a bomber or leather jacket, a batik shirt, a kebaya, or a coat. You can also choose between 16 haircuts, the hair colour and the main clothing colour. The change is made in every clip that person plays in.
+- **New names.** A name you have not cast is given a first guess from titles such as *Bu* or *Mas* and from common names. **Cowok** and **Cewek** correct it.
+- **Places.** The narrator moves the story: *di stasiun*, *ke atap gedung*, *di kafe*, *di pantai*. There are ten kinds: shopping street, lane, café, rooftop, park, bedroom, beach, station, classroom and village. Words inside dialogue do not move anyone.
+- **Acak bangunan dan warna** rearranges the place everywhere it appears. **Warna suasana** changes its palette and light. Hour and weather change the sky, the lamps, puddles and snow.
+- **Limits.** New pieces are combined from the closet, so a shape that is not in it, such as armour, cannot be asked for. Preparing a new person takes about ten seconds on a laptop with Intel UHD graphics. Only four lamps near the actors give real light.
+
+The format of people and places is described in [graph.md](graph.md#people-and-places).
 
 ### Sinematik 2.5D
 

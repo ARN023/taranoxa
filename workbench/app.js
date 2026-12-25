@@ -207,7 +207,7 @@ async function prepareRealm(list) {
     for (const [i, [name, need]] of needs.entries()) { tell('Menyiapkan pemain dan kain ' + (i + 1) + ' dari ' + needs.length + '. Hanya sekali untuk adegan ini.'); await installResource(name, 'realm', new Uint8Array(await (await realm({need})).arrayBuffer())); }
     // Each new place and face is prepared before it is drawn, so the page keeps responding.
     const seen = new Set(), [w, h] = sizes.light[S.data?.ratio ?? '9:16'], sheet_ = document.createElement('canvas'); sheet_.width = w; sheet_.height = h;
-    for (const scene of found) { const layer = scene.graph.layers.find(l => l.space === 'realm'), parts = [layer.place, ...layer.cast.map(c => c.who)]; if (parts.every(p => seen.has(p))) continue; parts.forEach(p => seen.add(p)); tell('Menata panggung…'); await breathe(); await warm(sheet_, scene); }
+    for (const scene of found) { const layer = scene.graph.layers.find(l => l.space === 'realm'), parts = [JSON.stringify(layer.place), ...layer.cast.map(c => c.who ?? JSON.stringify(c.person))]; if (parts.every(p => seen.has(p))) continue; parts.forEach(p => seen.add(p)); tell('Menata panggung…'); await breathe(); await warm(sheet_, scene); }
   } finally { tell(''); }
 }
 
@@ -360,15 +360,29 @@ function drawRight() {
 const matteOf = graph => graph?.layers.find(l => l.space === 'matte');
 const lensOf = graph => { const m = matteOf(graph); if (!m) return graph?.direction?.lens ?? {}; const {exposure, bloom, ...rest} = m.grade ?? {}, a = m.view?.aperture; return {...rest, ...(bloom ? {bloom: +(bloom / 1.2).toFixed(2)} : {}), ...(typeof a === 'number' ? {focus: Math.min(1, +(a / .9).toFixed(2))} : {})}; };
 // Who is on stage, what they do and where. Every change redraws the scene.
+// Human actors of the modern styles can be dressed, combed and shuffled. A change follows the
+// person into every clip.
+function dressForm(a) {
+  const sex = a.look?.sex, name = esc(a.name), sets = S.kit.outfits.filter(o => !sex || o.sex.includes(sex));
+  return '<div class="dress"><button data-act="reroll" data-arg="' + name + '">Acak penampilan</button>' +
+    '<select data-dress="sex" data-who="' + name + '" aria-label="Pemeran ' + name + '"><option value="m"' + (sex === 'm' ? ' selected' : '') + '>Cowok</option><option value="f"' + (sex === 'f' ? ' selected' : '') + '>Cewek</option></select>' +
+    '<select data-dress="outfit" data-who="' + name + '" aria-label="Setelan ' + name + '"><option value="">Ganti setelan…</option>' + sets.map(o => '<option value="' + o.id + '">' + esc(o.name) + '</option>').join('') + '</select>' +
+    '<select data-dress="cut" data-who="' + name + '" aria-label="Rambut ' + name + '">' + (a.look?.hair ? '' : '<option value="">Pilih rambut…</option>') + S.kit.cuts.map(c => '<option value="' + c.id + '"' + (c.id === a.look?.hair?.cut ? ' selected' : '') + '>' + esc(c.name) + '</option>').join('') + '</select>' +
+    '<label><input type="color" data-dress="dye" data-who="' + name + '" value="' + (a.look?.hair?.color ?? '#1a1311') + '">Warna rambut</label><label><input type="color" data-dress="top" data-who="' + name + '" value="' + (a.look?.wear[0]?.color ?? '#39424f') + '">Warna baju</label></div>';
+}
+const dress = (who, change) => mutate(() => call('dress', {rev: S.data.rev, name: who, ...change}));
+const roll = () => Math.floor(Math.random() * 90000);
 function stageForm(made) {
+  const themed = S.kit.styles.find(x => x.id === made.style)?.theme;
   const known = new Map();
   for (const p of [...made.actors, ...S.data.cast, ...S.kit.personas, ...S.kit.characters.map(c => ({base: c.id, name: c.name}))]) if (!known.has(p.name)) known.set(p.name, {base: p.base, name: p.name, ...(p.colors ? {colors: p.colors} : {})});
   S.people = [...known.values()];
   const options = (list, value) => list.map(x => '<option value="' + esc(x.id) + '"' + (x.id === value ? ' selected' : '') + '>' + esc(x.label ?? x.name) + '</option>').join('');
   return made.actors.map((a, i) => '<div class="actor"><select data-stage="who:' + i + '" aria-label="Tokoh ' + (i + 1) + '">' + S.people.map((p, n) => '<option value="' + n + '"' + (p.name === a.name ? ' selected' : '') + '>' + esc(p.name + ' · ' + S.kit.characters.find(c => c.id === p.base).label) + '</option>').join('') + '</select>' +
-      '<select data-stage="action:' + i + '" aria-label="Aksi ' + esc(a.name) + '">' + options(S.kit.actions, a.action) + '</select><select class="mood" data-stage="mood:' + i + '" aria-label="Perasaan ' + esc(a.name) + '">' + options(S.kit.moods, a.mood) + '</select><button class="quiet" data-act="dropActor" data-arg="' + i + '" aria-label="Keluarkan ' + esc(a.name) + '">✕</button></div>').join('') +
+      '<select data-stage="action:' + i + '" aria-label="Aksi ' + esc(a.name) + '">' + options(S.kit.actions, a.action) + '</select><select class="mood" data-stage="mood:' + i + '" aria-label="Perasaan ' + esc(a.name) + '">' + options(S.kit.moods, a.mood) + '</select><button class="quiet" data-act="dropActor" data-arg="' + i + '" aria-label="Keluarkan ' + esc(a.name) + '">✕</button>' + (themed ? dressForm(a) : '') + '</div>').join('') +
     (made.actors.length < 3 ? '<button data-act="addActor">+ Tokoh</button>' : '') +
-    '<label class="field" style="margin-top:12px"><span>Tempat</span><select data-stage="place">' + options(S.kit.places, made.place) + '</select></label>' +
+    (themed ? '<div class="pair" style="margin-top:12px"><label class="field"><span>Tempat</span><select data-stage="spot">' + options(S.kit.spots, made.scenery?.kind) + '</select></label><label class="field"><span>Warna suasana</span><select data-stage="air">' + options(S.kit.airs, made.scenery?.mood ?? (themed === 'neon' ? 'neon' : 'plain')) + '</select></label></div><button data-act="redecorate">Acak bangunan dan warna</button>' :
+    '<label class="field" style="margin-top:12px"><span>Tempat</span><select data-stage="place">' + options(S.kit.places, made.place) + '</select></label>') +
     '<div class="pair"><label class="field"><span>Waktu</span><select data-stage="time">' + options(S.kit.times, made.time ?? (made.night ? 'malam' : 'siang')) + '</select></label><label class="field"><span>Cuaca</span><select data-stage="weather">' + options(S.kit.weathers, made.weather ?? 'clear') + '</select></label></div>' +
     '<label class="field"><span>Gaya adegan ini</span><select data-stage="style">' + options(S.kit.styles, made.style) + '</select></label>' +
     '<label class="field"><span>Format</span><select data-stage="format">' + options(S.kit.formats, made.format ?? 'none') + '</select></label>' +
@@ -727,6 +741,8 @@ const actions = {
   dropCast: i => { S.cast.splice(Number(i), 1); drawHome(); },
   addActor: () => { const {actors} = S.data.clips[S.selected].made, next = S.people.find(p => !actors.some(a => a.name === p.name)); restage({actors: [...actors, {...next, action: 'idle'}]}); },
   dropActor: i => restage({actors: S.data.clips[S.selected].made.actors.filter((_, n) => n !== Number(i))}),
+  reroll: who => dress(who, {shuffle: roll()}),
+  redecorate: () => mutate(() => call('redecorate', {rev: S.data.rev, index: S.selected, seed: roll()})),
   applySeries: () => restage({series: Object.values(series).some(Boolean) ? {...series} : null}, true),
   camera: arg => { const [key, value] = arg.split(':'); restage({[key]: key === 'angle' ? Number(value) : value}); },
   restyleAll: id => restage({style: id, look: S.kit.styles.find(x => x.id === id).look}, true),
@@ -796,12 +812,15 @@ document.addEventListener('change', event => {
   if (t.dataset.series) { series[t.dataset.series] = t.value.trim(); try { localStorage.setItem('series', JSON.stringify(series)); } catch {} }
   else if (t.dataset.sound) { sound[t.dataset.sound] = t.checked; try { localStorage.setItem('sound', JSON.stringify(sound)); } catch {} if (S.playing) stop(); }
   else if (t.dataset.tint) { S.casting.name = $('#person').value; S.casting.colors = {...S.casting.colors, [t.dataset.tint]: t.value}; run(drawCasting); }
+  else if (t.dataset.dress) { if (t.value) dress(t.dataset.who, {[t.dataset.dress]: t.value, ...(['outfit', 'sex'].includes(t.dataset.dress) ? {seed: roll()} : {})}); }
   else if (t.dataset.stage) {
     const [key, i] = t.dataset.stage.split(':'), {actors} = S.data.clips[S.selected].made;
     if (key === 'who') restage({actors: actors.map((a, n) => n === Number(i) ? {...S.people[t.value], action: a.action, mood: a.mood} : a)});
     else if (key === 'mood') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, mood: t.value, prior: undefined} : a)});
     else if (key === 'action') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, action: t.value, mood: undefined, prior: undefined} : a)});
     else if (key === 'label') restage({label: t.value.trim() || null});
+    else if (key === 'spot') restage({scenery: {...S.data.clips[S.selected].made.scenery, kind: t.value}});
+    else if (key === 'air') mutate(() => call('redecorate', {rev: S.data.rev, index: S.selected, mood: t.value}));
     else if (key === 'topic') restage(t.value ? {shot: 'insert', topic: t.value} : {shot: actors.length ? 'medium' : 'wide', topic: null});
     else restage({[key]: t.value});
   }
