@@ -180,7 +180,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
       if(user)throw Error('Rekaman ini masih dipakai proyek “'+user.title+'”.');
       return takes.drop(q.id);
     }
-    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look})=>({id,name,about,look})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,personas:personas(),
+    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look,big})=>({id,name,about,look,...(big?{big}:{})})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,personas:personas(),
       characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
     if(q.op==='castPreview'){
       // Small sample scenes that the page draws itself as pictures for its pickers.
@@ -188,7 +188,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
       if(!Array.isArray(q.people)||q.people.length>48)throw Error('Terlalu banyak karakter.');
       return {scenes:q.people.map(entry=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:q.style,look:q.look??look,place:'plain',shot:'stage',actors:[{...persona(entry),action:'idle'}]}).scene)};
     }
-    if(q.op==='stylePreview')return {scenes:styles.map(({id,look})=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:id,look,place:id==='kosmik'?'space':'park',shot:'stage',
+    if(q.op==='stylePreview')return {scenes:styles.map(({id,look,home})=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:id,look,place:home??(id==='kosmik'?'space':'park'),shot:'stage',
       actors:[{...persona('boy'),action:'wave'},{...persona('cat'),action:'cheer'}]}).scene)};
     if(q.op==='savePersona'){
       const saved=persona(q.persona),list=personas();
@@ -522,7 +522,8 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
           if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
           const book=journal(p),refs=p.refs.slice(),{index,set}=q;
           if(book.film)throw Error('Film terpandu memakai waktu tetap.');
-          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','time','weather','shot','move','angle','format','topic','label','series'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
+          if(!set||typeof set!=='object'||Object.keys(set).some(k=>!['style','look','actors','place','time','weather','shot','move','angle','format','topic','label','series','text'].includes(k)))throw Error('Perubahan adegan tidak dikenal.');
+          if(set.text!==undefined&&(index===undefined||typeof set.text!=='string'||!set.text.trim()||set.text.length>240||/[<>{}\x00-\x1F]/.test(set.text)))throw Error('Teks satu klip berisi 1 sampai 240 karakter tanpa tanda khusus.');
           const chosen=index===undefined?refs.map((_,i)=>i).filter(i=>staged(pid,refs[i])):[index];
           if(!chosen.length||chosen.some(i=>!refs[i]||!staged(pid,refs[i])))throw Error('Hanya adegan dari naskah yang bisa digambar ulang.');
           for(const i of chosen){

@@ -160,6 +160,11 @@ try {
     await clips().nth(n - 1).locator('span').click();
     await act('[data-act="remove"]');
   }
+  // Large words have one field for the whole line.
+  await act('nav [data-arg="cast"]'); await act('[data-act="restyleAll"][data-arg="kota"]');
+  await clips().nth(1).locator('span').click(); await act('.tabs [data-arg="clip"]');
+  await page.locator('#line').fill('Kalimat besar ini baru.'); await page.locator('#line').dispatchEvent('change'); await page.waitForTimeout(50); await settle();
+  assert.equal(await page.locator('#line').inputValue(), 'Kalimat besar ini baru.');
   // Lit styles need a graphics card to export quickly. Their pictures have tests of their own.
   await act('nav [data-arg="cast"]'); await act('[data-act="restyleAll"][data-arg="stickman"]');
   // One second each keeps the full-size render quick.

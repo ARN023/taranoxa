@@ -8,6 +8,17 @@ Use a desktop browser and a writable source folder. Windows users can double-cli
 
 The setup panel checks installed tools on startup. Install [FFmpeg](https://ffmpeg.org/download.html) with libx264 and FFprobe, and a browser with WebGL 2. Put their executables on PATH or set TARANOXA_FFMPEG, TARANOXA_FFPROBE and TARANOXA_CHROMIUM to full executable paths before launch. Browser discovery checks the Playwright location and common Chrome, Edge or Chromium locations. The setup panel checks browser presence. Actual WebGL support requires a successful preview and render. If installation was interrupted, run the npm ci command in a fresh source copy. The application needs no global npm package.
 
+## A first render in Studio klasik
+
+![The Workshop with the Meridian procedural scene, storyboard, timeline and inspector](workbench-demo.jpg)
+
+1. Click **Studio klasik** at the top right of the studio. Open **The Workshop** and choose **Meridian**. The [example source](../examples/meridian.json) is included.
+2. Play the two-second scene. Change a setting in **Inspector**, then choose **Save version** to keep the edit as a new revision.
+3. Choose **Render**, set **Generated audio** to **silent**, and select **Start render**. When **Queue** shows **done**, choose **Save MP4**. A default Meridian render is 1280 × 720 at 30 fps.
+4. To keep an editable copy, choose **Export → ScenePack** and import the pack in another local Workbench project.
+
+If Workbench shows **Setup required**, open it to see which tool is missing.
+
 ## The Workshop journal and storyboard
 
 Save the concept under Story notes. In the Inspector use Scene, Objects (when present) and Notes. Filter controls by name. Save notes stores a shot title, narrative purpose and production annotations separately from the scene. Duplicates can have independent notes. Drag a photograph to the intended position in the sideboard, All shots or timeline. Use Alt + Left or Right on a focused shot, or the board's movement buttons. The smaller layout moves navigation into Tools. The UI honors reduced motion. Fonts, drawings, paper and annotations do not enter the output player or canvas.

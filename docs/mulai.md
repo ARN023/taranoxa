@@ -2,20 +2,22 @@
 
 ## Dari narasi ke video
 
-Peluncur membuka studio. Tulis beberapa kalimat, pilih rasio, lalu klik **Jadikan video**. Tiap kalimat menjadi satu sampai tiga shot dengan kamera dan transisi sendiri, dan semuanya bisa diubah, dipotong, atau digeser. Klik **Ekspor MP4** untuk hasil ukuran penuh. Pilih salah satu dari 20 gaya, misalnya Sinematik 2.5D untuk narasi sains, Stickman, atau Kartun 3D, lalu tambahkan karakter siap pakai dan sebut namanya di cerita. Gambar dan aksi dipilih dari kata kunci, jadi tulis dengan jelas, misalnya "Budi berlari ke sekolah".
+Peluncur membuka studio. Tulis beberapa kalimat, pilih rasio, lalu klik **Jadikan video**. Tiap kalimat menjadi satu sampai tiga shot dengan kamera dan transisi sendiri, dan semuanya bisa diubah, dipotong, atau digeser. Klik **Ekspor MP4** untuk hasil ukuran penuh. Pilih salah satu dari 21 gaya, misalnya Sinematik 2.5D untuk narasi sains, Stickman, atau Kartun 3D, lalu tambahkan karakter siap pakai dan sebut namanya di cerita. Gambar dan aksi dipilih dari kata kunci, jadi tulis dengan jelas, misalnya "Budi berlari ke sekolah".
 
 Sebutkan juga perasaannya, misalnya "Budi berjalan sedih" atau "Tiba-tiba Budi takut". Perasaan menentukan wajah, gerak, jarak kamera, warna, dan musik. Panel **Suara** mengatur musik, suasana dan efek, serta gumam tokoh. Untuk memakai suara narator, klik **Buat dengan suara narator**. Kamu bisa memakai rekaman sendiri, yang dicocokkan di komputermu, atau membuat suara lewat akun ElevenLabs-mu. Biaya kreditnya ditampilkan dulu sebelum dikirim. Untuk contoh cerita yang utuh, pilih template dari kelompok **Film pendek**. Rinciannya ada di [panduan studio](studio.md) (bahasa Inggris).
-
-Panduan lain di halaman ini memakai studio lama. Klik **Studio klasik** di kanan atas terlebih dahulu.
 
 ## Render pertama tanpa akun atau API key
 
 1. Pasang Node.js 24 dengan npm, Chrome, Edge atau Chromium, serta FFmpeg dengan libx264 dan FFprobe. Lihat [panduan instalasi](workbench.md#setup) jika alat belum terdeteksi.
 2. Di Windows, buka **Start TARANOXA.cmd**. Di Linux, jalankan `npm ci --ignore-scripts --no-audit --no-fund` lalu `npm start` dari folder proyek. Biarkan terminal terbuka saat bekerja.
-3. Masuk ke **The Workshop** lalu pilih **Meridian**. Tekan tombol putar untuk melihat contoh dua detik. Jika ingin mencoba revisi, ubah **Background** di **Inspector** lalu klik **Save version**.
-4. Buka **Render**, pilih **silent** pada **Generated audio**, lalu klik **Start render**. Setelah status di **Queue** berubah menjadi **done**, klik **Save MP4**. Setelan awal menghasilkan video 1280 × 720 pada 30 fps.
+3. Studio terbuka di peramban. Pilih satu cerita di **Template cerita**, atau tulis ceritamu sendiri, lalu klik **Jadikan video**.
+4. Ubah klip kalau perlu, lalu klik **Ekspor MP4** dan **Mulai ekspor**. Setelah selesai, klik **Unduh MP4**. Rasio 9:16 menghasilkan video 1080 × 1920.
 
-Jika muncul **Setup required**, buka panel itu untuk melihat alat yang belum terdeteksi. Jika masih tersendat, [laporkan langkah terakhir yang berhasil](https://github.com/ARN023/taranoxa/issues/new?template=idea.md). Cukup gunakan contoh Meridian dan tulis versi OS serta alat yang relevan.
+Jika masih tersendat, [laporkan langkah terakhir yang berhasil](https://github.com/ARN023/taranoxa/issues/new?template=idea.md). Cukup gunakan salah satu template dan tulis versi OS serta alat yang relevan.
+
+## Studio klasik
+
+Klik **Studio klasik** di kanan atas untuk memakai Workshop lama. Panduan di bawah ini memakai studio tersebut. Contoh render pertamanya ada di [panduan Workbench](workbench.md#a-first-render-in-studio-klasik).
 
 ## Dokumenter AI untuk topik baru
 

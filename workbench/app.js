@@ -299,8 +299,10 @@ function drawRight() {
     const input = f => f.type === 'text' ? '<textarea rows="3" data-field="' + f.i + '">' + esc(f.value) + '</textarea>'
       : '<input type="' + f.type + '" data-field="' + f.i + '" value="' + esc(f.value) + '"' + (f.type === 'number' ? ' min="' + f.min + '" max="' + f.max + '" step="' + f.step + '"' : '') + '>';
     const duration = fields.find(f => f.label === 'Duration (s)');
+    const big = clip.made && S.kit.styles.find(s => s.id === clip.made.style)?.big, line = big ? graph.layers.flatMap(l => l.nodes ?? []).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' ') : '';
     body = '<label class="field"><span>Judul klip</span><input type="text" id="caption" maxlength="64" value="' + esc(clip.caption) + '"></label>' +
-      fields.filter(f => f.label === 'Text').map(f => '<label class="field"><span>Teks di layar</span>' + input(f) + '</label>').join('') +
+      // Large words are many small texts. They are edited as the one line they make.
+      (big ? line && '<label class="field"><span>Teks di layar</span><textarea rows="3" id="line" maxlength="240">' + esc(line) + '</textarea></label>' : fields.filter(f => f.label === 'Text').map(f => '<label class="field"><span>Teks di layar</span>' + input(f) + '</label>').join('')) +
       (duration ? '<label class="field"><span>Durasi adegan (detik)</span>' + input(duration) + '</label>' : '') +
       '<p class="muted">Terpakai ' + (clip.in / 30).toFixed(1) + '–' + (clip.out / 30).toFixed(1) + ' dtk dari ' + clip.frames / 30 + ' dtk. Seret tepi klip untuk memangkas.</p>' +
       (S.selected ? '<label class="field"><span>Transisi dari klip sebelumnya</span><select id="via">' + ['', ...new Set(S.kit.joins.flatMap(j => j.group ?? []))].map(g => { const list = S.kit.joins.filter(j => (j.group ?? '') === g).map(j => '<option value="' + j.id + '"' + (j.id === joinOf(clip) ? ' selected' : '') + '>' + esc(j.name) + '</option>').join(''); return g ? '<optgroup label="' + esc(g) + '">' + list + '</optgroup>' : list; }).join('') + '</select></label>' : '') +
@@ -780,6 +782,7 @@ document.addEventListener('change', event => {
   }
   else if (t.dataset.field !== undefined) field(Number(t.dataset.field), t.value);
   else if (t.id === 'format') S.format = t.value;
+  else if (t.id === 'line') { if (t.value.trim()) restage({text: t.value.trim().replace(/\s+/g, ' ')}); }
   else if (t.id === 'caption') edit(list => { list[S.selected].caption = t.value; });
   else if (t.id === 'via') setJoin(S.selected, t.value);
   else if (t.dataset.lens !== undefined || t.id === 'smooth') {

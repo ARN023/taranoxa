@@ -187,6 +187,17 @@ test('projects keep their cast, scenes can be restaged and characters reused', a
     assert.equal(moved.clips[0].ref, styled.clips[0].ref);
     assert.deepEqual([moved.clips[1].made.place, moved.clips[1].made.time, moved.clips[1].made.shot, moved.clips[1].made.actors[0].action], ['beach', 'malam', 'low', 'dance']);
 
+    // Large words are edited as one line, one clip at a time.
+    await call('restage', {pid, rev: moved.rev, set: {style: 'kota'}});
+    const town = await call('clips', {pid}), said = item => item.scene.graph.layers.flatMap(l => l.nodes ?? []).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' ');
+    await assert.rejects(call('restage', {pid, rev: town.rev, set: {text: 'Untuk semua klip.'}}));
+    await assert.rejects(call('restage', {pid, rev: town.rev, index: 1, set: {text: '<b>'}}));
+    await call('restage', {pid, rev: town.rev, index: 1, set: {text: 'Kalimat ini sudah diganti semuanya.'}});
+    const retold = await call('clips', {pid});
+    assert.equal(said(await call('scene', {pid, ref: retold.clips[1].ref})), 'Kalimat ini sudah diganti semuanya.');
+    assert.equal(retold.clips[0].ref, town.clips[0].ref); assert.equal(retold.clips[1].made.place, 'beach');
+    moved.rev = retold.rev;
+
     // Restoring the old list brings back how it was staged too.
     await call('compose', {pid, rev: moved.rev, clips: plain(first.clips)});
     assert.equal((await call('clips', {pid})).clips[1].made.place, 'house');

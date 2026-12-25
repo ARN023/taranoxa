@@ -9,7 +9,7 @@
 - Film stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
 - Give characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, and lighting and colour that follow the feeling.
 - Add the Sinematik 2.5D style with scientific lettering, a series identity and a closing card. Space subjects in Kosmik and the 3D styles are repainted.
-- Add the Di kota ini style, format and town, with six original stories built on one strange rule, a locked camera and large words that light up.
+- Add the Di kota ini style, format and town, with six original stories built on one strange rule, a locked camera and large words that light up. The words of a clip are edited as one line.
 
 ### Transitions
 
