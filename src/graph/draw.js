@@ -3,6 +3,7 @@ import {drawWorld} from './three.js';
 import {sampleGraph} from './sample.js';
 import {loadModel} from './load-model.js';
 import {drawMatte} from './matte/render.js';
+import {aim} from './journey.js';
 import {drawRelief} from './matte/relief.js';
 
 const resources=new Map();
@@ -27,13 +28,14 @@ export function createGraphRenderer(overrides=new Map()) {
     if (!renderers.has(key)||typeof draw!=='function') throw new Error('Invalid renderer');
     renderers.set(key,draw);
   }
-  return function draw(canvas,scene,frame) {
+  // part draws only the picture, or only the lettering on a clear sheet.
+  return function draw(canvas,scene,frame,{lens,part,given}={}) {
     const ctx=canvas.getContext('2d');
     ctx.reset();
-    ctx.fillStyle=scene.graph.background;
-    ctx.fillRect(0,0,canvas.width,canvas.height);
-    const layers=sampleGraph(scene,frame);
+    if(part!=='lettering'){ctx.fillStyle=scene.graph.background;ctx.fillRect(0,0,canvas.width,canvas.height)}
+    const layers=(given??sampleGraph(scene,frame)).map(layer=>layer.overlay?layer:aim(layer,lens));
     for (const [index,layer] of layers.entries()) {
+      if(part&&(part==='lettering')!==!!layer.overlay)continue;
       const paint=renderers.get(layer.space);
       // Light falls on a drawing first. Then it is blocked or defocused, then blended.
       const lit=layer.shade?(target,...args)=>model(target,layer.shade,sheet=>paint(sheet,...args)):layer.relief?(target,...args)=>drawRelief(target,layer.relief,sheet=>paint(sheet,...args)):paint;
@@ -48,13 +50,15 @@ export function createGraphRenderer(overrides=new Map()) {
       target.globalCompositeOperation='lighter';
       target.globalAlpha=.5;
       for(const sign of [-1,1]){
-        const sample=sampleGraph(scene,frame,30,sign*shutter/1440)[index];
+        const sample=aim(sampleGraph(scene,frame,30,sign*shutter/1440)[index],lens);
         render(mix,sample,resources);
       }
       ctx.drawImage(mix,0,0);
     }
   };
 }
+
+export const hasOverlay=scene=>!!scene.graph?.layers.some(l=>l.overlay);
 
 // Draw at full size, then keep one sample per block. Point sampling leaves hard
 // edges, and the block grid is tied to plane units so every output size matches.

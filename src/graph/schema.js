@@ -47,6 +47,7 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
   layerBlur:'optional number or expression 0..40 on a layer. Softens that layer by this many plane units, for depth or a focus pull',
   layerShade:'optional {side -1|1, size, light, shadow, strength, hard}. Models the drawn silhouette with a lit rim and a soft shadow side',
   layerMix:'optional blend mode for a whole layer: '+mixes.join(', '),
+  layerOverlay:'optional true on a 2D layer. Lettering that stays with the frame while a transition moves the camera',
   layerRelief:'optional {depth, side -1|1, key, rim, shadow, gloss, cast} on a 2D layer. Raises the drawing from its own outline, lights it and lets it cast a shadow',
   matte:{about:'space matte paints subjects per pixel. view moves the camera through depth, grade develops the picture. Fields take numbers or expressions',
     plates:Object.fromEntries(Object.entries(plates).map(([k,p])=>[k,p.about])),fields:Object.fromEntries(Object.entries(plates).map(([k,p])=>[k,Object.keys(p.fields).join(' ')])),
@@ -347,7 +348,8 @@ export function validateGraph(input) {
       expect(nodes<=1000,'expanded node budget');
       continue;
     }
-    object(layer,layer.space==='3d'?['space','camera','nodes','pixel','blur','shade','mix']:['space','nodes','pixel','blur','shade','mix','relief'],'layer');
+    object(layer,layer.space==='3d'?['space','camera','nodes','pixel','blur','shade','mix']:['space','nodes','pixel','blur','shade','mix','relief','overlay'],'layer');
+    if (layer.overlay!==undefined) expect(layer.space==='2d'&&layer.overlay===true,'overlay');
     expect(['2d','3d'].includes(layer.space),'coordinate space');
     if (layer.relief!==undefined) {
       const {relief}=layer;
@@ -441,6 +443,7 @@ export function describeGraph(scene) {
     caps.add(layer.space);
     if (layer.space==='matte') {for (const node of layer.nodes) caps.add('plate-'+node.type);continue}
     if (layer.relief) caps.add('relief');
+    if (layer.overlay) caps.add('overlay');
     if (layer.pixel) caps.add('pixel');
     if (layer.blur) caps.add('blur');
     if (layer.shade||layer.mix) caps.add('grading');

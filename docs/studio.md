@@ -53,6 +53,10 @@ Feelings are read apart from actions, so *Budi berjalan sedih* is a slow walk wi
 
 **Kamera** changes the shot size, the camera move and which side of the place is in view. **Klip → Transisi** chooses how a shot begins. Named transitions keep both shots moving, so narrated clips carry half a second of spare picture on each side. Trimming past it is allowed.
 
+Thirteen transitions are camera moves: a push that never stops, a small slide, moving in or out, turning left or right, tilting up or down, circling, shifting focus, diving into a subject, coming back out through the lens, and dimming to the closing card. The first shot speeds up and the second one slows down at the same pace, so both read as one move. In Sinematik 2.5D the camera moves inside the painting. When two shots show the same subject, it travels from one framing to the next without a dissolve. In other styles the finished picture moves, and its reflection fills the edges.
+
+The header, captions and labels stay still during a transition. The old line fades before the new one appears.
+
 Light, colour and air follow the feeling as well. Flat styles with soft light get a lit side and a shadow side. Styles with a fixed palette, such as Manga and Konsol hijau, keep it.
 
 ## Sound

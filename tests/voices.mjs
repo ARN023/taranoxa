@@ -86,6 +86,8 @@ try {
 
   // A short export carries the voice.
   while (await page.locator('[data-clip]').count() > 2) { await page.locator('[data-clip]').last().click(); await act('[data-act="remove"]'); }
+  // Lit styles need a graphics card to export quickly. Their pictures have tests of their own.
+  await act('nav [data-arg="cast"]'); await act('[data-act="restyleAll"][data-arg="stickman"]');
   await act('[data-act="export"]'); await act('[data-act="render"]');
   await page.locator('[data-act="download"]').waitFor({timeout: 240000});
   const folder = join(root, (await readdir(root)).find(async () => true) ?? ''), found = (await readdir(root, {recursive: true})).filter(f => /film-.*\.mp4$/.test(f));

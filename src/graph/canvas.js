@@ -130,5 +130,15 @@ export function drawPlane(canvas,layer,resources) {
   ctx.save();
   ctx.translate((canvas.width-1280*scale)/2,(canvas.height-720*scale)/2);
   ctx.scale(scale,scale);
-  try{paint(ctx,layer.nodes,resources)}finally{ctx.restore()}
+  const {lens}=layer;
+  try{
+    if(!lens){paint(ctx,layer.nodes,resources);return}
+    // Skies and washes cover the frame wherever the camera looks. All else moves.
+    const fixed=v=>v.type==='rect'&&v.x<=0&&v.y<=0&&v.x+(v.w??1)>=1280&&v.y+(v.h??1)>=720;
+    for(const v of layer.nodes){
+      ctx.save();
+      if(!fixed(v)){ctx.translate(640,360);ctx.rotate(lens.roll);ctx.scale(lens.zoom,lens.zoom);ctx.translate(-640-lens.x,-360-lens.y)}
+      paint(ctx,[v],resources);ctx.restore();
+    }
+  }finally{ctx.restore()}
 }

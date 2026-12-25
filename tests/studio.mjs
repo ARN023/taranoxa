@@ -8,6 +8,7 @@ import {chromium} from 'playwright-core';
 import {browserPath, canvasFlags} from '../tools/canvas-render.mjs';
 import {characters} from '../workbench/cast.mjs';
 import {startWorkbench} from '../workbench/server.mjs';
+import {transitions} from '../src/scene/transition.js';
 
 const shots = process.argv[2] ? resolve(process.argv[2]) : null;
 if (shots) await mkdir(shots, {recursive: true});
@@ -103,11 +104,11 @@ try {
   assert.equal(await page.locator('#via').inputValue(), 'whip');
 
   // Every transition starts on the outgoing picture and ends on the incoming one.
-  const ends = await page.evaluate(() => {
+  const ends = await page.evaluate(ids => {
     const make = color => { const c = document.createElement('canvas'); c.width = 90; c.height = 160; const g = c.getContext('2d'); g.fillStyle = color; g.fillRect(0, 0, 90, 160); return c; };
     const at = (via, p) => { const c = make('#ff0000'); window.Taranoxa.mixFrame(c, make('#0000ff'), p, via); const [r,, b] = c.getContext('2d').getImageData(45, 70, 1, 1).data; return [r, b]; };
-    return ['blend', 'focus', 'light', 'pass', 'ink', 'whip', 'rise', 'zoom', 'slide', 'wipe', 'iris', 'flash', 'black', 'glitch', undefined].map(via => [via, at(via, .0004), at(via, .9996)]);
-  });
+    return [...ids, undefined].map(via => [via, at(via, .0004), at(via, .9996)]);
+  }, transitions);
   for (const [via, [r0, b0], [r1, b1]] of ends) assert(r0 > 200 && b0 < 60 && b1 > 200 && r1 < 60, via + ' ' + [r0, b0, r1, b1]);
 
   // Text and duration go through the ordinary inspector fields.
@@ -159,6 +160,8 @@ try {
     await clips().nth(n - 1).locator('span').click();
     await act('[data-act="remove"]');
   }
+  // Lit styles need a graphics card to export quickly. Their pictures have tests of their own.
+  await act('nav [data-arg="cast"]'); await act('[data-act="restyleAll"][data-arg="stickman"]');
   // One second each keeps the full-size render quick.
   for (const i of [0, 1]) {
     await clips().nth(i).locator('span').click();

@@ -180,13 +180,17 @@ export async function soundtrack(clips, {hz = 48000, music = true, ambience = tr
       const m = made(c), at = second(c.start), length = second(c.length), text = (c.text ?? '').toLowerCase(), actor = m.actors?.[0], place = placeOf(c), pace = paceOf(moodOf(c)), near = {close: .7, eyes: .4, wide: .5, high: .6, insert: .3}[m.shot] ?? 1;
       if (c.dissolve && n) {
         const half = c.dissolve / 30, join = at - half;
-        if (['whip', 'rise', 'pass', 'slide'].includes(c.via)) whoosh(join - .06, half * 2 + .16, .85, 260, c.via === 'pass' ? 900 : 2300);
-        if (c.via === 'zoom') { whoosh(join - .1, half * 2 + .2, .8, 180, 3000); thump(at, .3); }
+        const side = {whip: .5, sweep: -.5}[c.via] ?? 0;
+        if (['whip', 'sweep', 'pass', 'slide'].includes(c.via)) whoosh(join - .06, half * 2 + .2, .46, 220, c.via === 'pass' ? 800 : 1500, side);
+        if (['rise', 'descend', 'orbit'].includes(c.via)) whoosh(join - .06, half * 2 + .24, .34, 180, 1100);
+        if (['zoom', 'pull'].includes(c.via)) whoosh(join - .1, half * 2 + .24, .42, 140, 1500);
+        if (['dive', 'emerge'].includes(c.via)) { whoosh(join - .12, half * 2 + .4, .44, 110, 980); thump(at, .22, 42); }
+        if (c.via === 'fade') { thump(at - .1, .3, 36); for (const [i, f] of [880, 1318, 1760].entries()) chime(at - .2 + i * .16, .016, f); }
         if (c.via === 'light') for (const [i, f] of [1318, 1760, 2093, 2637].entries()) chime(join + i * .08, .022, f);
         if (['black', 'iris'].includes(c.via)) thump(join, .3, 40);
         if (c.via === 'flash') { thump(at, .6, 48); whoosh(at, .5, .4, 900, 5200); }
         if (c.via === 'glitch') for (let k = 0; k < 7; k++) play(join + k * .035, .025, .05, k % 2 ? .6 : -.6, .1, t => Math.sign(Math.sin(tau * (300 + hash(k + '' + n) % 2400) * t)) * .6);
-        if (c.via === 'ink' || c.via === 'focus') whoosh(join, half * 2 + .2, .28, 140, 620);
+        if (c.via === 'ink') whoosh(join, half * 2 + .2, .28, 140, 620);
       }
       // t is the clock the figures move to, so feet and fists land where they are drawn.
       const clock = ((m.start ?? 0) + (c.inset ?? 0)) / 30, beats = (speed, shift, make) => { const w = speed * pace; for (let k = Math.ceil((clock * w - shift) / Math.PI); ; k++) { const t = (k * Math.PI + shift) / w - clock; if (t > length - .02) break; if (t >= 0) make(at + t, k); } };

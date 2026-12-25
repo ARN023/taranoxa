@@ -120,4 +120,6 @@ These are illustrations. The continents are rough outlines, and textures, spots 
 
 A 2D layer accepts `relief` with `depth`, `side`, `key`, `rim`, `shadow`, and optional `gloss` and `cast`. It raises the drawing from its own outline, lights it and lets it cast a shadow.
 
-Matte and relief need WebGL 2 with float render targets. A frame repeats exactly on the same computer and browser. Another GPU may differ slightly.
+A 2D layer with `overlay: true` holds lettering that stays with the frame. Camera transitions move every other layer and change the lettering separately.
+
+Matte, relief and camera transitions need WebGL 2 with float render targets. A repeated frame looks the same, but a few colour values can differ by one level, because a graphics driver may replace a shader with a faster build while it runs. Another GPU may differ slightly more.

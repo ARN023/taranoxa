@@ -39,7 +39,8 @@ export function readClips(value) {
   for (const clip of value) {
     fields(clip, ['ref', 'in', 'out', 'dissolve', 'via', 'caption', 'purpose', 'notes'], 'clip');
     if (clip.via !== undefined && clip.via !== null && !transitions.includes(clip.via)) throw Error('Pilih transisi yang tersedia.');
-    const cut = {in: clip.in, out: clip.out, dissolve: clip.dissolve ?? 0, ...(clip.dissolve && clip.via ? {via: clip.via} : {})};
+    // A camera move may be longer than a plain dissolve, so one that lost its name is shortened.
+    const long = !clip.via && [13, 14, 15].includes(clip.dissolve), cut = {in: clip.in, out: clip.out, dissolve: long ? 12 : clip.dissolve ?? 0, ...(clip.dissolve && clip.via ? {via: clip.via} : {})};
     if (![cut.in, cut.out, cut.dissolve].every(Number.isInteger)) throw Error('Potongan klip tidak valid.');
     refs.push(clip.ref);
     shots.push({caption: note(clip.caption, 64), purpose: note(clip.purpose, 100), notes: note(clip.notes, 480), cut});

@@ -83,7 +83,7 @@ export function sourcesAt(plan, frame) {
     if(alpha===undefined)continue;
     const prev=plan.shots[s.index-1];
     return [prev,s].map(({index,scene,visual,start,in:from,out},j)=>({
-      index,scene,visual,frame:s.via?Math.min(scene.params.seconds*video.fps-1,Math.max(0,from+frame-start)):Math.min(out-1,Math.max(from,from+frame-start)),alpha:j?alpha:1,...j&&s.via?{via:s.via}:{}
+      index,scene,visual,frame:s.via?Math.min(scene.params.seconds*video.fps-1,Math.max(0,from+frame-start)):Math.min(out-1,Math.max(from,from+frame-start)),alpha:j?alpha:1,...j&&s.via?{via:s.via,span:2*s.dissolve}:{}
     }));
   }
   return plan.shots.filter(s => frame >= s.start && frame < s.end).map(s => {
@@ -94,5 +94,5 @@ export function sourcesAt(plan, frame) {
 }
 
 export function frameKey(renderer, sources) {
-  return sha256(JSON.stringify([renderer, sources.map(s => [s.visual, s.frame, s.alpha, ...(s.via ? [s.via] : [])])]));
+  return sha256(JSON.stringify([renderer, sources.map(s => [s.visual, s.frame, s.alpha, ...(s.via ? [s.via, s.span] : [])])]));
 }

@@ -402,7 +402,7 @@ function sources(frame) {
   for (let i = 1; i < clips.length; i++) {
     const c = clips[i], alpha = window.Taranoxa.dissolveAt(frame, c.start, c.dissolve);
     if (alpha === undefined) continue;
-    return [clips[i - 1], c].map((s, j) => ({clip: s, frame: Math.min(s.out - 1, Math.max(s.in, s.in + frame - s.start)), alpha: j ? alpha : 1, via: j && c.via || undefined}));
+    return [clips[i - 1], c].map((s, j) => ({clip: s, frame: Math.min(s.out - 1, Math.max(s.in, s.in + frame - s.start)), alpha: j ? alpha : 1, via: j && c.via || undefined, span: 2 * c.dissolve}));
   }
   const c = clips.find(c => frame >= c.start && frame < c.start + c.length);
   return c ? [{clip: c, frame: c.in + frame - c.start, alpha: 1}] : [];
@@ -413,12 +413,8 @@ function paint() {
   const draw = (surface, {clip, frame}) => window.Taranoxa.drawFrame(surface, S.quality === 'light' ? clip.item.light : clip.item.scene, frame, clip.item.image);
   const active = sources(S.frame);
   if (!active.length) { const g = canvas.getContext('2d'); g.reset(); g.fillStyle = '#07071a'; g.fillRect(0, 0, canvas.width, canvas.height); }
-  for (const [i, source] of active.entries()) {
-    if (!i) { draw(canvas, source); continue; }
-    scratch.width = canvas.width; scratch.height = canvas.height;
-    draw(scratch, source);
-    window.Taranoxa.mixFrame(canvas, scratch, source.alpha, source.via);
-  }
+  if (active.length === 1) draw(canvas, active[0]);
+  else if (active.length) window.Taranoxa.drawJoin(canvas, ...active.map(({clip, ...rest}) => ({...rest, scene: S.quality === 'light' ? clip.item.light : clip.item.scene, image: clip.item.image})));
   const clock = f => String(Math.floor(f / 1800)).padStart(2, '0') + ':' + String(Math.floor(f / 30) % 60).padStart(2, '0') + ':' + String(f % 30).padStart(2, '0');
   $('#time').innerHTML = '<b>' + clock(S.frame) + '</b> / ' + clock(S.total);
   $('#scrub').value = S.frame;

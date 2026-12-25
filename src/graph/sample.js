@@ -113,7 +113,7 @@ export function sampleGraph(scene,frame,fps=30,offset=0) {
     if(layer.space==='matte')return {space:'matte',time:global.t,view:settle(layer.view??{},viewFields),grade:settle(layer.grade??{},gradeFields),...layer.mix?{mix:layer.mix}:{},
       nodes:layer.nodes.map(node=>({type:node.type,...node.kind?{kind:node.kind}:{},...plates[node.type].colors,...Object.fromEntries(['color','accent','warm','glow'].filter(k=>node[k]).map(k=>[k,node[k]])),...settle(node,plates[node.type].fields)}))};
     const nodes=expand(layer.nodes,global,layer.space);
-    const blocks={...layer.pixel?{pixel:layer.pixel}:{},...layer.blur?{blur:Math.min(40,Math.max(0,evaluate(layer.blur,global)))}:{},...layer.shade?{shade:layer.shade}:{},...layer.relief?{relief:layer.relief}:{},...layer.mix?{mix:layer.mix}:{}};
+    const blocks={...layer.pixel?{pixel:layer.pixel}:{},...layer.blur?{blur:Math.min(40,Math.max(0,evaluate(layer.blur,global)))}:{},...layer.shade?{shade:layer.shade}:{},...layer.relief?{relief:layer.relief}:{},...layer.overlay?{overlay:true}:{},...layer.mix?{mix:layer.mix}:{}};
     if (layer.space==='2d') return {space:'2d',nodes,...blocks};
     const camera=numbers(layer.camera,global,{x:0,y:0,z:10,tx:0,ty:0,tz:0,fov:45,span:10},wild);
     within(camera.fov,1,175,'fov'); within(camera.span,0.01,1e4,'span');

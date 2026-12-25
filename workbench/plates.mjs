@@ -41,6 +41,7 @@ export const isBear = actor => !!lookOf(actor).grub;
 const scale = {wide: .62, full: .86, medium: 1.12, close: 1.75, eyes: 2.5, low: 1.05, high: .82, dutch: 1.2, ots: 1.1, back: .82, pov: .8, track: 1, insert: 1.14, stage: .9};
 const lens = {wide: .10, full: .18, medium: .34, close: .6, eyes: .8, insert: .3, low: .22, high: .16, dutch: .36, back: .14, track: .24};
 
+const settled = place => [...place].reduce((n, ch) => n * 31 + ch.charCodeAt(0) >>> 0, 7) % 997;
 function backdrop(place, c, {seed, side, time, shot}) {
   const night = time === 'malam', dusk = time === 'sore', dawn = time === 'pagi', sky = {type: 'cosmos', color: c.void, accent: c.cool, warm: c.warm, glow: c.glow, seed: seed % 23 + 1, z: 40, size: 360};
   switch (place) {
@@ -114,13 +115,16 @@ export function subtitle(part, {ratio, y, reveal = 1, opacity, width}) {
   return [rect(640 - width * .56, y - size - 6, width * 1.12, tall, '#060b10', {opacity: mul(.74, opacity), gradient: {line: [0, 0, width * 1.12, 0], stops: [[0, '#060b1000'], [.24, '#060b10d8'], [.76, '#060b10d8'], [1, '#060b1000']]}}),
     {type: 'text', text: part, x: 640, y, size, weight: 600, align: 'center', family: 'grotesk', color: paper, fit, lines: 4, reveal, opacity}];
 }
-export function closing({series = {}, from}) {
-  const name = (series.name || 'TARANOXA').toUpperCase(), rise = (a, b) => ({keys: [[Math.min(.9, from + a), 0], [Math.min(.99, from + b), 1]], ease: 'smooth'}), wide = Math.min(178, name.length * 21.5);
-  return [{type: 'circle', x: 640, y: 288, radius: 96, sy: .52, rz: -.32, color: 'none', stroke: grey, lineWidth: .7, opacity: mul(.34, rise(.05, .5))}, {type: 'circle', x: 726, y: 252, radius: 2, color: gold, opacity: rise(.2, .6)}, {type: 'circle', x: 552, y: 330, radius: 1.5, color: paper, opacity: rise(.25, .6)},
-    rect(598, 286.6, 84, 2.8, paper, {corner: 1.4, sx: rise(.06, .34), opacity: rise(.02, .12)}), rect(638.6, 288, 2.8, 62, paper, {corner: 1.4, opacity: rise(.14, .36)}),
-    {type: 'path', closed: true, color: gold, points: [[0, -15], [3.6, -3.6], [15, 0], [3.6, 3.6], [0, 15], [-3.6, 3.6], [-15, 0], [-3.6, -3.6]], x: 640, y: 288, rz: mul(.7, ['-', 1, rise(.02, .4)]), sx: rise(0, .22), sy: rise(0, .22)},
-    ...Array.from(name).map((letter, i, all) => text(letter, 640 + (i - (all.length - 1) / 2) * wide / all.length * 1.06, 402, 25, paper, {family: 'grotesk', weight: 700, align: 'center', opacity: rise(.22 + i * .018, .42 + i * .018)})),
-    ...(series.line ? [text(series.line.toUpperCase(), 640, 426, 8.6, gold, {align: 'center', opacity: rise(.42, .66)})] : [])];
+export function closing({series = {}, at}) {
+  // Frames count from the cut. Joins show a little before it, and the star is born there.
+  const name = (series.name || 'TARANOXA').toUpperCase(), rise = (a, b, low = 0, high = 1) => ({keys: [[Math.min(.98, at(a)), low], [Math.min(.99, Math.max(at(b), at(a) + .01)), high]], ease: 'smooth'}), wide = Math.min(178, name.length * 21.5);
+  return [{type: 'circle', x: 640, y: 288, radius: 96, sy: .52, rz: add(-.36, mul(.06, rise(-6, 70))), color: 'none', stroke: grey, lineWidth: .7, opacity: mul(.34, rise(6, 44))}, {type: 'circle', x: 726, y: 252, radius: 2, color: gold, opacity: rise(20, 46)}, {type: 'circle', x: 552, y: 330, radius: 1.5, color: paper, opacity: rise(24, 50)},
+    {type: 'circle', x: 652, y: 318, radius: 250, sy: 1.25, color: '#2a6f8e', glow: true, opacity: mul(.30, rise(-15, 14))}, {type: 'circle', x: 640, y: 288, radius: 58, color: gold, glow: true, opacity: mul(.22, rise(-14, 12))},
+    rect(598, 286.6, 84, 2.8, paper, {corner: 1.4, x: add(640, mul(-42, rise(-6, 16))), sx: add(.001, rise(-6, 16)), opacity: rise(-8, 2)}), rect(638.6, 288, 2.8, 62, paper, {corner: 1.4, sy: add(.001, rise(-4, 16)), opacity: rise(-6, 2)}),
+    {type: 'path', closed: true, color: gold, points: [[0, -15], [3.6, -3.6], [15, 0], [3.6, 3.6], [0, 15], [-3.6, 3.6], [-15, 0], [-3.6, -3.6]], x: 640, y: 288, rz: mul(.5, ['-', 1, rise(-14, 14)]), sx: rise(-14, 6), sy: rise(-14, 6), opacity: rise(-14, -2)},
+    // The name draws together as it appears.
+    ...Array.from(name).map((letter, i, all) => { const x = (i - (all.length - 1) / 2) * wide / all.length * 1.06; return text(letter, add(640, mul(x, rise(-8, 30, 1.14, 1))), 402, 25, paper, {family: 'grotesk', weight: 700, align: 'center', opacity: rise(-7 + Math.abs(i - (all.length - 1) / 2) * 1.1, 10 + Math.abs(i - (all.length - 1) / 2) * 1.1)}); }),
+    ...(series.line ? [text(series.line.toUpperCase(), 640, 426, 8.6, gold, {align: 'center', track: .8, opacity: rise(6, 26)})] : [])];
 }
 
 const mood_ = {sad: {exposure: .84, warmth: -.35, saturation: .82}, scared: {exposure: .72, warmth: -.45, saturation: .78, vignette: .55}, tired: {exposure: .86, saturation: .82}, worried: {exposure: .88, warmth: -.2}, happy: {exposure: 1.1, warmth: .18}, love: {exposure: 1.05, warmth: .3}, proud: {exposure: 1.1, warmth: .22}, determined: {exposure: 1, warmth: .12}, angry: {exposure: .92, warmth: .35, contrast: 1.14}, shocked: {exposure: 1.12, contrast: 1.14}};
@@ -130,7 +134,7 @@ export const gradeFor = (mood, heat) => { const m = mood_[mood] ?? {}; return {b
 export function painting({place, look, time, shot, move, angle, actors, topic, seen, seed, mood, heat, ratio, year, drawn = false}) {
   const c = palettes[look] ?? palettes.jade, side = angle % 2 ? -1 : 1, bears = topic || drawn ? [] : actors.filter(isBear), people = topic ? [] : actors.filter(a => drawn || !isBear(a)), home = topic ? painted.has(place) && !(micro.has(subjects[topic]?.({side, turn: 0})[0].type) && ['space', 'orbit'].includes(place)) ? place : homes[topic] ?? 'space' : place;
   // A specimen fills its own frame, so the bench gives way to clear water.
-  const set = topic && home === 'lab' && topic !== 'dish' ? 'water' : home, M = motion(move, shot, seen), k = (scale[shot] ?? 1) * {'9:16': 1, '1:1': 1.12, '16:9': 1.22}[ratio], {back, front} = backdrop(set, c, {seed, side, time, shot});
+  const set = topic && home === 'lab' && topic !== 'dish' ? 'water' : home, M = motion(move, shot, seen), k = (scale[shot] ?? 1) * {'9:16': 1, '1:1': 1.12, '16:9': 1.22}[ratio], {back, front} = backdrop(set, c, {seed: settled(set), side, time, shot});
   const list = topic ? subjects[topic]({side, turn: angle}) : bears.map((a, i) => ({...animal(a, {side, shot, angle, single: bears.length < 2 && !people.length}), ...(bears.length > 1 ? {x: (i ? 92 : -92) * side} : people.length ? {x: -84 * side} : {})}));
   if (topic === 'drop' && actors.some(isBear)) list.push({type: 'bear', at: 58, y: 8, rz: mul(.1, sin(mul('t', .8))), yaw: +facing(.4, side).toFixed(3), pitch: .2, walk: mul(2.4, 't'), dry: ['-', 1, 'dry'], sun: -.62 * side});
   if (year && set === 'orbit') list.push({type: 'probe', at: 92, x: 62 * side, y: -22, yaw: add(.5 * side, mul(.05, 't')), pitch: .26, sun: -.7 * side});

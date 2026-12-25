@@ -1,6 +1,8 @@
 // Ways to pass from one shot to the next. p runs from 0 to 1 across the join.
 // Every result depends only on the two images and p, so frames stay repeatable.
-export const transitions = ['blend', 'focus', 'light', 'pass', 'ink', 'whip', 'rise', 'zoom', 'slide', 'wipe', 'iris', 'flash', 'black', 'glitch'];
+export const transitions = ['blend', 'glide', 'zoom', 'pull', 'whip', 'sweep', 'rise', 'descend', 'orbit', 'focus', 'dive', 'emerge', 'fade', 'light', 'pass', 'ink', 'slide', 'wipe', 'iris', 'flash', 'black', 'glitch'];
+// Without a scene to move through, these come closest.
+const plain = {glide: 'blend', pull: 'blend', sweep: 'whip', descend: 'rise', orbit: 'whip', dive: 'zoom', emerge: 'blend', fade: 'black'};
 
 const sheets = new WeakMap();
 function sheet(canvas, index, width = canvas.width, height = canvas.height) {
@@ -19,7 +21,7 @@ const smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
 const rush = x => x < .5 ? 16 * x ** 5 : 1 - (-2 * x + 2) ** 5 / 2;
 const pace = x => x < .5 ? 80 * x ** 4 : 80 * (1 - x) ** 4;
 // Joins arrive already eased. Undo that so each kind can keep its own timing.
-const steady = p => .5 - Math.sin(Math.asin(1 - 2 * clamp(p)) / 3);
+export const steady = p => .5 - Math.sin(Math.asin(1 - 2 * clamp(p)) / 3);
 
 // canvas already holds the outgoing image. incoming is the next shot at full size.
 export function mixFrame(canvas, incoming, p, via) {
@@ -39,7 +41,7 @@ export function mixFrame(canvas, incoming, p, via) {
   const cover = (color, amount) => { g.globalAlpha = clamp(amount); g.fillStyle = color; g.fillRect(0, 0, w, h); };
   // Keep only the part of the incoming picture that the painted mask allows.
   const masked = paint => { const [cut, c] = sheet(canvas, 1); paint(c); c.filter = 'none'; c.globalAlpha = 1; c.globalCompositeOperation = 'source-in'; c.drawImage(incoming, 0, 0); g.globalAlpha = 1; g.drawImage(cut, 0, 0); };
-  switch (via) {
+  switch (via = plain[via] ?? via) {
     case 'blend': {
       // Both pictures keep drifting in, so the dissolve feels like one movement.
       const e = smooth(u);

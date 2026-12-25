@@ -1,6 +1,16 @@
 import {drawFrame as drawGears} from './gears.js';
 import {drawTriangle} from './triangle.js';
 export {mixFrame} from './transition.js';
+import {mixFrame as mix} from './transition.js';
+// Cards have no camera of their own, so their joins only mix pictures.
+let other;
+export function drawJoin(canvas,before,after){
+  other??=canvas.cloneNode();
+  if(other.width!==canvas.width)other.width=canvas.width;
+  if(other.height!==canvas.height)other.height=canvas.height;
+  drawFrame(canvas,before.scene,before.frame,before.image);other.getContext('2d').reset();drawFrame(other,after.scene,after.frame,after.image);
+  mix(canvas,other,after.alpha,after.via);
+}
 
 import {video} from './spec.js';
 

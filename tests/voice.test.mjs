@@ -3,6 +3,7 @@ import {mkdtemp, readdir, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import test from 'node:test';
+import {spawnSync} from 'node:child_process';
 import {catalog} from '../workbench/catalog.mjs';
 import {brief, lines, outline, perform, readable, review, tones} from '../workbench/delivery.mjs';
 import {clauses, storyboard} from '../workbench/narration.mjs';
@@ -104,7 +105,9 @@ test('the narrator is heard whole, above a bed that makes room', async () => {
   assert.deepEqual(spoken(trimmed), [{at: 0, from: 10, length: clips[0].length - 10}]);
 });
 
-test('the key stays inside, one approval buys one request, and failures do not leak', async () => {
+// Reading a recording needs FFmpeg. Everything else here runs without it.
+const skip = spawnSync(process.env.TARANOXA_FFMPEG || 'ffmpeg', ['-version'], {windowsHide: true}).status === 0 ? false : 'FFmpeg is not installed';
+test('the key stays inside, one approval buys one request, and failures do not leak', {skip}, async () => {
   const service = double(key), voice = voiceStudio({request: service.request});
   assert.equal(voice.status().connected, false);
   await assert.rejects(voice.connect('short'), /tidak lengkap/);
@@ -138,7 +141,7 @@ test('the key stays inside, one approval buys one request, and failures do not l
   }
 });
 
-test('recordings are kept, reused, matched again and protected while in use', async () => {
+test('recordings are kept, reused, matched again and protected while in use', {skip}, async () => {
   const root = await mkdtemp(join(tmpdir(), 'taranoxa-takes-')), service = double(key, {alignment: () => ({characters: ['x']})}), app = catalog(root, async () => ({}), () => {}, () => ({}), {request: service.request});
   try {
     const draft = async script => (await app.action({op: 'takeDraft', script, label: 'suara saya'})).id;

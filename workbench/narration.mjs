@@ -388,7 +388,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   const {color, accent = c.accent, family, shade} = style.words;
   // Outlined words sit on the picture itself. Two shots may share one breath of speech.
   const veil = (keys) => rect(0, 0, 1280, 720, '#04040a', {opacity: {keys, ease: 'smooth'}});
-  const words = {space: '2d', nodes: [...(silent ? [] : [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
+  const words = {space: '2d', overlay: true, nodes: [...(silent ? [] : [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
     align: 'center', color, fit: layout.width, lines: 4, accent, stroke: shade, lineWidth: 9, ...(family ? {family} : {}), ...(highlight ? {highlight} : {}),
     opacity: {keys: [[Math.min(.99, at(frames - 1)), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}, reveal: timed ? heard() : fade(at(hook ? 9 : 1), Math.max(at(hook ? 9 : 1) + .02, at(spoken + (hook ? 8 : 0))))}]),
     // The film opens out of darkness and leaves the same way.
@@ -401,14 +401,14 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     const flat = {ratio, look, style, weather, move, angle, seen: win, from: start / 30, cues: clock, mood, heat, fresh, silent: silent || !!said, seconds, seed, base: bindings, framing};
     const cast = drawn?.people.length ? filmed({figure}, {...flat, actors: drawn.people, place: 'plain', time, shot, topic: null}).scene.graph.layers.filter(l => l.relief).slice(-1) : [];
     const {scene} = matte ? {scene: {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', bindings: [...bindings, ...clock, ['beat', 't']], layers: [drawn.layer, ...cast]}}} : filmed({figure}, {...flat, actors: shot === 'insert' ? [] : actors, place, time, shot, topic: shot === 'insert' ? topic : null});
-    if (brand) { const {layer} = drawn; layer.nodes = layer.nodes.slice(0, 1).map(n => ({...n, density: .34, band: 0, stars: .55})); layer.grade.exposure = .8; }
+    if (brand) { const {layer} = drawn; layer.nodes = layer.nodes.slice(0, 1).map(n => ({...n, color: '#04080f', accent: '#1b5068', warm: '#173c52', glow: '#4d8ba3', density: .7, dust: .35, band: 0, stars: .5})); layer.grade.exposure = 1.05; layer.grade.warmth = 0; }
     const half = {'9:16': 172, '1:1': 320, '16:9': 580}[ratio], term = part.match(/\b(?:namanya adalah|dinamai|menamainya|dikenal sebagai|disebut|bernama)(?:\.\.\.)?\s+(?:sebagai\s+)?([^,.!?]{3,28})[.!?]$/i)?.[1], at_ = term && timed ? at(said[Math.max(0, many - term.split(/\s+/).length)]) : at(8);
-    const nodes = brand ? closing({series: series ?? undefined, from: at(2)}) : [
+    const nodes = brand ? closing({series: series ?? undefined, at}) : [
       ...(shot === 'insert' && drawn?.main && typeof drawn.main.y === 'number' ? callouts(drawn.main, label ? 1 : 2, {ink: '#f1ece0', quiet: '#cfc4a4', limit: half}) : []),
       ...lettering({ratio, series: series ?? undefined, kind: (shot === 'insert' || !actors.length) && kinds[topic] || (matte ? 'ILUSTRASI ARTISTIK' : 'ILUSTRASI'), from: at_, ...(label ? (([big, note]) => /^[\d<>~±+-]/.test(big) ? {figure: big, note} : {label: big, note, ...(term ? {title: term.toUpperCase()} : {})})(label.toUpperCase().split('|').map(x => x.trim())) : term ? {title: term.toUpperCase()} : topic === 'number' && figure ? {figure} : {}), lensed: drawn?.set === 'water' && !(shot === 'insert' && topic === 'cell'), ...(shot === 'insert' && topic === 'microscope' ? {bar: +(drawn.main.size * .436).toFixed(1)} : {})}),
       ...(silent ? [] : phrasesOf(part, timed ? said : Array.from({length: many}, (_, i) => Math.round(1 + spoken * i / many)), {ratio, end: frames + 3}).flatMap(p => { const a = at(Math.max(0, p.at - 2)), b = Math.min(1, Math.max(at(p.at + 2), a + .006)), c = Math.max(b + .002, at(p.to - 3)), d = Math.min(1, Math.max(at(p.to), c + .004)); return subtitle(p.text, {ratio, y: layout.caption, width: layout.width, opacity: {keys: [[a, 0], [b, 1], ...(c < 1 && d > c ? [[c, 1], [d, 0]] : [])], ease: 'smooth'}}); })
       )];
-    scene.graph.layers.push({space: '2d', nodes: [...nodes, ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]});
+    scene.graph.layers.push({space: '2d', overlay: true, nodes: [...nodes, ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]});
     if (start) scene.graph.startFrame = start;
     return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...framing}};
   }
@@ -505,11 +505,13 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   // Between two subjects the last one stays in view, seen from elsewhere.
   let held = null;
   const inView = (sentence, step) => { const topic = subject(sentence, step); if (!styleOf(style).matte || step.actors?.length || topic === 'number' || topic === 'brand') return topic; if (topic && hasPlate(topic)) return held = topic; return painted.has(step.place) && held ? held : topic; };
-  const list = shoot(parts, steps, seconds, {room, clocks, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
+  const list = shoot(parts, steps, seconds, {room, clocks, flowing: !!styleOf(style).matte, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
+  // A short shot shares its length between the join before it and the one after.
+  const fit = index => Math.min(joins.find(j => j.id === list[index].via).frames, ...[list[index - 1], list[index]].map(s => s ? Math.floor(s.frames / 2) : 0));
   const scenes = list.map(({text: caption, sentence, via, frames, topic, ...step}, index) => {
     // Spare picture on both sides keeps moving through a transition.
-    const length = Math.min(10, Math.ceil((frames + handle * 2) / 30)), inset = Math.min(handle, length * 30 - frames), {figure} = understand(parts[sentence]), join = joins.find(j => j.id === via);
-    return {caption, frames, inset, seconds: length, dissolve: join.frames, ...(join.frames && via !== 'dissolve' ? {via} : {}),
+    const length = Math.min(10, Math.ceil((frames + handle * 2) / 30)), inset = Math.min(handle, length * 30 - frames), {figure} = understand(parts[sentence]), dissolve = fit(index);
+    return {caption, frames, inset, seconds: length, dissolve, ...(dissolve && via !== 'dissolve' ? {via} : {}),
       ...compose(caption, {ratio, look, style, index: index ? from + index : from, seconds: length, seed: 101 + index, ...step, topic, ...(series ? {series} : {}), ...(figure ? {figure} : {}), frames, inset,
         ...(format === 'none' ? {} : {format, day: days[sentence]}), step: from + sentence + 1, steps: from + parts.length})};
   });
