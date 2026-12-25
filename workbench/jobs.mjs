@@ -26,7 +26,7 @@ function transcode(src,dst,frames,{height,fps,sound,volume,quality,surface},sign
 // Full-size films use a few cores at once, but leave room for the rest of the computer.
 const crew=()=>Math.max(1,Math.min(3,Math.floor(availableParallelism()/2.6),Math.floor(freemem()/1.1e9)));
 
-export function queue(register){
+export function queue(register,atelier){
   const jobs=new Map();
   let current;
   function pump(){
@@ -52,7 +52,7 @@ export function queue(register){
         return;
       }
       const {report}=await renderProject(dir,j.timeline,src,{signal,crf:{Draft:26,Balanced:18,Film:15}[data.quality],cacheMiB:768,
-        surface:data.surface,lanes:data.surface?crew():1,onProgress:({hit})=>{timer.refresh();j.framesDone++;if(hit)j.cached++}});
+        surface:data.surface,lanes:data.surface?crew():1,atelier,onProgress:({hit,preparing})=>{timer.refresh();if(preparing)return;j.framesDone++;if(hit)j.cached++}});
       signal.throwIfAborted();
       if(convert){
         j.state='encoding';

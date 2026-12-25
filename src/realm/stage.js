@@ -1,0 +1,65 @@
+// The stage draws one moment of a realm scene. It keeps a few places and people ready, so a
+// cut or a transition between two scenes does not build them again.
+import * as THREE from 'three';
+import {actor, lips, play} from './acts.js';
+import {S} from './body.js';
+import {Person, open} from './cast.js';
+import {grounds, lanes, local} from './grounds.js';
+import {builders} from './places.js';
+import {lens} from './post.js';
+import {moods, nameOf, rehearsal} from './spec.js';
+
+const {sin, cos, min, max} = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), skies = {}, places = new Map(), people = new Map(), acts = new Map(), lenses = new Map();
+let R, stage, camera, key, rim, fill;
+function begin() {
+  const canvas = document.createElement('canvas'); R = new THREE.WebGLRenderer({canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'}); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; stage = new THREE.Scene(); camera = new THREE.PerspectiveCamera(24, 1, .05, 200);
+  // Light for skin and metal comes from a painted sky, bright on the side of the dawn.
+  for (const back of [false, true]) { const dome = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=mix(vec3(.10,.085,.06),vec3(.42,.52,.62),smoothstep(-.25,.35,n.y));c=mix(c,vec3(.95,1.05,1.15),smoothstep(.35,.95,n.y));c+=vec3(2.8,1.8,1.0)*pow(max(0.,dot(n,normalize(vec3(.35,.38,${back ? '.85' : '-.85'})))),10.);c+=vec3(.7,.8,.95)*pow(max(0.,dot(n,normalize(vec3(.8,.5,.6)))),6.);gl_FragColor=vec4(c,1.);}`})); dome.add(ball); const maker = new THREE.PMREMGenerator(R); skies[back] = maker.fromScene(dome, .02).texture; maker.dispose(); }
+  const light = (color, size, bias) => { const l = new THREE.DirectionalLight(color); l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.radius = 3.1; l.shadow.bias = bias; l.shadow.normalBias = .004; stage.add(l, l.target); return l; }; key = light('#fff0dc', 4096, -.0003); rim = light('#ffb070', 3072, -.0006); fill = new THREE.HemisphereLight('#9fb6c6', '#5a5338'); stage.add(fill);
+}
+// The least recently used go first.
+const keep = (map, name, make, most, free) => { let v = map.get(name); if (v) map.delete(name); else v = make(); map.set(name, v); while (map.size > most) { const [old, gone] = map.entries().next().value; map.delete(old); free?.(gone); } return v; };
+const clear = root => root.traverse(o => { o.geometry?.dispose(); });
+function placeOf(name) { return keep(places, name, () => { const scene = new THREE.Scene(), info = builders[name](scene); info.root = new THREE.Group(); info.fog = scene.fog; info.root.add(...scene.children); return info; }, 3, p => clear(p.root)); }
+const both = {up: 'eyebrows-?-up', worry: 'eyebrows-?-inner-up', down: 'eyebrows-?-down', wide: 'eye-?-opened-up', shut: 'eye-?-closure', smile: 'mouth-corner-puller', open: 'mouth-open', press: 'mouth-compression', sad: 'mouth-depression'};
+const feel = (list, t) => { const out = {}; list.forEach(([at, mood], i) => { const from = i ? S(at, at + .35, t) : 1, next = list[i + 1], left = next ? 1 - S(next[0], next[0] + .35, t) : 1; if (from * left > 0) for (const [k, v] of Object.entries(moods[mood])) for (const s of both[k].includes('?') ? ['left', 'right'] : ['']) { const name = both[k].replace('?', s); out[name] = (out[name] ?? 0) + v * from * left; } }); return out; };
+const looks = {forest: {}, home: {key: [2.2, 2.0, 3.2], rim: [-2.5, 4.0, -5]}, gate: {key: [2.4, 1.9, 3.3], rim: [-2.6, 4.6, -5]}, market: {key: [2.2, 1.9, 3.5]}, shop: {key: [1.7, 1.2, 3.4], rim: [-2.4, 3.6, -3.4], env: .46, fill: 1.05, rimPower: 2.4}};
+
+function arrange(canvas, layer, resources) {
+  R ?? begin();
+  const {time: t, place, cast} = layer, W = placeOf(place), ground = grounds[place], fine = layer.draft ? 1 : canvas.width * canvas.height > 1.2e6 ? 1.2 : 1.35, w = Math.round(canvas.width * fine), h = Math.round(canvas.height * fine);
+  if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
+  const count = {}, crew = [];
+  for (const [i, a] of cast.entries()) {
+    const body = resources.get('body-' + a.who); if (!body) continue;
+    const slot = a.who + '#' + (count[a.who] = (count[a.who] ?? 0) + 1), P = keep(people, slot, () => new Person(body), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
+    const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[place])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i));
+    P.hold(a.prop); P.give(a.hold, a.glow); P.both = !a.prop; P.dye(a.dye); P.group.position.set(a.at[0], 0, a.at[1]); P.group.rotation.y = a.at[2];
+    const seed = a.seed ?? 0, blinks = a.blink ?? Array.from({length: Math.ceil(layer.seconds / 2) + 1}, (_, n) => .7 + seed * .43 + n * (2.3 + .17 * (seed % 5)) + .5 * sin(n * 5 + seed)), blink = max(0, ...blinks.map(b => { const d = t - b; return d < 0 ? 1 + d / .06 : 1 - d / .13; })), face = feel(a.mood ?? [[-10, 'calm']], t); for (const [k, v] of Object.entries(mouth.face(t))) face[k] = (face[k] ?? 0) * .5 + v;
+    P.show(pose, film, t * 30, face, min(1, blink));
+    // Eyes stay at one height while someone walks, so the camera does not bob.
+    const [x, z, turn] = a.at, u = pose.root.x, v = pose.root.z, wx = x + u * cos(turn) + v * sin(turn), wz = z - u * sin(turn) + v * cos(turn), tall = P.tall ??= P.body.tall - P.body.P1[P.body.id['upperleg01.L']].y + P.body.P1[P.body.id.head].y + .055; crew[i] = {P, eyes: V(wx * (a.walk ? .4 : 1) + (a.walk ? x * .6 : 0), ground(wx, wz) + tall - (a.who === 'elder' ? .05 : 0), wz)};
+  }
+  const cut = layer.camera.findLast(c => c.t <= t + 1e-6) ?? layer.camera[0], next = layer.camera[layer.camera.indexOf(cut) + 1]?.t ?? layer.seconds, along = min(1, max(0, (t - cut.t) / max(.5, next - cut.t))), base = crew[cut.of]?.eyes ?? V(), push = cut.push ?? [0, 0, 0], eye = V(...cut.eye).add(V(...push).multiplyScalar(along)).add(base), look = V(...cut.look).add(base);
+  const {zoom = 1, roll = 0} = layer.lens ?? {}; camera.fov = 2 * Math.atan(Math.tan(cut.fov * Math.PI / 360) / zoom) * 180 / Math.PI; camera.aspect = w / h; camera.position.copy(eye); camera.lookAt(look); if (roll) camera.rotateZ(roll); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
+  stage.add(W.root); for (const c of crew) if (c) stage.add(c.P.group); stage.fog = W.fog; W.time.value = t; if (W.hero) W.hero.value = crew.find(Boolean)?.eyes.z ?? 0; W.tick?.(t);
+  // The key light is tight around whoever is seen, so its shadows stay sharp.
+  const L = {...looks[place], ...layer.light}, middle = crew[cut.of] ? base.clone().add(V(0, -.75, 0)) : look.clone().setY(.9), kd = V(...(L.key ?? [-2, 1.6, 3.4])), rd = V(...(L.rim ?? [1.9, 4.6, -8])), wide = L.reach ?? 1.6, size = (l, box, near, far) => { Object.assign(l.shadow.camera, {left: -box, right: box, top: box, bottom: -box, near, far}); l.shadow.camera.updateProjectionMatrix(); };
+  key.position.copy(middle).add(kd); key.target.position.copy(middle); key.intensity = L.power ?? 3; size(key, wide, max(.3, kd.length() - (wide > 2 ? 5 : 1.55)), kd.length() + 8); rim.position.copy(middle).add(rd); rim.target.position.copy(middle); rim.intensity = L.rimPower ?? 4.2; size(rim, 4.6, .3, 40); fill.intensity = L.fill ?? .85; for (const l of [key, rim]) l.target.updateMatrixWorld(); stage.environment = skies[!!L.back]; stage.environmentIntensity = L.env ?? .40;
+  const view = keep(lenses, w + 'x' + h, () => lens(R, stage, camera, w, h), 2, v => v.free()), focus = Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
+  return {view, focus, blur: cut.soft ?? .5, time: t, W, people: crew.filter(Boolean).map(c => c.P)};
+}
+const strike = ({W, people}) => { stage.remove(W.root); for (const p of people) stage.remove(p.group); };
+export function drawRealm(canvas, layer, resources) {
+  const shot = arrange(canvas, layer, resources), {view, W, people: crew} = shot;
+  // Every new material is handed to the driver at once, so it can prepare them side by side.
+  view.draw({...shot, fresh: !W.ready || crew.some(p => !p.ready)}); W.ready = true; for (const p of crew) p.ready = true;
+  strike(shot);
+  const g = canvas.getContext('2d'); g.save(); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = 'high'; g.drawImage(R.domElement, 0, 0, canvas.width, canvas.height); g.restore();
+}
+// Prepares materials without holding up the page. The first picture then comes quickly.
+export async function warmRealm(canvas, layer, resources) {
+  const shot = arrange(canvas, layer, resources), {view, W, people: crew} = shot; if (W.ready && crew.every(p => p.ready)) { strike(shot); return; }
+  R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.setRenderTarget(view.target); const ready = R.compileAsync(stage, camera); R.setRenderTarget(null); strike(shot); await ready; W.ready = true; for (const p of crew) p.ready = true;
+}
+export {open as openRealm};

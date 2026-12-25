@@ -18,6 +18,7 @@ import {dependencies} from '../src/graph/schema.js';
 import {editor,change} from './editor.mjs';
 import * as Director from './directed.mjs';
 import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
+import {castRealm} from './realm.mjs';
 import {compose,inserts,readSeries,storyboard} from './narration.mjs';
 import {actions,characters,persona,places,readCast,times,weathers} from './cast.mjs';
 import {joins,moves,shots} from './shots.mjs';
@@ -69,7 +70,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
     CREATE TABLE IF NOT EXISTS staging (pid TEXT, ref TEXT, made TEXT NOT NULL, PRIMARY KEY(pid,ref));
     CREATE TABLE IF NOT EXISTS personas (id TEXT PRIMARY KEY, payload TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS library (pid TEXT, ref TEXT, title TEXT, thumb TEXT, PRIMARY KEY(pid,ref))`);
-  const jobs=queue(register);
+  const jobs=queue(register,join(root,'realm'));
   const takes=shelf(db,()=>folder(join(root,'Narasi'))),voice=voiceStudio({key:voiceKey,...(request?{request}:{})}),drafts=new Map();
   let checking=false,narration;
   const projects=()=>db.prepare('SELECT * FROM projects ORDER BY rowid DESC').all().map(({refs,...r})=>({...r,refs:JSON.parse(refs)}));
@@ -180,15 +181,17 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
       if(user)throw Error('Rekaman ini masih dipakai proyek “'+user.title+'”.');
       return takes.drop(q.id);
     }
-    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look,big})=>({id,name,about,look,...(big?{big}:{})})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,personas:personas(),
+    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look,big,picture})=>({id,name,about,look,...(big?{big}:{}),...(picture?{picture}:{})})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,personas:personas(),
       characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
     if(q.op==='castPreview'){
       // Small sample scenes that the page draws itself as pictures for its pickers.
       const {look}=styleOf(q.style);
       if(!Array.isArray(q.people)||q.people.length>48)throw Error('Terlalu banyak karakter.');
+      // The people of the realm are photographed once. Sewing seven of them for a menu would take too long.
+      if(styleOf(q.style).realm)return {pictures:q.people.map(entry=>'/press/realm/'+castRealm([persona(entry)])[0].who+'.jpg')};
       return {scenes:q.people.map(entry=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:q.style,look:q.look??look,place:'plain',shot:'stage',actors:[{...persona(entry),action:'idle'}]}).scene)};
     }
-    if(q.op==='stylePreview')return {scenes:styles.map(({id,look,home})=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:id,look,place:home??(id==='kosmik'?'space':'park'),shot:'stage',
+    if(q.op==='stylePreview')return {scenes:styles.filter(s=>!s.picture).map(({id,look,home})=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:id,look,place:home??(id==='kosmik'?'space':'park'),shot:'stage',
       actors:[{...persona('boy'),action:'wave'},{...persona('cat'),action:'cheer'}]}).scene)};
     if(q.op==='savePersona'){
       const saved=persona(q.persona),list=personas();

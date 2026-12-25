@@ -10,7 +10,9 @@ import {FrameCache} from '../src/scene/frame-cache.js';
 import {SceneLibrary} from '../src/scene/library.js';
 import {compileProject, frameKey, sourcesAt} from '../src/scene/project.js';
 import {video} from '../src/scene/spec.js';
-import {browserPath, canvasFlags, encode, installImage, installGraph, sampleFrame, withCanvas} from './canvas-render.mjs';
+import {nameOf, needsOf} from '../src/realm/spec.js';
+import {stamp, workshop} from '../src/realm/workshop.js';
+import {browserPath, canvasFlags, encode, installImage, installGraph, installRealm, sampleFrame, withCanvas} from './canvas-render.mjs';
 import {bundleCanvas} from './scene-bundle.mjs';
 
 const run = promisify(execFile);
@@ -72,7 +74,7 @@ async function quality(path, total, signal, sizeHint) {
     warnings: lowContrast.length ? ['Review low-contrast frames at full size'] : []};
 }
 
-async function produce(plan, project, target, {frame, full = false, signal, onProgress,cacheMiB,crf,surface,lanes=1}) {
+async function produce(plan, project, target, {frame, full = false, signal, onProgress,cacheMiB,crf,surface,lanes=1,atelier}) {
   const size=surface?{width:surface.width,height:surface.height}:{width:video.width,height:video.height};
   if(surface&&plan.shots.some(s=>!s.scene.graph))throw Error('Native format requires graph scenes');
   const started=performance.now();
@@ -85,13 +87,20 @@ async function produce(plan, project, target, {frame, full = false, signal, onPr
   const report = {...plan.summary, mode: preview ? 'preview' : 'render', range: [start, end],
     cache: {enabled: !full, hits: 0, drawn: 0, repairs: 0, skipped: 0},
     shots: plan.summary.shots.map(s => ({...s, soloDrawn: 0, soloHits: 0, overlapDrawn: 0, overlapHits: 0}))};
+  // Bodies and hanging cloth are sewn and rehearsed before the first frame.
+  const wanted=new Map(graphs.flatMap(s=>needsOf(s.scene)).map(need=>[nameOf(need),need])),realm=new Map();
+  if(wanted.size){
+    const shop=workshop(atelier??join(project,'..','realm'));
+    await Promise.all([...wanted].map(async([name,need])=>{realm.set(name,await shop.get(need,signal));onProgress?.({preparing:realm.size,of:wanted.size})}));
+  }
   await withCanvas(bundle, async (page, browser, open) => {
     report.browser = browser;
-    report.renderer = await rendererID(page, browser, bundle,graphs.some(s=>s.scene.graph.layers.some(l=>['3d','matte'].includes(l.space)||l.relief)),size);
+    report.renderer = await rendererID(page, browser, bundle,graphs.some(s=>s.scene.graph.layers.some(l=>['3d','matte','realm'].includes(l.space)||l.relief)),size);
+    if (realm.size) report.renderer = sha256(report.renderer + stamp);
     const cache = full ? null : new FrameCache(project,cacheMiB);
     const resources=new Map([...plan.assets].map(([hash,{bytes}])=>[hash,bytes]));
     const pages=[page];
-    while (!preview && pages.length<lanes) pages.push(await open());
+    while (!preview && pages.length<(realm.size?Math.min(lanes,2):lanes)) pages.push(await open());
     const crew=pages.map(page=>({page,loaded:new Set(),installed:new Set(),graphAssets:new Set(),busy:Promise.resolve()}));
     async function draw(i,{page,loaded,installed,graphAssets}) {
       signal?.throwIfAborted();
@@ -105,6 +114,7 @@ async function produce(plan, project, target, {frame, full = false, signal, onPr
         for (const {scene,visual} of sources) {
           if (scene.graph && !installed.has(visual)) {
             await installGraph(page,scene,visual,resources,graphAssets);
+            for (const name of needsOf(scene).map(nameOf)) if (!graphAssets.has(name)) { await installRealm(page,name,realm.get(name)); graphAssets.add(name); }
             installed.add(visual);
           }
           if (scene.asset && !loaded.has(scene.asset)) {

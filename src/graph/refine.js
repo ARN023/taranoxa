@@ -10,7 +10,7 @@ function measure({frames,subject}){
   const canvas=document.querySelector('canvas'),ctx=canvas.getContext('2d',{willReadFrequently:true});
   const {width:w,height:h}=canvas;
   const original=window.sceneGraphs.get('probe'),hidden=structuredClone(original);
-  hidden.graph.layers.flatMap(l=>l.nodes).find(n=>n.id===subject).opacity=0;
+  hidden.graph.layers.flatMap(l=>l.nodes??[]).find(n=>n.id===subject).opacity=0;
   function draw(scene,frame){
     ctx.reset();
     window.Taranoxa.drawFrame(canvas,scene,frame);
@@ -57,7 +57,7 @@ export function improves(before,after){
 }
 export async function refineShot(req,current,assets,hints){
   const {scene}=current,subject=identifier(req.subject);
-  const roots=new Map(scene.graph.layers.flatMap(l=>l.nodes.filter(n=>n.id).map(n=>[n.id,n])));
+  const roots=new Map(scene.graph.layers.flatMap(l=>(l.nodes??[]).filter(n=>n.id).map(n=>[n.id,n])));
   const target=roots.get(subject);
   if(!target||['ambient','point','directional'].includes(target.type))throw Error('Watch a visual root node');
   const inferred=hints.find(h=>h.code==='possible-occlusion'&&h.id.startsWith(subject+'+'))?.id.split('+')[1];
@@ -80,7 +80,7 @@ export async function refineShot(req,current,assets,hints){
       !['box','sphere','icosahedron','cylinder','cone','group'].includes(block.type)||
       block.type==='group'&&!block.children.every(n=>['box','sphere','icosahedron','cylinder','cone'].includes(n.type))||
       ![block.x??0,block.y??0,block.z??0].every(Number.isFinite))return result;
-    const cam=scene.graph.layers.find(l=>l.nodes.includes(block)).camera;
+    const cam=scene.graph.layers.find(l=>l.nodes?.includes(block)).camera;
     const offset=(block.x??0)-(Number.isFinite(target.x)?target.x:0);
     const distance=cam.type==='orthographic'&&Number.isFinite(cam.span)?cam.span:
       Number.isFinite(cam.z)?Math.abs(cam.z-(block.z??0))*.64:4;

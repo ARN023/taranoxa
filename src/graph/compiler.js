@@ -28,7 +28,7 @@ export function createCompiler(extensions=new Map()) {
         return node;
       });
     }
-    for (const layer of scene.graph.layers) layer.nodes=lower(layer.nodes);
+    for (const layer of scene.graph.layers) if(layer.nodes)layer.nodes=lower(layer.nodes);
     for (const [key,nodes] of Object.entries(scene.graph.components??{})) scene.graph.components[key]=lower(nodes);
     return validateScene(scene);
   };

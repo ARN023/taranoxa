@@ -35,13 +35,16 @@ These features are on `main` and are newer than the last tagged release. The [ch
 
 ![Six built-in stories: a galaxy, a toy classroom without gravity, a cat in the rain, a water bear in moss, a runner drawn as a comic, and a paper cut-out living room](docs/studio-styles.jpg)
 
-- **21 styles**, from painted science documentary to stickman, comic, clay, pixel art and a block town. Switch the whole story to another style at any time.
-- **49 characters, 22 places and 49 story templates**, plus characters you save yourself. Twelve feelings change faces, movement, light and music.
+- **22 styles**, from painted science documentary to stickman, comic, clay, pixel art, a block town and a misty fantasy town played by human actors. Switch the whole story to another style at any time.
+- **51 characters, 22 places and 53 story templates**, plus characters you save yourself. Twelve feelings change faces, movement, light and music.
 - **32 transitions**, chosen to fit the story. Most keep the picture still, and camera moves are used sparingly.
 - **Sound made on your computer**: a score, the air of each place and effects in time with the picture.
 - **Your own voice.** Click **Buat dengan suara narator** and drop in a recording. The film is cut to it without a network. ElevenLabs is optional, needs your own key and asks before every paid request.
 - **Vertical, square or wide**, up to 1080 × 1920, 1080 × 1080 or 1920 × 1080.
 
+![Six frames from the built-in play Setengah kilo telur: a hooded traveler on a forest road, the gate guard, a mother in batik, an old man in the market and a basket of eggs](docs/studio-kabut.jpg)
+
+The **Negeri Kabut** style plays a script with human actors: `Ibu: Beli telur!` puts Ibu on screen and moves her lips. These frames come from a built-in template. [How to write a play](docs/studio.md#negeri-kabut).
 The [studio guide](docs/studio.md) explains every panel.
 
 ## Scenes are data

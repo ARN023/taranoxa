@@ -36,7 +36,7 @@ export async function encode(frames, total, path, signal, crf=18) {
     '-nostdin', '-v', 'error', '-n', '-f', 'image2pipe', '-framerate', String(video.fps),
     '-vcodec', 'png', '-i', 'pipe:0', '-frames:v', String(total), '-an', '-c:v', 'libx264',
     '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path,
-  ], {windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'], timeout: Math.max(180000, total * 1500), signal});
+  ], {windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'], timeout: Math.max(180000, total * 6000), signal});
   let diagnostics = '';
   child.stderr.on('data', chunk => { diagnostics = (diagnostics + chunk).slice(-2048); });
   const done = once(child, 'close');
@@ -84,8 +84,8 @@ export async function installImage(page, hash, bytes) {
   }, {hash, data: bytes.toString('base64')});
 }
 
-// Lettering uses the two bundled families, so a film looks the same on every computer.
-const typefaces=[['Plus Jakarta Sans','plus-jakarta-sans','200 800'],['IBM Plex Mono','ibm-plex-mono','400 600']];
+// Lettering uses the three bundled families, so a film looks the same on every computer.
+const typefaces=[['Plus Jakarta Sans','plus-jakarta-sans','200 800'],['IBM Plex Mono','ibm-plex-mono','400 600'],['Cormorant Garamond','cormorant-garamond','700']];
 async function installTypefaces(page) {
   const files=await Promise.all(typefaces.map(async([family,file,weight])=>[family,weight,(await readFile(new URL('../workbench/press/'+file+'.woff2',import.meta.url))).toString('base64')]));
   await page.evaluate(async files=>{for(const [family,weight,data] of files){const face=new FontFace(family,'url(data:font/woff2;base64,'+data+')',{weight});document.fonts.add(await face.load())}},files);
@@ -101,6 +101,14 @@ export async function installGraph(page, scene, visual, assets, loaded=new Set()
       [hash,kind,assets.get(hash).toString('base64')]);
     loaded.add(hash);
   }
+}
+
+// Bodies and rehearsed cloth can be large, so they travel in slices.
+export async function installRealm(page, name, bytes) {
+  const slice = 6 << 20;
+  await page.evaluate(size => { window.incoming = new Uint8Array(size); }, bytes.length);
+  for (let at = 0; at < bytes.length; at += slice) await page.evaluate(({at, data}) => { const text = atob(data); for (let i = 0; i < text.length; i++) window.incoming[at + i] = text.charCodeAt(i); }, {at, data: bytes.subarray(at, at + slice).toString('base64')});
+  await page.evaluate(async name => { await window.Taranoxa.installResource(name, 'realm', window.incoming); delete window.incoming; }, name);
 }
 
 export async function sampleFrame(page, sources) {

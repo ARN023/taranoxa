@@ -1,0 +1,79 @@
+// The realm: a fantasy town with human actors, drawn by its own renderer. A scene names a
+// place, who stands where, what each hand and eye does and where the camera is. It never
+// carries code, shapes or file names.
+export const places = {forest: 'A misty forest road with a ruined gate', home: 'A bamboo house with a porch', gate: 'The town gate, seen from outside', market: 'A street of houses and food stalls', shop: 'The inside of a small shop'};
+export const actors = {hero: 'A hooded traveler with a beard', mother: 'A mother in batik and a headscarf', seller: 'A shopkeeper with an apron', guard: 'A gate guard with a helmet', elder: 'An old man with a long beard', farmer: 'A young farmer in a straw hat', woman: 'A young woman in a headscarf'};
+export const props = ['lantern', 'spear', 'cane'];
+export const gestures = ['hang', 'hips', 'stop', 'point', 'aside', 'scold', 'offer', 'usher', 'chin', 'heart', 'carry', 'lift', 'wave', 'cup'];
+export const paces = {stroll: {len: .705, time: .565}, hurry: {len: .86, time: .435}};
+// Faces are mixes of a few shapes, on both sides of the face.
+export const moods = {
+  calm: {}, happy: {smile: .7, up: .3}, sad: {worry: .9, sad: .45}, angry: {down: .85, wide: .25, press: .15}, scared: {worry: .9, up: .6, wide: .8, open: .08}, shocked: {up: .9, wide: .95, open: .14}, love: {smile: .6, worry: .2},
+  worried: {worry: .85, press: .2}, determined: {down: .45, press: .2}, tired: {worry: .3, shut: .30, sad: .2}, curious: {up: .5, wide: .35}, proud: {smile: .45, up: .2}, stern: {down: .5, press: .2},
+};
+export const limits = {actors: 3, cuts: 6, marks: 24, words: 80, seconds: 60};
+
+const fail = text => { throw Error('Graph realm: ' + text); }, finite = v => typeof v === 'number' && Number.isFinite(v);
+const number = (v, lo, hi, what) => { if (!finite(v) || v < lo || v > hi) fail(what); return v; }, vector = (v, size, reach, what) => { if (!Array.isArray(v) || v.length !== size) fail(what); v.forEach(x => number(x, -reach, reach, what)); };
+const only = (v, keys, what) => { if (!v || typeof v !== 'object' || Array.isArray(v)) fail(what); const extra = Object.keys(v).find(k => !keys.includes(k)); if (extra) fail(what + ' has an unknown field ' + extra); };
+// A track is a list of moments in order. The first may lie before the scene begins.
+const track = (list, check, what) => { if (!Array.isArray(list) || !list.length || list.length > limits.marks) fail(what); let last = -Infinity; for (const mark of list) { if (!Array.isArray(mark)) fail(what); number(mark[0], -10, limits.seconds, what + ' time'); if (mark[0] < last) fail(what + ' order'); last = mark[0]; check(mark); } };
+
+export function checkRealm(layer) {
+  only(layer, ['space', 'place', 'cast', 'camera', 'light', 'words', 'mix', 'draft'], 'layer');
+  if (!Object.hasOwn(places, layer.place)) fail('place');
+  if (layer.draft !== undefined && layer.draft !== true) fail('draft');
+  if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
+  for (const a of layer.cast) {
+    only(a, ['who', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'blink', 'breeze', 'dye', 'seed'], 'actor');
+    if (!Object.hasOwn(actors, a.who)) fail('actor');
+    vector(a.at, 3, 40, 'actor mark');
+    if (a.walk !== undefined) { only(a.walk, ['from', 'pace'], 'walk'); number(a.walk.from, -40, 10, 'walk start'); if (!Object.hasOwn(paces, a.walk.pace)) fail('walk pace'); }
+    if (a.prop !== undefined && !props.includes(a.prop)) fail('prop');
+    if (a.hold !== undefined && a.hold !== 'eggs') fail('held thing');
+    if (a.glow !== undefined && a.glow !== true) fail('glow');
+    for (const side of ['left', 'right']) if (a[side] !== undefined) track(a[side], m => { if (m.length !== 2 || !gestures.includes(m[1])) fail('gesture'); }, 'hand');
+    if (a.look !== undefined) track(a.look, m => { if (m.length !== 3) fail('look'); number(m[1], -1.2, 1.2, 'look'); number(m[2], -.8, .8, 'look'); }, 'look');
+    for (const key of ['bow', 'slant']) if (a[key] !== undefined) track(a[key], m => { if (m.length !== 2) fail(key); number(m[1], -.6, .6, key); }, key);
+    if (a.mood !== undefined) track(a.mood, m => { if (m.length !== 2 || !Object.hasOwn(moods, m[1])) fail('mood'); }, 'mood');
+    if (a.blink !== undefined) { if (!Array.isArray(a.blink) || a.blink.length > limits.marks) fail('blink'); a.blink.forEach(v => number(v, 0, limits.seconds, 'blink')); }
+    if (a.breeze !== undefined) number(a.breeze, 0, 4, 'breeze');
+    if (a.dye !== undefined && !/^#[0-9a-f]{6}$/i.test(a.dye)) fail('dye');
+    if (a.seed !== undefined) number(a.seed, 0, 999, 'seed');
+  }
+  // Cuts inside a scene. Places are measured from an actor's eyes, or from the ground.
+  if (!Array.isArray(layer.camera) || !layer.camera.length || layer.camera.length > limits.cuts || layer.camera[0].t !== 0) fail('camera');
+  let last = -1;
+  for (const cut of layer.camera) {
+    only(cut, ['t', 'of', 'eye', 'look', 'push', 'fov', 'soft', 'focus'], 'camera');
+    if (number(cut.t, 0, limits.seconds, 'camera time') <= last) fail('camera order'); last = cut.t;
+    if (cut.of !== undefined && !(Number.isInteger(cut.of) && cut.of >= 0 && cut.of < layer.cast.length)) fail('camera subject');
+    if (cut.focus !== undefined && !(Number.isInteger(cut.focus) && cut.focus >= 0 && cut.focus < layer.cast.length) && !(finite(cut.focus) && cut.focus > 0 && cut.focus <= 60)) fail('camera focus');
+    vector(cut.eye, 3, 40, 'camera eye'); vector(cut.look, 3, 40, 'camera look'); if (cut.push !== undefined) vector(cut.push, 3, 4, 'camera push');
+    number(cut.fov, 10, 80, 'camera fov'); if (cut.soft !== undefined) number(cut.soft, 0, 1.5, 'camera softness');
+  }
+  if (layer.light !== undefined) { only(layer.light, ['key', 'rim', 'power', 'reach', 'back'], 'light'); for (const k of ['key', 'rim']) if (layer.light[k] !== undefined) vector(layer.light[k], 3, 12, 'light'); if (layer.light.power !== undefined) number(layer.light.power, .2, 8, 'light power'); if (layer.light.reach !== undefined) number(layer.light.reach, .8, 6, 'light reach'); if (layer.light.back !== undefined && layer.light.back !== true) fail('light back'); }
+  if (layer.words !== undefined) { if (!Array.isArray(layer.words) || layer.words.length > limits.words) fail('words'); for (const w of layer.words) { if (!Array.isArray(w) || w.length !== 4 || !(Number.isInteger(w[0]) && w[0] >= 0 && w[0] < layer.cast.length) || typeof w[3] !== 'string' || w[3].length > 60) fail('word'); number(w[1], 0, limits.seconds, 'word time'); number(w[2], w[1], limits.seconds, 'word time'); } }
+  return layer;
+}
+
+// What must be sewn or rehearsed before a scene can be drawn. Names are the same in the
+// browser and in the workshop, so either side can ask.
+const hash = text => { let a = 0xdeadbeef, b = 0x41c6ce57; for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 2654435761); b = Math.imul(b ^ c, 1597334677); } a = Math.imul(a ^ a >>> 16, 2246822507) ^ Math.imul(b ^ b >>> 13, 3266489909); b = Math.imul(b ^ b >>> 16, 2246822507) ^ Math.imul(a ^ a >>> 13, 3266489909); return (b >>> 0).toString(16).padStart(8, '0') + (a >>> 0).toString(16).padStart(8, '0'); };
+const moves = ['at', 'walk', 'prop', 'left', 'right', 'look', 'bow', 'slant', 'breeze', 'seed'];
+export function rehearsal(layer, index, seconds) {
+  const a = layer.cast[index], act = Object.fromEntries(moves.filter(k => a[k] !== undefined).map(k => [k, a[k]])), words = (layer.words ?? []).filter(w => w[0] === index).map(w => [0, w[1], w[2], '']);
+  return {kind: 'drape', who: a.who, place: layer.place, seconds, act, words};
+}
+export const nameOf = need => need.kind === 'body' ? 'body-' + need.who : 'drape-' + need.who + '-' + hash(JSON.stringify([need.place, need.seconds, need.act, need.words]));
+export function needsOf(scene) {
+  const layer = scene?.graph?.layers.find(l => l.space === 'realm'); if (!layer) return [];
+  const seconds = scene.params.seconds, list = layer.cast.flatMap((a, i) => [{kind: 'body', who: a.who}, rehearsal(layer, i, seconds)]);
+  return [...new Map(list.map(need => [nameOf(need), need])).values()];
+}
+// A request from a page is checked like a scene, because it is turned into work.
+export function checkNeed(need) {
+  only(need, ['kind', 'who', 'place', 'seconds', 'act', 'words'], 'request'); if (!Object.hasOwn(actors, need.who)) fail('actor');
+  if (need.kind === 'body') { only(need, ['kind', 'who'], 'request'); return need; } if (need.kind !== 'drape' || !Number.isInteger(need.seconds) || need.seconds < 1 || need.seconds > limits.seconds || !need.act || typeof need.act !== 'object') fail('request');
+  checkRealm({space: 'realm', place: need.place, cast: [{who: need.who, ...need.act}], camera: [{t: 0, eye: [0, 1, 3], look: [0, 1, 0], fov: 30}], words: need.words}); return need;
+}

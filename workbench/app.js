@@ -113,22 +113,24 @@ async function drawPictures(names, list, tall) {
 }
 async function loadKit() {
   S.kit = await call('studioKit');
-  if (!S.kit.styles.every(x => pictures.has(x.id))) await drawPictures(S.kit.styles.map(x => x.id), (await call('stylePreview')).scenes);
+  for (const x of S.kit.styles) if (x.picture) pictures.set(x.id, x.picture);
+  if (!S.kit.styles.every(x => pictures.has(x.id))) await drawPictures(S.kit.styles.filter(x => !x.picture).map(x => x.id), (await call('stylePreview')).scenes);
 }
 const faceKey = (style, p) => style + JSON.stringify([p.base, p.colors ?? {}]);
 async function loadFaces(style, people) {
   const missing = people.filter((p, i) => !pictures.has(faceKey(style, p)) && people.findIndex(q => faceKey(style, q) === faceKey(style, p)) === i);
   for (let i = 0; i < missing.length; i += 40) {
     const part = missing.slice(i, i + 40);
-    const {scenes: list} = await call('castPreview', {style, people: part.map(({base, colors}) => ({base, colors}))});
-    await drawPictures(part.map(p => faceKey(style, p)), list, true);
+    const {scenes: list, pictures: ready} = await call('castPreview', {style, people: part.map(({base, colors}) => ({base, colors}))});
+    if (ready) part.forEach((p, k) => pictures.set(faceKey(style, p), ready[k]));
+    else await drawPictures(part.map(p => faceKey(style, p)), list, true);
   }
 }
 const faceOf = (style, p) => pictures.has(faceKey(style, p)) ? '<img alt="" src="' + pictures.get(faceKey(style, p)) + '">' : '<span class="blank"></span>';
 const styleName = id => S.kit.styles.find(x => x.id === id)?.name ?? id;
 const styleCards = (current, act) => S.kit.styles.map(x => '<button class="card style' + (x.id === current ? ' on' : '') + '" data-act="' + act + '" data-arg="' + x.id + '" title="' + esc(x.about) + '" aria-pressed="' + (x.id === current) + '"><img alt="" src="' + pictures.get(x.id) + '"><b>' + esc(x.name) + '</b></button>').join('');
 const storyGroups = () => [...new Set(S.kit.stories.map(x => x.group))];
-const storyCards = act => S.kit.stories.filter(x => !S.group || x.group === S.group).map(x => '<button class="card template" data-act="' + act + '" data-arg="' + x.id + '"><img alt="" src="' + pictures.get(x.style) + '"><b>' + esc(x.name) + '</b><small>' + esc(styleName(x.style) + (x.cast.length ? ' · ' + x.cast.map(c => c.name ?? S.kit.characters.find(k => k.id === c.base).name).join(', ') : '')) + '</small></button>').join('');
+const storyCards = act => S.kit.stories.filter(x => !S.group || x.group === S.group).map(x => '<button class="card template" data-act="' + act + '" data-arg="' + x.id + '"><img alt="" src="' + (x.picture ?? pictures.get(x.style)) + '"><b>' + esc(x.name) + '</b><small>' + esc(styleName(x.style) + (x.cast.length ? ' · ' + x.cast.map(c => c.name ?? S.kit.characters.find(k => k.id === c.base).name).join(', ') : '')) + '</small></button>').join('');
 const groupChips = () => '<div class="chips groups" role="group" aria-label="Kelompok template">' + ['', ...storyGroups()].map(g => '<button data-act="group" data-arg="' + esc(g) + '" class="' + (g === S.group ? 'on' : '') + '">' + esc(g || 'Semua') + '</button>').join('') + '</div>';
 const named = p => ({...p, name: p.name || S.kit.characters.find(k => k.id === p.base).name});
 
@@ -188,6 +190,27 @@ async function drawCasting() {
 }
 const chosenPerson = () => ({base: S.casting.base, name: $('#person').value.trim(), ...(S.casting.colors ? {colors: S.casting.colors} : {})});
 
+// The people of Negeri Kabut are sewn on this computer the first time they are needed.
+async function realm(body) {
+  const response = await fetch('/realm', {method: 'POST', headers: {authorization: 'Bearer ' + token, 'content-type': 'application/json'}, body: JSON.stringify(body)});
+  if (!response.ok) throw Error((await response.json().catch(() => ({}))).error || 'Pemain belum bisa disiapkan.');
+  return response;
+}
+async function prepareRealm(list) {
+  const {realmNeeds, realmName, hasResource, installResource, warm} = window.Taranoxa, found = list.filter(s => s.graph?.layers.some(l => l.space === 'realm'));
+  if (!found.length) return;
+  await document.fonts.load('700 20px "Cormorant Garamond"');
+  const needs = [...new Map(found.flatMap(realmNeeds).map(n => [realmName(n), n])).entries()].filter(([name]) => !hasResource(name));
+  const tell = text => { let box = $('#ready'); if (!text) { box?.remove(); return; } if (!box) { box = document.createElement('div'); box.id = 'ready'; box.setAttribute('role', 'status'); document.body.append(box); } box.textContent = text; };
+  try {
+    if (needs.length) { tell('Menyiapkan pemain…'); await realm({prepare: needs.slice(0, 120).map(([, need]) => need)}); }
+    for (const [i, [name, need]] of needs.entries()) { tell('Menyiapkan pemain dan kain ' + (i + 1) + ' dari ' + needs.length + '. Hanya sekali untuk adegan ini.'); await installResource(name, 'realm', new Uint8Array(await (await realm({need})).arrayBuffer())); }
+    // Each new place and face is prepared before it is drawn, so the page keeps responding.
+    const seen = new Set(), [w, h] = sizes.light[S.data?.ratio ?? '9:16'], sheet_ = document.createElement('canvas'); sheet_.width = w; sheet_.height = h;
+    for (const scene of found) { const layer = scene.graph.layers.find(l => l.space === 'realm'), parts = [layer.place, ...layer.cast.map(c => c.who)]; if (parts.every(p => seen.has(p))) continue; parts.forEach(p => seen.add(p)); tell('Menata panggung…'); await breathe(); await warm(sheet_, scene); }
+  } finally { tell(''); }
+}
+
 // Editor
 async function openProject(id) {
   stop(); S.pid = id; S.view = 'editor'; S.selected = 0; S.frame = 0; S.undo = []; S.redo = [];
@@ -207,6 +230,7 @@ async function sceneOf(ref) {
     const {focus, ...rest} = lens;
     light.graph.direction.lens = {...rest, smooth: false};
   }
+  if (item.scene.graph?.layers.some(l => l.space === 'realm')) { light = structuredClone(item.scene); light.graph.layers.find(l => l.space === 'realm').draft = true; }
   const entry = {...item, image, light};
   scenes.set(ref, entry);
   if (scenes.size > 96) scenes.delete(scenes.keys().next().value);
@@ -219,6 +243,7 @@ async function reload() {
     clip.start = start; clip.length = clip.out - clip.in; start += clip.length;
     clip.item = await sceneOf(clip.ref);
   }
+  await prepareRealm(S.data.clips.map(c => c.item.scene));
   await loadFaces(S.data.style, S.data.cast);
   S.total = start;
   S.selected = Math.max(0, Math.min(S.selected, S.data.clips.length - 1));

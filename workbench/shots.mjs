@@ -78,6 +78,8 @@ const tempo = {sad: 1.28, love: 1.2, tired: 1.25, calm: 1.05, worried: 1.1, curi
 const families = {
   sea: ['ripple', 'light', 'halo', 'ink', 'blend', 'focus'], sky: ['dust', 'light', 'halo', 'star', 'blend', 'focus'], land: ['light', 'mist', 'ink', 'halo', 'blend', 'focus'], lab: ['focus', 'light', 'strips', 'halo', 'blend', 'paper'],
   story: ['light', 'halo', 'paper', 'blend', 'strips', 'mist'], tender: ['blend', 'light', 'mist', 'halo', 'focus'], tense: ['black', 'ink', 'mist', 'burn', 'focus'], comic: ['star', 'paper', 'slide', 'strips', 'wipe', 'iris'], town: ['blocks', 'wipe', 'black', 'strips'],
+  // Human actors are filmed like a film: nothing torn, drawn or thrown.
+  fable: ['mist', 'light', 'halo', 'blend', 'focus', 'black'],
 };
 const worlds = {water: 'sea', beach: 'sea', sea: 'sea', ocean: 'sea', space: 'sky', orbit: 'sky', moon: 'sky', moss: 'land', forest: 'land', park: 'land', mountain: 'land', field: 'land', lab: 'lab', office: 'lab'};
 // These show both pictures at once. Two views of one subject would look like a double.
@@ -85,7 +87,7 @@ const doubling = new Set(['blend', 'light', 'wipe']);
 const travelling = new Set(['drift', 'glide', 'zoom', 'pull', 'whip', 'sweep', 'rise', 'descend', 'orbit', 'dive', 'emerge']);
 // How big the world in a place is. A leap between scales deserves a journey.
 const breadth = {water: 0, moss: 1, lab: 2, orbit: 5, space: 6};
-function join(list, {tense, comic, flowing, locked}) {
+function join(list, {tense, comic, flowing, locked, played}) {
   const used = new Map(), start = Array.from(list[0]?.text ?? '').reduce((n, ch) => n * 31 + ch.charCodeAt(0) >>> 0, 7);
   let rested = 0, moves = 0;
   const next = (family, twice) => {
@@ -98,12 +100,12 @@ function join(list, {tense, comic, flowing, locked}) {
     const leap = before ? (breadth[place] ?? 3) - (breadth[before.place] ?? 3) : 0;
     let via = 'cut';
     if (i && topic === 'brand' && flowing) via = 'fade';
-    else if (i && link === 'struck' && !flowing && !locked) via = 'flash';
+    else if (i && link === 'struck' && !flowing && !locked && !played) via = 'flash';
     else if (i && (link === 'arrives' || link === 'jumped' || flowing)) {
       // Three things must hold for a camera move: a real journey, a long rest and few before it.
       const journey = link === 'arrives' && (Math.abs(leap) >= 3 || heat > .6), closer = flowing && twice && link !== 'arrives';
-      if ((journey || closer) && !locked && !tense && rested >= 5 && moves < list.length / 9) via = closer ? 'drift' : leap <= -3 ? 'dive' : leap >= 3 ? 'emerge' : ['drift', 'pull', 'zoom'][moves % 3];
-      else via = next(locked ? 'town' : tense ? 'tense' : comic ? 'comic' : ['sad', 'tired', 'love'].includes(mood) ? 'tender' : worlds[place] ?? 'story', twice);
+      if ((journey || closer) && !locked && !played && !tense && rested >= 5 && moves < list.length / 9) via = closer ? 'drift' : leap <= -3 ? 'dive' : leap >= 3 ? 'emerge' : ['drift', 'pull', 'zoom'][moves % 3];
+      else via = next(played ? 'fable' : locked ? 'town' : tense ? 'tense' : comic ? 'comic' : ['sad', 'tired', 'love'].includes(mood) ? 'tender' : worlds[place] ?? 'story', twice);
     }
     if (via !== 'cut') used.set(via, i);
     if (travelling.has(via)) { rested = 0; moves++; } else rested++;
@@ -113,7 +115,7 @@ function join(list, {tense, comic, flowing, locked}) {
 }
 
 // steps: one per sentence with actors, place, time and weather. topicOf says what a sentence is about.
-export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf = () => '', verbOf = () => null, together = () => false, tense = false, comic = false, room = 32, limit = 60, clocks = null, flowing = false, locked = false} = {}) {
+export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf = () => '', verbOf = () => null, together = () => false, tense = false, comic = false, room = 32, limit = 60, clocks = null, flowing = false, locked = false, played = false} = {}) {
   const list = [], seen = new Map(), shape = arc(sentences, steps);
   let last = {}, spare = room - sentences.length, quiet = clocks ? 0 : Math.min(3, Math.floor(sentences.length / 2));
   sentences.forEach((sentence, index) => {
@@ -179,7 +181,7 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
     // The voice sets the length. The last picture stays a little longer, then goes dark.
     const end = list.at(-1), tail = Math.min(50, limit * 30 - end.speech - end.frames, 270 - end.frames);
     end.frames += Math.max(0, tail); end.outro = true;
-    return join(list, {tense, comic, flowing, locked});
+    return join(list, {tense, comic, flowing, locked, played});
   }
   if (spare > 0 && sentences.length > 2 && final.actors?.length) list.push({...final, sentence: sentences.length - 1, heat: .3, phase: 'after', topic: null, text: '', shot: ['sleep', 'fall'].includes(final.actors[0].action) || list.at(-1).shot === 'back' ? 'wide' : 'back', move: 'pull', angle: (seen.get(final.place) ?? 0) % 6, link: 'step', frames: 54, start: 0, fresh: false, silent: true, outro: true});
   else if (list.length) list.at(-1).outro = true;
@@ -187,7 +189,7 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
   const length = () => list.reduce((n, x) => n + x.frames, 0);
   for (let i = list.length - 1; i > 0 && length() > limit * 30; i--) if (list[i].silent && !list[i].outro) list.splice(i, 1);
   if (length() > limit * 30) { const k = limit * 30 / length(); for (const x of list) x.frames = Math.max(20, Math.floor(x.frames * k)); }
-  return join(list, {tense, comic, flowing, locked});
+  return join(list, {tense, comic, flowing, locked, played});
 }
 
 // Framing -------------------------------------------------------------------------

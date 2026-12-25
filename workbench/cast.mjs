@@ -23,6 +23,7 @@ const list = [
   ['doctor', 'Dokter', 'Dokter Arif', 'Profesi', 'dokter perawat doctor nurse', {skin: brown, hair: '#1f1a19', cut: 'short', top: '#f7fafc', bottom: '#5b8fb0', tie: '#4fb3bf'}],
   ['police', 'Polisi', 'Pak Bagas', 'Profesi', 'polisi satpam police', {skin: brown, hair: '#1f1a19', cut: 'short', top: '#7a6a4f', bottom: '#3f382c', hat: 'cap', hatColor: '#3f382c', tie: '#e8c35a'}],
   ['chef', 'Koki', 'Chef Juna', 'Profesi', 'koki chef memasak masak', {skin: tan, hair: '#1f1a19', cut: 'short', top: '#fbfbf7', bottom: '#42464f', hat: 'chef', hatColor: '#ffffff', apron: '#e8503f'}],
+  ['merchant', 'Penjual', 'Bu Sri', 'Profesi', 'sri penjual pedagang seller merchant shopkeeper', {size: .97, skin: brown, hair: '#1a1210', cut: 'bun', top: '#c08a35', bottom: '#24504e', skirt: true, apron: '#efe6d2'}],
   ['farmer', 'Petani', 'Pak Tani', 'Profesi', 'petani nelayan farmer', {skin: brown, hair: '#1f1a19', cut: 'short', top: '#5e8f4a', bottom: '#6b5139', hat: 'cone', hatColor: '#dcb871'}],
   ['worker', 'Tukang bangunan', 'Joko', 'Profesi', 'joko tukang pekerja buruh builder worker', {skin: brown, hair: '#1f1a19', cut: 'short', top: '#f08a2c', bottom: '#3d4c6b', hat: 'hard', hatColor: '#ffd23f'}],
   ['coder', 'Programmer', 'Kiki', 'Profesi', 'kiki programmer developer hacker', {skin: light, hair: '#3a2b5c', cut: 'spiky', top: '#4a4f63', bottom: '#2b3448', glasses: true, headphones: '#55d6be'}],
@@ -32,8 +33,9 @@ const list = [
   ['singer', 'Musisi', 'Nada', 'Profesi', 'penyanyi musisi singer musician', {skin: light, hair: '#d1477a', cut: 'long', top: '#26243a', bottom: '#6a4ec4', headphones: '#ffd23f'}],
   ['astronaut', 'Astronot', 'Astro', 'Petualang', 'astro astronot astronaut', {skin: tan, hair: '#26201f', cut: 'short', top: '#eef1f6', bottom: '#dfe4ec', hat: 'helmet', hatColor: '#eef1f6', pack: '#9aa6bd'}],
   ['king', 'Raja', 'Raja Surya', 'Petualang', 'raja king kaisar', {skin: tan, hair: '#4a3427', cut: 'short', top: '#a3283d', bottom: '#5a2340', hat: 'crown', hatColor: '#ffc83d', beard: '#4a3427', cape: '#7a1f3d'}],
+  ['traveler', 'Pengembara', 'Arga', 'Petualang', 'arga pengembara musafir pengelana traveler wanderer', {skin: tan, hair: '#211711', cut: 'short', top: '#7d6447', bottom: '#3b352c', beard: '#2b1d15', cape: '#565541'}],
   ['queen', 'Putri', 'Putri Laras', 'Petualang', 'ratu putri queen princess', {size: .95, skin: light, hair: '#3c2620', cut: 'long', top: '#f58fb8', bottom: '#d66a9f', skirt: true, hat: 'crown', hatColor: '#ffd75e'}],
-  ['knight', 'Kesatria', 'Arya', 'Petualang', 'arya kesatria ksatria prajurit pangeran knight prince', {skin: light, hair: '#6b4a2f', cut: 'short', top: '#a9b4c6', bottom: '#6d7890', hat: 'visor', hatColor: '#8f9bb0', cape: '#2f66b5'}],
+  ['knight', 'Kesatria', 'Arya', 'Petualang', 'arya kesatria ksatria prajurit pangeran penjaga pengawal knight prince guard', {skin: light, hair: '#6b4a2f', cut: 'short', top: '#a9b4c6', bottom: '#6d7890', hat: 'visor', hatColor: '#8f9bb0', cape: '#2f66b5'}],
   ['wizard', 'Penyihir', 'Eyang Kala', 'Petualang', 'penyihir dukun wizard witch', {skin: light, hair: '#eceaf5', cut: 'long', top: '#4a3a9c', bottom: '#352a74', skirt: true, hat: 'wizard', hatColor: '#4a3a9c', beard: '#eceaf5'}],
   ['ninja', 'Ninja', 'Kage', 'Petualang', 'kage ninja', {size: .95, skin: light, hair: '#1f2130', cut: 'mask', top: '#262a3d', bottom: '#1f2233', hat: 'band', hatColor: '#d8394a'}],
   ['pirate', 'Bajak laut', 'Kapten Karang', 'Petualang', 'karang bajak-laut perompak pirate', {skin: tan, hair: '#3a2a22', cut: 'long', top: '#b03a3a', bottom: '#31333f', hat: 'pirate', hatColor: '#25242e', beard: '#3a2a22'}],
@@ -130,7 +132,7 @@ const settings = [
   ['forest', 'Hutan', 'hutan rimba pohon forest jungle woods'],
   ['mountain', 'Gunung', 'gunung bukit puncak lembah mountain hill'],
   ['beach', 'Pantai', 'pantai laut pulau kapal samudra beach sea island ocean'],
-  ['castle', 'Istana', 'istana kerajaan kastil castle kingdom palace'],
+  ['castle', 'Istana', 'istana kerajaan kastil gerbang benteng castle kingdom palace'],
   ['orbit', 'Orbit Bumi', 'orbit mengorbit hampa satelit wahana satellite vacuum'],
   ['lab', 'Laboratorium', 'laboratorium lab mikroskop eksperimen percobaan laboratory microscope experiment'],
   ['moss', 'Hutan lumut', 'lumut moss mikroskopis'],
@@ -203,7 +205,7 @@ export function verbIn(text) {
   const find = finder(text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|berhenti|don't|not|never|without|stop)\s+(?:(?:perlu|usah|harus|akan|bisa|dapat|boleh|pernah|need to|have to|can)\s+)?[\p{L}-]+/giu, '$1'));
   return find('jatuh-cinta') >= 0 ? 'love' : first(verbs.filter(v => strong.has(v.id) || v.id === 'hug'), find)?.id ?? null;
 }
-export const feelingIn = text => { const plainly = text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+[\p{L}-]+/giu, '$1'); return first(feelings, finder(plainly))?.id ?? null; };
+export const feelingIn = text => { const plainly = text.replace(/tiba-tiba/gi, 'mendadak').replace(/\b(jangan|tidak|tak|bukan|tanpa|belum|don't|not|never|without)\s+(?:(?:perlu|usah|harus|akan|bisa|dapat|boleh|pernah|need to|have to|can)\s+)?[\p{L}-]+/giu, '$1'); return first(feelings, finder(plainly))?.id ?? null; };
 export const together = action => shared.has(action);
 // Words that carry the story: what is done, felt, or where.
 const telling = new Set([...verbs, ...feelings, ...settings].flatMap(entry => entry.words));
@@ -240,7 +242,7 @@ export function direct(parts, cast = [], {voiceover = false} = {}) {
     const plural = ['mereka', 'keduanya', 'berdua', 'bersama', 'they', 'them', 'together'].some(w => find(w) >= 0);
     if (!people.length) people = plural ? (recent.length > 1 ? recent.slice(0, 2) : known.slice(0, 2)) : present.length ? present : known.slice(0, 1);
     else if (plural && people.length === 1) people = [...people, ...recent.filter(p => p.name !== people[0].name)].slice(0, 2);
-    const gone = /\b(hilang|menghilang|lenyap|pergi selamanya|tidak ada|kosong|meninggal|tiada|gone|missing|vanished|empty)\b/i.test(part) && people.length === 1 && recent.find(p => p.name !== people[0].name);
+    const gone = /\b(hilang|menghilang|lenyap|pergi selamanya|tidak ada|kosong|meninggal|tiada|gone|missing|vanished|empty)\b/i.test(part.replace(/\b(tidak|tak|belum|bukan|jangan|not|never)\s+(?:(?:pernah|akan|bisa|boleh|ever|be)\s+)?(hilang|menghilang|lenyap|kosong|gone|missing|vanished|empty)\b/gi, '')) && people.length === 1 && recent.find(p => p.name !== people[0].name);
     if (gone) people = [gone];
     // Nobody hugs the air.
     if (sense_('hug') && people.length === 1) { const other = recent.find(p => p.name !== people[0].name); if (other) people = [...people, other]; }

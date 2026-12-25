@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import {mkdtemp, rm} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
-import {compose, layouts, storyboard} from '../workbench/narration.mjs';
+import {split, compose, layouts, storyboard} from '../workbench/narration.mjs';
+import {script} from '../workbench/realm.mjs';
 import {moods, moodFor} from '../workbench/acting.mjs';
 import {soundtrack} from '../workbench/soundtrack.mjs';
 import {actions, characters, direct, persona, places, readCast} from '../workbench/cast.mjs';
@@ -80,7 +81,9 @@ test('characters are validated and keep only real changes', () => {
 test('a story is filmed in shots that never repeat and keep every word', () => {
   for (const story of stories) {
     const {scenes} = storyboard(story.text, story), words = t => t.split(/\s+/).filter(Boolean).join(' ');
-    assert.equal(words(scenes.map(s => s.caption).join(' ')), words(story.text), story.id);
+    // A play keeps every spoken word. Names and notices are shown in their own way.
+    const told = story.style === 'kabut' ? script(story.text, split).map(l => l.text).join(' ') : story.text;
+    assert.equal(words(scenes.map(s => s.caption).join(' ')), words(told), story.id);
     assert.ok(scenes.length <= 32 && scenes.every(s => s.frames >= 20), story.id);
     assert.ok(new Set(scenes.map(s => s.made.shot)).size >= 2, story.id);
     for (const [i, s] of scenes.entries()) if (i && !['ots', 'close'].includes(s.made.shot)) assert.notEqual(s.made.shot, scenes[i - 1].made.shot, story.id + ' ' + i);
@@ -107,10 +110,11 @@ test('feelings are read apart from actions, linger, and respect denial', () => {
   // Whoever is missing or awaited is not in the picture.
   assert.match(read('Budi dan Oyen tidur. Paginya Oyen hilang!')[1], /^Budi:scared:shocked$/);
   assert.match(read('Budi menunggu Oyen.')[0], /^Budi:sit:\w+$/);
+  assert.doesNotMatch(read('Budi dan Oyen duduk. Bintang itu tidak pernah hilang.')[1], /shocked/);
 });
 
 test('shots carry spare picture, keep their clock and end in darkness', () => {
-  const {scenes} = storyboard(stories[0].text, stories[0]), veil = s => s.scene.graph.layers.at(-1).nodes.filter(n => n.type === 'rect').length;
+  const rain = stories.find(s => s.id === 'kucing-hujan'), {scenes} = storyboard(rain.text, rain), veil = s => s.scene.graph.layers.at(-1).nodes.filter(n => n.type === 'rect').length;
   for (const s of scenes) {
     assert.ok(s.inset >= 1 && s.inset + s.frames < s.seconds * 30, 'room to keep moving inside a transition');
     assert.equal(s.scene.graph.startFrame ?? 0, s.made.start);
@@ -157,7 +161,7 @@ test('projects keep their cast, scenes can be restaged and characters reused', a
   try {
     const kit = await call('studioKit');
     assert.equal(kit.characters.length, characters.length);
-    assert.equal((await call('stylePreview')).scenes.length, styles.length);
+    assert.equal((await call('stylePreview')).scenes.length, styles.filter(s => !s.picture).length);
     assert.equal((await call('castPreview', {style: 'balok', people: [{base: 'cat'}, {base: 'dog'}]})).scenes.length, 2);
     const mine = await call('savePersona', {persona: {base: 'cat', name: 'Mochi', colors: {top: '#ff4fa0'}}});
     await assert.rejects(call('savePersona', {persona: {base: 'dog', name: 'mochi'}}), /sudah dipakai/);

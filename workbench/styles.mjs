@@ -503,6 +503,7 @@ const white = {color: '#ffffff', shade: '#05040f'};
 // Film light: people and places sink toward night blue, so the key and the rim carry them.
 const cinema = c => { const v = luma(c), k = v > .8 ? .26 : .10 + .10 * v; return blend(c, v > .8 ? '#8f8a78' : '#14202e', k); };
 export const styles = [
+  {id: 'kabut', realm: true, picture: '/press/realm/style.jpg', name: 'Negeri Kabut', about: 'Pemain manusia 3D di kota fantasi berkabut: batik, kain yang bergerak, dan tulisan ala gim petualangan.', figure: 'solid', look: 'ochre', words: {color: '#efe6d2', accent: '#d9b36c', shade: '#08080a'}},
   {id: 'sinema', matte: true, relief: true, depth: true, name: 'Sinematik 2.5D', about: 'Ilustrasi dokumenter gelap dengan relief, cahaya, dan kedalaman lensa.', figure: 'solid', look: 'jade', scenery: tinted(c => blend(cinema(c), '#122234', .16)), all: tinted(cinema), gloss: .34, words: {color: '#f1ece0', accent: '#e8c78a', shade: '#060b10'}},
   {id: 'kosmik', depth: true, relief: true, gloss: .3, name: 'Kosmik', about: 'Gaya bawaan TARANOXA dengan langit bintang.', figure: 'solid', look: 'twilight', words: white},
   {id: 'kartun', depth: true, relief: true, gloss: .16, name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},

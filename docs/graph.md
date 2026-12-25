@@ -88,6 +88,27 @@ Limits include ten layers, eight lights, 1,000 expanded nodes, 4,096 path or gri
 
 Run npm test, npm run test:graph, npm run test:project and npm run demo:atlas. The last command creates a fresh output directory, generates seven packs in library A, imports them into B, exports seven interactive HTML files and renders a 792-frame project with six eight-frame crossfades. See tests/graph-e2e.mjs for executable examples of interactive patches, multi-asset exchange and cross-project reuse.
 
+## Realm
+
+A layer with `space: "realm"` shows human actors in a fantasy town. A scene names people, marks, gestures and a camera. It never carries models, shapes or code. One realm layer is allowed in a scene, with at most three actors.
+
+```json
+{"space": "realm", "place": "gate",
+ "cast": [{"who": "guard", "at": [-0.3, 1.15, 0.04], "prop": "spear",
+           "left": [[-2, "hang"], [0.4, "stop"], [1.9, "hips"]],
+           "look": [[-2, 0.1, 0]], "mood": [[-2, "stern"], [0.4, "angry"]]}],
+ "camera": [{"t": 0, "of": 0, "eye": [0.5, -0.02, 2.3], "look": [0, -0.2, 0], "fov": 30, "focus": 0}],
+ "words": [[0, 0.5, 1.0, "Berhenti!"]]}
+```
+
+- `place` is `forest`, `home`, `gate`, `market` or `shop`. `who` is `hero`, `mother`, `seller`, `guard`, `elder`, `farmer` or `woman`.
+- `at` is x, z and a turn in radians, in metres. `walk` takes a start and a pace, `stroll` or `hurry`.
+- Hands, looks, moods and bows are lists of moments in seconds. Springs carry each one into the next.
+- A camera cut measures `eye` and `look` from the eyes of actor `of`, or from the ground without it. `push` moves it slowly until the next cut.
+- `words` hold an actor, a start, an end and the word. Lips follow the letters.
+
+Bodies and hanging cloth are prepared before drawing. `needsOf(scene)` lists them, and `workshop(folder).get(need)` in `src/realm/workshop.js` makes and keeps them. The exporter does this by itself. To rebuild the packed body data, run `node tools/realm-data.mjs FOLDER` with MakeHuman's data folder.
+
 ## Matte plates
 
 A layer with `space: "matte"` paints subjects per pixel on the GPU: height, light, translucency, dust and glass. A scene chooses a plate and its numbers. The shaders are part of the engine and a scene cannot supply its own.

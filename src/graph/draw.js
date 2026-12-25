@@ -5,12 +5,14 @@ import {loadModel} from './load-model.js';
 import {drawMatte} from './matte/render.js';
 import {aim} from './journey.js';
 import {drawRelief} from './matte/relief.js';
+import {drawRealm,openRealm,warmRealm} from '../realm/stage.js';
 
 const resources=new Map();
 
 export async function installResource(hash,kind,base64) {
   if (resources.has(hash)) return;
-  if (kind==='model') {
+  if (kind==='realm') resources.set(hash,openRealm(typeof base64==='string'?Uint8Array.from(atob(base64),c=>c.charCodeAt(0)):base64));
+  else if (kind==='model') {
     const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
     resources.set(hash,await loadModel(bytes));
   } else {
@@ -21,9 +23,12 @@ export async function installResource(hash,kind,base64) {
   }
 }
 
+export const hasResource=hash=>resources.has(hash);
+export async function warm(canvas,scene,frame=0){for(const layer of sampleGraph(scene,frame))if(layer.space==='realm')await warmRealm(canvas,layer,resources)}
+
 // Trusted browser hosts can supply a different backend for either layer space.
 export function createGraphRenderer(overrides=new Map()) {
-  const renderers=new Map([['2d',drawPlane],['3d',drawWorld],['matte',drawMatte]]);
+  const renderers=new Map([['2d',drawPlane],['3d',drawWorld],['matte',drawMatte],['realm',drawRealm]]);
   for (const [key,draw] of overrides) {
     if (!renderers.has(key)||typeof draw!=='function') throw new Error('Invalid renderer');
     renderers.set(key,draw);

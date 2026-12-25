@@ -111,6 +111,7 @@ export function sampleGraph(scene,frame,fps=30,offset=0) {
   // Overshooting eases may leave a plate's range for a frame. Hold them at its edge.
   const settle=(given,fields)=>{const out={};for(const key in fields){const {value,lo,hi}=fields[key];const n=given[key]===undefined?value:evaluate(given[key],global);if(!Number.isFinite(n))throw Error('Graph sample out of range: '+key);out[key]=Math.min(hi,Math.max(lo,n))}return out};
   return graph.layers.map(layer=>{
+    if(layer.space==='realm')return {...layer,time:global.t,seconds:scene.params.seconds};
     if(layer.space==='matte')return {space:'matte',time:global.t,view:settle(layer.view??{},viewFields),grade:settle(layer.grade??{},gradeFields),...layer.mix?{mix:layer.mix}:{},
       nodes:layer.nodes.map(node=>({type:node.type,...node.kind?{kind:node.kind}:{},...plates[node.type].colors,...Object.fromEntries(['color','accent','warm','glow'].filter(k=>node[k]).map(k=>[k,node[k]])),...settle(node,plates[node.type].fields)}))};
     const nodes=expand(layer.nodes,global,layer.space);

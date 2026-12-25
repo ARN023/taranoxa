@@ -82,10 +82,10 @@ const sorted = value => value && Object.entries(value).sort(([a], [b]) => a < b 
 export function recast(item, made, change) {
   const {graph, params} = item.scene;
   // A caption may be split into phrases that take turns. Together they are the line.
-  const spoken = change.text ?? graph.layers.flatMap(l => l.nodes).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' ');
+  const spoken = change.text ?? graph.layers.flatMap(l => l.nodes ?? []).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' ');
   const next = compose(spoken, {...made, ...change, seconds: params.seconds, frames: Math.min(made.frames ?? params.seconds * 30, params.seconds * 30 - (made.inset ?? 0))});
   const scene = structuredClone(next.scene), old = graph.bindings?.find(([name]) => name === 'enter')?.[1];
-  const lens = graph.direction?.lens, enter = scene.graph.bindings.find(([name]) => name === 'enter')?.[1];
+  const lens = graph.direction?.lens, enter = scene.graph.bindings?.find(([name]) => name === 'enter')?.[1];
   if (old?.ease && enter) enter.ease = old.ease;
   // A lens that came with the old style leaves with it. One the user chose stays.
   const own = made.style === 'kosmik' && !made.actors.length && !made.lens || JSON.stringify(sorted(lens)) === JSON.stringify(sorted(made.lens));

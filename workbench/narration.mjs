@@ -5,11 +5,12 @@ import {artDirection, looks} from '../src/graph/direction.js';
 import {cues} from './acting.mjs';
 import {createCompiler} from '../src/graph/compiler.js';
 import {validateScene} from '../src/scene/spec.js';
-import {characters, direct, isPlace, tells, together, verbIn, persona, readActors, times, weathers} from './cast.mjs';
+import {readCast, characters, direct, isPlace, tells, together, verbIn, persona, readActors, times, weathers} from './cast.mjs';
 import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
 import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
 import {sentences} from './speech.mjs';
+import {cards, dramatize, letterRealm, script, stageRealm} from './realm.mjs';
 import {direct as shoot, handle, joins, motion, moves, shots} from './shots.mjs';
 
 // Plane units. drawPlane covers the surface, so a tall frame shows only the middle.
@@ -338,7 +339,7 @@ export function readSeries(value) {
   }
   return Object.keys(out).length ? out : null;
 }
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, event = null, format = 'none', step = 1, steps = 1, day = step} = {}) {
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, event = null, speaker = null, card = null, about = null, format = 'none', step = 1, steps = 1, day = step} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
@@ -407,6 +408,14 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   if (event !== null && !(event.kind === 'float' && ['start', 'on', 'end'].includes(event.part))) throw Error('Kejadian tidak dikenal.');
   // How far things have left the floor.
   if (event) bindings.push(['lift', event.part === 'on' ? 1 : event.part === 'start' ? {keys: [[Math.min(.4, at(4)), 0], [Math.min(.98, Math.max(at(4) + .05, at(Math.min(frames * .8, 54)))), 1]], ease: 'smooth'} : {keys: [[Math.min(.4, at(8)), 1], [Math.min(.98, Math.max(at(8) + .05, at(38))), 0]], ease: 'bounceOut'}]);
+  if (speaker !== null && (typeof speaker !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,23}$/u.test(speaker)) || card !== null && (typeof card !== 'string' || card.length > 30) || about !== null && (typeof about !== 'string' || about.length > 400)) throw Error('Data dialog tidak valid.');
+  if (style.realm) {
+    // People, clothes and the town are drawn by the realm. Only lettering is added here.
+    const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent});
+    const nodes = [...letterRealm({part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
+    const scene = {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', layers: [layer, ...(nodes.length ? [{space: '2d', overlay: true, nodes}] : [])]}};
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...(speaker ? {speaker} : {}), ...(card ? {card} : {}), ...(about && about !== part ? {about} : {}), ...framing}};
+  }
   if (style.matte) {
     // A plate for what can be painted. Everything else is drawn flat and given relief.
     const brand = topic === 'brand', matte = brand || !!topic && hasPlate(topic) && (shot === 'insert' || !actors.length) || painted.has(place) && !(topic && !hasPlate(topic) && topic !== 'number'), mood = actors[0]?.mood ?? 'calm', move_ = brand ? 'push' : move, clock = cues(seconds, inset, Math.round(spoken));
@@ -493,7 +502,7 @@ export function clauses({words, seconds}) {
 }
 
 export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null, series = null} = {}) {
-  const clocks = speech && clauses(speech), parts = clocks ? clocks.map(c => c.text) : split(text), seconds = clocks ? clocks.map(c => (c.to - c.at) / 30) : durations(parts);
+  const told_ = styleOf(style).realm && !speech ? script(text, split) : null, clocks = speech && clauses(speech), parts = clocks ? clocks.map(c => c.text) : told_ ? told_.map(l => l.text) : split(text), seconds = clocks ? clocks.map(c => (c.to - c.at) / 30) : durations(parts);
   if (parts.length > room) throw Error('Lini masa maksimal 32 klip.');
   // "Hari 3" in the narration sets the counter. Without any, each sentence is a day.
   const ordinal = ['', 'pertama', 'kedua', 'ketiga', 'keempat', 'kelima', 'keenam', 'ketujuh'];
@@ -502,8 +511,9 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   const days = parts.map((_, i) => told.some(Boolean) ? today = told[i] || today : from + i + 1);
   // The cosmic style without a cast keeps its own pictures for every topic.
   const cosmicOnly = style === 'kosmik' && !cast.length && format === 'none';
-  const steps = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(parts, cast, {voiceover: !!clocks || !!styleOf(style).matte});
-  if (!cosmicOnly) for (const [i, step] of steps.entries()) {
+  const read = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(told_ ? told_.map(l => l.speaker ? l.speaker + ' berkata: ' + l.text : l.text) : parts, cast, {voiceover: !!clocks || !!styleOf(style).matte});
+  const drama = styleOf(style).realm, steps = drama ? dramatize(told_ ?? parts.map(text => ({text, speaker: null})), read, readCast(cast)) : read;
+  if (!cosmicOnly && !drama) for (const [i, step] of steps.entries()) {
     if (style === 'kosmik' && step.place === 'park') step.place = 'space';
     // Some styles have a home. It stands in wherever the text names no other place.
     const {home} = styleOf(style);
@@ -527,7 +537,9 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   // Between two subjects the last one stays in view, seen from elsewhere.
   let held = null;
   const inView = (sentence, step) => { const topic = subject(sentence, step); if (styleOf(style).locked && step.actors?.length) return null; if (!styleOf(style).matte || step.actors?.length || topic === 'number' || topic === 'brand') return topic; if (topic && hasPlate(topic)) return held = topic; return painted.has(step.place) && held ? held : topic; };
-  const list = shoot(parts, steps, seconds, {room, clocks, flowing: !!styleOf(style).matte, locked: !!styleOf(style).locked, wordOf: sentence => understand(sentence).keyword, verbOf: verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
+  const list = shoot(parts, steps, seconds, {room, clocks, flowing: !!styleOf(style).matte, locked: !!styleOf(style).locked, played: !!styleOf(style).realm, wordOf: sentence => understand(sentence).keyword, verbOf: styleOf(style).realm ? () => null : verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
+  // When the narrator says both, both are in the picture.
+  if (styleOf(style).realm) for (const item of list) if (item.actors?.length > 1 && /\b(mereka|keduanya|berdua|they|both)\b/i.test(item.text) && !['wide', 'high', 'back'].includes(item.shot)) item.shot = 'full';
   // A short shot shares its length between the join before it and the one after.
   const fit = index => Math.min(joins.find(j => j.id === list[index].via).frames, ...[list[index - 1], list[index]].map(s => s ? Math.floor(s.frames / 2) : 0));
   if (styleOf(style).toy) {
@@ -538,6 +550,16 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
       else if (first && !floating && /\b(semua|barang|meja|kursi|benda)\w*\b.*\b(melayang|terbang|mengapung)/.test(line)) { shot.event = {kind: 'float', part: 'start'}; floating = true; }
       else if (floating) shot.event = {kind: 'float', part: 'on'};
       if (shot.event) shot.actors = shot.actors.map((a, i) => shot.event.part === 'end' ? {...a, action: 'fall', mood: 'shocked'} : ['float', 'fly', 'hug'].includes(a.action) ? a : {...a, action: 'float', mood: shot.event.part === 'start' ? 'shocked' : a.mood ?? 'happy'});
+    }
+  }
+  if (styleOf(style).realm) {
+    const entered = new Set(); let line = -1;
+    for (const shot of list) {
+      const first = shot.sentence !== line, {speaker, label} = told_?.[shot.sentence] ?? {}; line = shot.sentence;
+      if (speaker && !shot.silent) shot.speaker = speaker[0].toUpperCase() + speaker.slice(1);
+      if (label && first) shot.label = label;
+      else if (shot.place === 'town' && !entered.has('town') && !shot.silent) { shot.card = cards.town; entered.add('town'); }
+      shot.about = parts[shot.sentence].slice(0, 400);
     }
   }
   const scenes = list.map(({text: caption, sentence, via, frames, topic, ...step}, index) => {

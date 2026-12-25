@@ -5,12 +5,13 @@
 ### Studio
 
 - Add a studio that the launcher now opens: narration becomes editable scenes matched by Indonesian and English keywords, with a timeline for trim, split, reorder, dissolve and undo, lens and easing controls, templates, and full-size MP4 export. The classic Workshop remains at Studio klasik.
-- Add 21 styles, 49 reusable characters with 29 actions and 22 places, 49 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
+- Add 22 styles, 51 reusable characters with 29 actions and 22 places, 53 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
 - Film stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
 - Give characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, and lighting and colour that follow the feeling.
 - Add the Sinematik 2.5D style with scientific lettering, a series identity and a closing card. Space subjects in Kosmik and the 3D styles are repainted.
 - Add the Di kota ini style, format and town, with six original stories built on one strange rule, a locked camera and large words that light up. The words of a clip are edited as one line.
 - Rebuild block figures as soft plastic toys with drawn faces, hair with volume and a skirt. Furnish the classroom, living room and kitchen, and let a story lift everything in a room and drop it again.
+- Add the Negeri Kabut style: seven human actors in a misty fantasy town, with walking, gestures, feelings, lip movement, cloth that swings, and batik, leather and steel drawn by code. Stories can be written as plays, with a speaker on each line and quest notices in brackets. Four original plays come with it.
 
 ### Transitions
 
@@ -42,6 +43,7 @@
 - Document the first offline render in English and Indonesian, with a feedback form for setup and rendering problems.
 - Let `npm test` pass without FFmpeg. The two voice tests that need it are skipped with a reason, and CI runs them after installing it.
 - Verify playback across a shot boundary with a controlled browser clock. Exercise guided 3D export and art-direction revisions with the fast-draft preset on software-rendered CI runners.
+- Fix exports that never finished downloading when a download manager such as Internet Download Manager watches the browser.
 
 ## 0.4.0-alpha.10
 

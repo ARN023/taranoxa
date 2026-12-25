@@ -4,6 +4,7 @@ import {validateRecipes} from './recipes.js';
 import {physicsSpec} from './physics-spec.js';
 import {artDirection} from './direction.js';
 import {gradeFields,plates,viewFields} from './matte/spec.js';
+import {actors as realmActors,checkRealm,gestures as realmGestures,moods as realmMoods,places as realmPlaces} from '../realm/spec.js';
 
 export const graphLimit=131072;
 const hash=/^[a-f0-9]{64}$/;
@@ -55,6 +56,8 @@ export const graphCapabilities={version:1,primitives:registry,common:shared,worl
   matte:{about:'space matte paints subjects per pixel. view moves the camera through depth, grade develops the picture. Fields take numbers or expressions',
     plates:Object.fromEntries(Object.entries(plates).map(([k,p])=>[k,p.about])),fields:Object.fromEntries(Object.entries(plates).map(([k,p])=>[k,Object.keys(p.fields).join(' ')])),
     view:Object.keys(viewFields),grade:Object.keys(gradeFields),kinds:plates.planet.kinds,limit:'16 plates in one matte layer, one matte layer in a scene'},
+  realm:{about:'space realm shows human actors in a fantasy town. cast lists people with marks, gestures, looks and moods over time, camera lists cuts, words move lips. See docs/graph.md',
+    places:realmPlaces,actors:realmActors,gestures:realmGestures,moods:Object.keys(realmMoods),limit:'3 actors, 6 cuts, one realm layer in a scene'},
   units:'2D pixels from top left, world Y up, XYZ radians, camera fov degrees',
   limits:{bytes:graphLimit,nodes:1600,assets:4,layers:10,lights:8,points:4096,repeat:256}};
 
@@ -285,7 +288,7 @@ export function validateGraph(input) {
         expect(typeof node.text==='string' && node.text.length<=240,'invalid label');
         for (const [,key] of node.text.matchAll(/\{(\w+)\}/g)) expect(variables.has(key),'unknown text variable '+key);
         if (node.align!==undefined) expect(['left','center','right'].includes(node.align),'align');
-        if(node.family!==undefined)expect(['sans','serif','mono','grotesk','plex'].includes(node.family),'font family');
+        if(node.family!==undefined)expect(['sans','serif','mono','grotesk','plex','fable'].includes(node.family),'font family');
         if(node.fit!==undefined)integer(node.fit,12,2560);
         if(node.lines!==undefined)integer(node.lines,1,6);
         if(node.highlight!==undefined)expect(typeof node.highlight==='string'&&node.highlight.length<=60,'keyword');
@@ -331,8 +334,14 @@ export function validateGraph(input) {
     }
   }
   expect(Array.isArray(graph.layers)&&graph.layers.length>=1&&graph.layers.length<=10,'layers');
-  let mattes=0;
+  let mattes=0,realms=0;
   for (const layer of graph.layers) {
+    if (layer.space==='realm') {
+      expect(++realms<=1,'one realm layer');
+      expect(!layer.mix||mixes.includes(layer.mix),'blend mode');
+      checkRealm(layer);
+      continue;
+    }
     if (layer.space==='matte') {
       object(layer,['space','view','grade','nodes','mix'],'layer');
       expect(++mattes<=1,'one matte layer');
@@ -427,7 +436,7 @@ export function describeGraph(scene) {
     for (const node of nodes) {
       caps.add(node.type);
       if(node.type==='text'&&node.stroke)caps.add('text-outline');
-      if(['grotesk','plex'].includes(node.family))caps.add('typeface');
+      if(['grotesk','plex','fable'].includes(node.family))caps.add('typeface');
       if(['annulus','shard'].includes(node.type))caps.add('studio-mesh');
       if(node.bake)caps.add('baked-motion');
       if(node.gradient?.stops.some(stop=>stop[1].length===9))caps.add('gradient-alpha');
@@ -452,6 +461,7 @@ export function describeGraph(scene) {
   }
   for (const layer of scene.graph?.layers??[]) {
     caps.add(layer.space);
+    if (layer.space==='realm') {caps.add('realm');continue}
     if (layer.space==='matte') {for (const node of layer.nodes) caps.add('plate-'+node.type);continue}
     if (layer.relief) caps.add('relief');
     if (layer.overlay) caps.add('overlay');

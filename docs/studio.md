@@ -16,7 +16,7 @@ The studio picks a picture by matching Indonesian and English keywords. It does 
 
 ## Styles
 
-Twenty-one styles draw the same story: Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+Twenty-two styles draw the same story: Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
 
 All shapes are drawn for this project from graph primitives. Balok and Di kota ini are original block designs. They are not affiliated with Roblox, Minecraft or any other game.
 
@@ -27,6 +27,28 @@ The **Lagi viral** templates follow story formats that were common in AI short v
 Balok and Di kota ini use soft plastic figures with drawn faces. The classroom, the living room and the kitchen are furnished in full. When a sentence says that everything floats, such as "Tiba-tiba semua meja melayang!", the whole room takes off, and it falls again at "Gravitasi kembali!".
 
 **Format** adds a repeating element: a town sign, a day counter, a life bar that drains, a POV tag, or a part number that ends on "Bersambung". Writing "Hari 3" in a sentence sets the counter. CCTV scenes are drawings. Do not present them as real footage.
+
+### Negeri Kabut
+
+Seven human actors play your story in a misty fantasy town: a forest road, a bamboo house, the town gate, a market street and a small shop. Clothes have woven threads, seams and batik. Cloaks and skirts swing as people walk, and lips move when someone speaks.
+
+Write it like a play. Put each speaker on their own line. A line without a name belongs to the narrator:
+
+```text
+Seorang pengembara tiba di gerbang kota.
+Penjaga: Berhenti! Siapa yang mengutusmu?
+Pengembara: Ibu.
+Akhirnya ia mendapat telur itu. [BARANG LANGKA | Telur Setengah Kilo | Jangan sampai pecah]
+```
+
+- **Notices.** Brackets with a bar show a notice over the sentence before them: a small heading, a title and an optional note. **Kamera → Label di layar** does the same for one clip.
+- **Who plays whom.** Every studio character is given one of the seven people. *Ibu*, *Kakek*, *Penjaga*, *Penjual*, *Petani* and *Pengembara* have their own. Animals and robots become townsfolk.
+- **Acting.** Hands follow what is said. *Berhenti* raises a palm, *silakan* shows the way, a question opens a hand, and *jangan* earns a scolding finger from Ibu. To choose yourself, select a clip and change its action or feeling under **Tokoh**.
+- **Where.** Homes, villages and schools become the bamboo house, cities become the market, and palaces become the gate. Nature and space become the forest.
+- **Limits.** People walk, stand, gesture and carry eggs. Sleeping, falling, dancing and flying are shown by posture and face only. Time of day and weather do not change this town yet. A recorded narrator is heard, but characters do not get voices of their own.
+- **The first time takes a while.** Bodies are sewn and cloth is rehearsed on your computer. On a laptop with Intel UHD graphics, a four-clip play took about a minute and a half. Results are kept in the `realm` folder of the workbench, up to 1.5 GB, and later openings are quick. Exports are slower than in other styles: 48 seconds at 1080 × 1920 took about 15 minutes on the same laptop. It needs WebGL 2 and a graphics chip.
+
+The body shapes come from MakeHuman's CC0 data. The town, clothes, faces, names and plays are TARANOXA's own and are not affiliated with any game. The layer behind the style is described in [graph.md](graph.md#realm).
 
 ### Sinematik 2.5D
 
@@ -104,7 +126,7 @@ Recordings are kept in the **Narasi** folder of the Workbench and can be used in
 
 ## Characters
 
-There are 49 ready-made characters, including ten fruits and vegetables, a zombie, a skeleton and a water bear. Add up to six to a story, rename them and change four colors. **Simpan ke Karakter saya** keeps one on this computer for any project.
+There are 51 ready-made characters, including ten fruits and vegetables, a zombie, a skeleton and a water bear. Add up to six to a story, rename them and change four colors. **Simpan ke Karakter saya** keeps one on this computer for any project.
 
 Write the name in a sentence and the character appears. Role words such as guru, raja or kucing also work. *Dia* keeps the previous character on stage, and *mereka* brings in two. The first action and place words choose what happens and where:
 

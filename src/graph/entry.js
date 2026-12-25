@@ -2,7 +2,8 @@ import {drawGraph,hasOverlay} from './draw.js';
 import {drawFrame as drawLegacy} from '../scene/draw.js';
 export {dissolveAt} from '../scene/dissolve.js';
 export {mixFrame} from '../scene/transition.js';
-export {installResource} from './draw.js';
+export {hasResource,installResource,warm} from './draw.js';
+export {nameOf as realmName,needsOf as realmNeeds} from '../realm/spec.js';
 export {curve} from './expression.js';
 
 import {glide,journeys,lettering,meet,roomy} from './journey.js';

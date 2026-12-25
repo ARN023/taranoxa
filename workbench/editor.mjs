@@ -57,10 +57,14 @@ export function editor(scene){
     }
   }
   for(const layer of g.layers){
-    if(layer.camera)for(const k of ['x','y','z','tx','ty','tz','fov','span'])
+    if(layer.camera&&layer.space!=='realm')for(const k of ['x','y','z','tx','ty','tz','fov','span'])
       add('Camera',k.toUpperCase(),layer.camera,k,['fov','span'].includes(k)?.1:-1000,k==='fov'?150:1000,.1);
   }
   for(const layer of g.layers){
+    if(layer.space==='realm'){
+      for(const [i,cut] of layer.camera.entries()){const kind=layer.camera.length>1?'Kamera '+(i+1):'Kamera';add(kind,'fov',cut,'fov',10,80,.5,30);if(typeof cut.soft==='number')add(kind,'soft',cut,'soft',0,1.5,.05,.5)}
+      continue;
+    }
     if(layer.space!=='matte'){walk(layer.nodes,layer.space==='3d');continue}
     for(const [kind,target,spec] of [['Kamera',layer.view,viewFields],['Warna film',layer.grade,gradeFields],...layer.nodes.map(n=>[n.type,n,plates[n.type].fields])])
       for(const key in target)if(spec[key]&&typeof target[key]==='number')add(kind,key,target,key,spec[key].lo,spec[key].hi,.01,spec[key].value);

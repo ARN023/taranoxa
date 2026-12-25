@@ -16,7 +16,7 @@ export function context(input) {
       ...(graph.recipes?{recipes:Object.fromEntries(Object.entries(graph.recipes).map(([k,v])=>[k,v.params??{}])),
         construction:'Use assembly.from with a promoted recipe for a new composition. Node patches affect only this instance.'}:{}),
       ...(graph.direction?{art:{look:graph.direction.look,quality:graph.direction.quality,
-        subjects:graph.layers.flatMap(l=>l.nodes.map(n=>n.id).filter(Boolean)).slice(0,20)},
+        subjects:graph.layers.flatMap(l=>(l.nodes??[]).map(n=>n.id).filter(Boolean)).slice(0,20)},
         revision:'Use nodes keyed by one listed subject for a targeted change to placement or opacity.'}:{}),
       task:graph.direction?'Return JSON with version, base and set or nodes. Preserve unrelated properties.':'Change only declared numeric controls or seconds. Return JSON with version, base and set.',
       example:{version:1,base:fingerprint(input),set:{[key]:params[key]===lo?hi:lo}}};
@@ -49,7 +49,7 @@ export function adapt(input, patch) {
         for (const bone of node.bones??[]) if (bone.children) collect(bone.children);
       }
     }
-    for (const layer of source.graph.layers) collect(layer.nodes);
+    for (const layer of source.graph.layers) collect(layer.nodes??[]);
     for (const nodes of Object.values(source.graph.components??{})) collect(nodes);
     fields(patch.nodes,[...targets.keys()],'patch.nodes');
     for (const [id,values] of Object.entries(patch.nodes)) {

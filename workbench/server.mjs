@@ -11,6 +11,8 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {limit as archiveLimit} from './portable.mjs';
 import {catalog,starters} from './catalog.mjs';
 import {bundleCanvas} from '../tools/scene-bundle.mjs';
+import {actors as realmActors,checkNeed} from '../src/realm/spec.js';
+import {workshop} from '../src/realm/workshop.js';
 import {browserPath} from '../tools/canvas-render.mjs';
 import {parseJSON} from '../src/scene/files.js';
 import {publicError} from '../src/graph/session.js';
@@ -91,6 +93,8 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
     const path='/press/'+face+'.woff2';
     staticFiles.set(path,['font/woff2',await readFile(new URL('.'+path,import.meta.url))]);
   }
+  for(const name of ['style',...Object.keys(realmActors)])staticFiles.set('/press/realm/'+name+'.jpg',['image/jpeg',await readFile(new URL('./press/realm/'+name+'.jpg',import.meta.url))]);
+  const realm=workshop(join(root,'realm'));
   for(const file of ['paper','camera','valley','postmark']){
     const path='/press/'+file+'.svg';
     staticFiles.set(path,['image/svg+xml',await readFile(new URL('.'+path,import.meta.url))]);
@@ -129,11 +133,24 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
         try{
           const s=await handle.stat();
           if(!['dev','ino','size','mtimeMs','nlink'].every(k=>s[k]===item.s[k]))throw Error('Output changed');
-          res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':s.size,'Content-Disposition':'attachment; filename="'+basename(item.file)+'"'});
+          // The page names the file itself. Download managers seize replies marked as attachments,
+          // and the page would wait forever.
+          res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':s.size});
           const {pipeline}=await import('node:stream/promises');
           await pipeline(handle.createReadStream(),res);
         }finally{await handle.close()}
         return;
+      }
+      if(req.url==='/realm'){
+        const {prepare,need}=parseJSON(await bytes(req,400000));
+        if(prepare){
+          if(!Array.isArray(prepare)||prepare.length>200)throw Error('Terlalu banyak permintaan.');
+          for(const item of prepare.map(checkNeed))realm.get(item).catch(()=>{});
+          return reply(200,{});
+        }
+        const made=await realm.get(checkNeed(need));
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':made.length});
+        return res.end(made);
       }
       if(req.url==='/voice')return reply(200,await app.action({op:'voice',pid:req.headers['x-project']},await bytes(req,11520044)));
       if(req.url==='/speech')return reply(200,await app.action({op:'takeKeep',draft:req.headers['x-draft']},await bytes(req,25000000)));

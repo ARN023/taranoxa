@@ -35,7 +35,7 @@ export function performVoice(plan,pcm,offset){
    node.children?.forEach(visit);
    node.bones?.forEach(b=>b.children?.forEach(visit));
   }
-  for(const layer of scene.graph.layers)layer.nodes.forEach(visit);
+  for(const layer of scene.graph.layers)layer.nodes?.forEach(visit);
   if(track){
    shot.scene=validateScene(scene);
    shot.visual=sha256(JSON.stringify(['voice-1',shot.visual,track]));
