@@ -70,6 +70,7 @@ The **Mutu** tab on the right belongs to every style with human actors. It is sa
 | **Ultra** | sharper edges, for a large screen | about 145 ms |
 | **Sinematik** | the finest, and the slowest to export | about 210 ms |
 
+- **What an export costs.** On the same laptop one frame of 1080 × 1920 with two people took about 0.4 seconds at **Rendah**, 0.5 at **Tinggi** and 0.9 at **Sinematik**. **Tinggi** used about 1.2 GB of graphics memory and **Sinematik** about 2.2 GB, so the two finest levels draw one frame at a time.
 - **Sliders** under the levels change one part each: shade on the face, skin, eyes, shine and swing of hair, swing of cloth, lines, rim of light, softness of shade, shade under the feet and in creases, glow, exposure, blur of the background and colour. Shadow detail, edge smoothing and resolution follow the level until you choose them. **Kembali ke bawaan** clears everything.
 - **The light preview is a draft.** It keeps every choice about the look but never works harder than **Sedang**. Click **Penuh** to see what the export will draw.
 - **Bayangan tokoh** decides whose shadow falls where, for stories that play with shadows. A person can lose their shadow, stand outside the shade of others, or keep only the soft mark under their feet. The choice follows them into every clip. **Semua di klip ini** speaks for everyone in the selected clip.
