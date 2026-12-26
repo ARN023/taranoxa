@@ -19,6 +19,8 @@ import {recast} from '../workbench/timeline.mjs';
 import {Vector3} from 'three';
 import {beatNames, performer} from '../src/realm/feel.js';
 import {mould, moulds, veil} from '../src/realm/mould.js';
+import {reach} from '../src/realm/doll.js';
+import {outline, surface} from '../src/realm/drape.js';
 
 const layerOf = scene => scene.graph.layers.find(l => l.space === 'realm');
 const base = () => ({space: 'realm', place: 'home', cast: [{who: 'mother', at: [0, .5, 0]}], camera: [{t: 0, of: 0, eye: [0, 0, 2], look: [0, 0, 0], fov: 30}]});
@@ -175,12 +177,36 @@ test('the packed bodies are the recorded CC0 data', async () => {
   assert.ok(gestures.length > 8 && Object.keys(moods).length > 10);
 });
 
-test('the gentle town dresses everyone as a small, round-headed person', () => {
+test('the gentle town dresses everyone as an animated person', () => {
   for (let seed = 1; seed < 160; seed++) for (const sex of ['m', 'f']) {
     const look = shuffle(seed, {sex, theme: 'imut', age: seed % 3 ? .05 : .8, veil: sex === 'f' && seed % 7 === 0}); assert.equal(look.figure, 'cute'); assert.deepEqual(look, shuffle(seed, {sex, theme: 'imut', age: seed % 3 ? .05 : .8, veil: sex === 'f' && seed % 7 === 0}));
   }
   const real = shuffle(12, {sex: 'm', age: .6, role: 'side'}), small = lookFor({base: 'boy', name: 'Budi', look: real}, 'imut'); assert.equal(small.figure, 'cute'); assert.deepEqual([small.wear, small.skin, small.hair], [real.wear, real.skin, real.hair]); assert.notEqual(lookFor({base: 'boy', name: 'Budi', look: small}, 'kota').figure, 'cute');
   assert.deepEqual([settingFor({place: 'plain', time: 'siang', theme: 'imut', scenery: {kind: 'sakura'}}).weather, settingFor({place: 'plain', time: 'siang', theme: 'imut', scenery: {kind: 'tatami'}}).weather, settingFor({place: 'plain', time: 'siang', weather: 'rain', theme: 'imut', scenery: {kind: 'sakura'}}).weather], ['petals', 'clear', 'rain']);
+});
+
+test('animated people have a chin, long legs and a head that fits the body', {timeout: 120000}, async () => {
+  const at = (x, y, z) => { const l = Math.hypot(x, y, z), d = {x: x / l, y: y / l, z: z / l}, r = reach(d); return [d.x * r, d.y * r, d.z * r]; };
+  // Seen from the front: widest beside the eyes, much narrower at the mouth, and a small chin set forward.
+  assert.ok(at(1, 0, 0)[0] > at(1, -.75, 0)[0] * 1.15 && at(1, -.75, 0)[0] > at(1, -2, 0)[0] * 1.5); assert.ok(at(0, -2, 1)[2] > -at(0, -2, -1)[2] * 1.15);
+  const THREE = await import('three'), {sew} = await import('../src/realm/sew.js'), {rig} = await import('../src/realm/body.js');
+  for (const [sex, legs, top] of [['f', 'pleats', 'hoodie'], ['m', 'jeans', 'tee']]) {
+    const block = sew({kind: 'body', person: {sex, figure: 'cute', hair: {cut: 'bob', color: '#3a231a'}, wear: [{item: top}, {item: legs}, {item: 'sneakers'}]}}), size = block.readUInt32LE(0), head = JSON.parse(block.toString('utf8', 4, 4 + size)), from = Math.ceil((4 + size) / 4) * 4, bones = head.bones.map(() => new THREE.Bone()), R = rig(bones, head), P = n => R.P1[R.id[n]];
+    const hip = P('upperleg01.L').y, high = .233 * R.headSize, tall = P('head').y - hip + R.tall + (1.546 + .113 - head.common[R.id.head].head[1]) * R.headSize, heads = tall / high, shoulders = P('upperarm01.L').x - P('upperarm01.R').x;
+    assert.ok(heads > 5.2 && heads < 6.3, sex + ' heads ' + heads); assert.ok(R.tall / tall > .48, 'legs'); assert.ok(shoulders > .197 * R.headSize * .85 && shoulders < .197 * R.headSize * 1.5, 'shoulders ' + shoulders);
+    const part = n => { const p = head.pieces.find(q => q.name === n), rest = new Int16Array(block.buffer.slice(block.byteOffset + from + p.attributes.rest[0], block.byteOffset + from + p.attributes.rest[0] + p.attributes.rest[1] * 2)), index = new Uint32Array(block.buffer.slice(block.byteOffset + from + p.index[0], block.byteOffset + from + p.index[0] + p.index[1] * 4)); return {rest, index}; };
+    // A hand is open at the wrist and nowhere else: no missing nails.
+    const {index} = part('hands'), edges = new Map(), next = new Map(); for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = index[i + k], b = index[i + (k + 1) % 3]; if (edges.delete(b + '_' + a)) continue; edges.set(a + '_' + b, [a, b]); } for (const [a, b] of edges.values()) next.set(a, b); let loops = 0; const seen = new Set(); for (const a of next.keys()) { if (seen.has(a)) continue; loops++; let q = a; while (q !== undefined && !seen.has(q)) { seen.add(q); q = next.get(q); } } assert.equal(loops, 2, 'openings in the hands');
+    // Trousers belong to the legs, not to the wrists beside them.
+    const legsOf = part('trousers'); assert.ok(legsOf.index.every(i => Math.abs(legsOf.rest[i * 3]) < .34 * head.near), 'stray cloth');
+  }
+});
+
+test('cloth keeps clear of a raised knee, and pleats are pressed into it', () => {
+  const r = .1, leg = {a: {x: 0, y: 1, z: 0}, b: {x: 0, y: .6, z: .4}, r}, mid = outline([{...leg, lean: 1}], 0, 1, .8); assert.ok(Math.abs(mid - (.2 + r * Math.SQRT2)) < 1e-6); assert.ok(outline([leg], 0, 1, .8) < mid); assert.ok(outline([{...leg, lean: 1}], 0, 1, .605) <= .4 + r + 1e-6); assert.ok(Math.abs(outline([{...leg, lean: 1}], 1, 0, .8) - r) < 1e-6);
+  const nu = 72, nv = 12, cone = new Float32Array(nu * nv * 3); for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) cone.set([Math.sin(i / nu * 2 * Math.PI) * (.14 + .01 * j), 1 - .04 * j, Math.cos(i / nu * 2 * Math.PI) * (.14 + .01 * j)], (j * nu + i) * 3);
+  const flat = surface(nu, nv, true, [1.4, .5], 4, 2), folded = surface(nu, nv, true, [1.4, .5], 4, 2, {pleats: 24}), depth = s => { s.fill(cone); const p = s.geometry.attributes.position, row = 289, last = p.count - row, far = []; for (let i = 0; i < row; i++) far.push(Math.hypot(p.getX(last + i), p.getZ(last + i))); return Math.max(...far) - Math.min(...far); };
+  assert.ok(depth(flat) < .002); assert.ok(depth(folded) > .012); assert.ok(folded.geometry.attributes.normal.array.every(Number.isFinite));
 });
 
 test('moulded hair is whole for every haircut, with and without a hat', () => {
@@ -191,7 +217,7 @@ test('moulded hair is whole for every haircut, with and without a hat', () => {
   }
 });
 
-test('a headscarf leaves the painted face open and covers the rest of a round head', () => {
+test('a headscarf leaves the painted face open and covers the rest of the head', () => {
   const g = veil({shift: new Vector3(), bone: 3}), {rest, position} = g.attributes; assert.ok(position.array.every(Number.isFinite)); let face = 0, crown = 0; for (let i = 0; i < rest.count; i++) { const [x, y, z] = [rest.getX(i), rest.getY(i), rest.getZ(i)]; if (z > .10 && Math.abs(x) < .055 && y > 1.47 && y < 1.585) face++; if (y > 1.62) crown++; } assert.equal(face, 0); assert.ok(crown > 100);
 });
 

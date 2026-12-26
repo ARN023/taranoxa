@@ -25,7 +25,7 @@ export const figures = {
   lead: {m: {head: .895, thigh: 1.20, shin: 1.235, arm: 1.10, fore: 1.11, shoulder: 1.06}, f: {head: .925, thigh: 1.215, shin: 1.225, arm: 1.07, fore: 1.09, shoulder: .955}},
   plain: {m: {head: .93, thigh: 1.12, shin: 1.13, arm: 1.08, fore: 1.09, shoulder: 1.06}, f: {head: .945, thigh: 1.11, shin: 1.12, arm: 1.05, fore: 1.06, shoulder: 1.02}},
   // Large eyes, a small nose and mouth, round cheeks: a figure from a gentle animated film.
-  cute: {m: {head: 1.50, thigh: .90, shin: .88, arm: .90, fore: .89, shoulder: .80}, f: {head: 1.54, thigh: .91, shin: .88, arm: .88, fore: .88, shoulder: .80}},
+  cute: {m: {head: 1.31, thigh: 1.06, shin: 1.09, arm: .98, fore: .97, shoulder: .93, neck: [1.34, .80], chest: [.87, .95, .86], hips: [.84, 1, .86], legs: [.84, .82], arms: [.84, .82], hand: .86, foot: .92}, f: {head: 1.34, thigh: 1.09, shin: 1.12, arm: .95, fore: .94, shoulder: .89, neck: [1.40, .72], chest: [.81, .94, .82], hips: [.86, 1, .86], legs: [.84, .80], arms: [.78, .76], hand: .80, foot: .86}},
   small: {m: {head: .985, thigh: 1.05, shin: 1.05, arm: 1.04, fore: 1.05, shoulder: 1.0}, f: {head: .985, thigh: 1.04, shin: 1.04, arm: 1.02, fore: 1.03, shoulder: .99}},
 };
 const traits = ['eyes', 'tilt', 'nose', 'bridge', 'jaw', 'chin', 'lips', 'cheek', 'brow'], blood = ['asian', 'caucasian', 'african'];
@@ -56,7 +56,7 @@ export function resolve(look) {
   // No open shape of an African woman is packed, so her features come from the others.
   const mix = {...from}; if (F && mix.african) { mix.asian = (mix.asian ?? 0) + mix.african * .5; mix.caucasian = (mix.caucasian ?? 0) + mix.african * .5; delete mix.african; } const sum = Object.values(mix).reduce((a, b) => a + b, 0);
   // The cute figure is slight for everyone: a girl's body is half way to a slim boy's.
-  if (figure === 'cute') { for (const [sex_, k] of F ? [['female', .42], ['male', .58]] : [['male', 1]]) { add(`asian-${sex_}-young`, k); add(`universal-${sex_}-young-averagemuscle-averageweight`, k * (sex_ === 'female' ? 1.1 : .35)); if (sex_ === 'male') add('universal-male-young-averagemuscle-minweight', k * .65); else add('universal-female-young-averagemuscle-maxweight', -k * .1); } }
+  if (figure === 'cute') { for (const [sex_, k] of F ? [['female', .54], ['male', .46]] : [['male', 1]]) { add(`asian-${sex_}-young`, k); add(`universal-${sex_}-young-averagemuscle-averageweight`, k * (sex_ === 'female' ? 1.1 : .35)); if (sex_ === 'male') add('universal-male-young-averagemuscle-minweight', k * .65); else add('universal-female-young-averagemuscle-maxweight', -k * .1); } }
   else for (const [r, k] of Object.entries(mix)) { add(`${r}-${word}-young`, k / sum * (1 - age)); add(`${r}-${word}-old`, k / sum * age); }
   for (const [years, part] of figure === 'cute' ? [] : [['young', 1 - age], ['old', age]]) { if (part < .02) continue; const base = `universal-${word}-${years}-`, up = Math.max(0, heft), down = Math.max(0, -heft), m = F ? 0 : muscle * (1 - up * .5);
     if (F) { add(base + 'averagemuscle-averageweight', part * (1 - up + down * .35)); add(base + 'averagemuscle-maxweight', part * (up - down * .35)); }
@@ -69,7 +69,7 @@ export function resolve(look) {
   push(f('lips'), [0, 1.4725, .142], .015, {grow: [-.02, .22, .04], move: [0, 0, .0010]}); push(f('cheek'), [.050, 1.507, .112], .020, {move: [.0012, .0012, .0032]}); push(f('brow'), [.030, 1.562, .128], .020, {move: [0, 0, .0036]});
   if (cute) {
     // A slight, flat body under a big head.
-    if (F) push(1, [.078, 1.215, .085], .085, {move: [0, 0, -.022]}); push(1, [0, 1.24, .01], .26, {grow: [-.20, 0, -.22]}); push(1, [0, 1.03, 0], .19, {grow: [-.16, 0, -.24]}); push(1, [0, .88, -.01], .20, {grow: [F ? -.12 : -.18, 0, -.18]}); push(1, [.10, .66, 0], .19, {grow: [-.18, 0, -.18], move: [-.010, 0, 0]}); push(1, [.10, .35, -.01], .16, {grow: [-.14, 0, -.14]}); push(1, [.17, 1.30, .01], .10, {move: [-.014, -.004, 0]});
+    if (F) push(1, [.078, 1.205, .085], .080, {move: [0, 0, -.033]}); push(1, [0, 1.04, 0], .12, {grow: [F ? -.14 : -.08, 0, -.12]});
   }
   if (lead && F) { push(1, [0, 1.055, .0], .105, {grow: [-.13, 0, -.10]}); push(1, [0, 1.585, .138], .030, {move: [0, .001, .003]}); } if (lead && !F) { push(1, [0, 1.03, .0], .11, {grow: [-.07, 0, -.07]}); push(1, [0, 1.30, .02], .12, {grow: [.05, 0, .02]}); }
   const color = hair.color ?? '#1c1411', brows = F || age > .7 ? 'thinbrow' : 'brow', extra = {none: [], stubble: ['stubble'], short: ['shortbeard'], moustache: ['trimtash', 'stubble'], full: ['beard'], long: ['longbeard']}[beard];

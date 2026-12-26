@@ -118,7 +118,7 @@ An actor can have a `person` instead of a `who`, and `place` can be a setting in
                      {"item": "pleats", "motif": "check", "color": "#2e3440"}, {"item": "sneakers"}]}}
 ```
 
-- `figure` is `lead`, `plain`, `small` or `cute`. The cute figure has a round head, a painted face and moulded hair, and `iris` sets the colour of its eyes. `age` and `muscle` go from 0 to 1, `heft` from -1 to 1. `face` moves nine traits between -1 and 1.
+- `figure` is `lead`, `plain`, `small` or `cute`. The cute figure is slender, about five and a half heads tall, with a painted face, a small chin and moulded hair, and `iris` sets the colour of its eyes. `age` and `muscle` go from 0 to 1, `heft` from -1 to 1. `face` moves nine traits between -1 and 1.
 - `wear` needs a top, trousers or a skirt, and shoes. Each piece takes one place on the body. `fabric`, `motif`, `loose`, `long` and a `word` of up to 8 capitals change it. [look.js](../src/realm/look.js) lists every piece, haircut, fabric and motif.
 
 ```json

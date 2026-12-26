@@ -1,18 +1,35 @@
-// The gentle animated look: a round, smooth head with a face that is painted, not moulded.
+// The gentle animated look: a smooth head with a small chin and a face that is painted, not moulded.
 // Eyes, brows, mouth, cheeks and tears are drawn in the shader from a few numbers, so a
 // feeling can be as large as it needs to be and nothing ever looks like a mask.
 import * as THREE from 'three';
 import {noise, soften} from './skin.js';
 const {sin, cos, abs, max, min, hypot, sqrt, exp} = Math, S = (a, b, x) => { x = min(1, max(0, (x - a) / (b - a))); return x * x * (3 - 2 * x); }, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 export const MIDDLE = [0, 1.546, .026];
-// How far the round head reaches in a direction, on the common body.
-export function reach(d) { const down = max(0, -d.y), up = max(0, d.y), front = max(0, d.z), rx = .1035 * (1 - .20 * S(.45, 1, down) - .02 * up) * (1 + .075 * exp(-(((d.y + .40) / .26) ** 2)) * S(.1, .7, front)), ry = d.y < 0 ? .1065 : .1120, rz = d.z > 0 ? .1010 - .004 * S(.2, .8, down) : .1080 * (1 - .10 * S(.35, 1, down)), r = 1 / sqrt((d.x / rx) ** 2 + (d.y / ry) ** 2 + (d.z / rz) ** 2); return r + .0042 * exp(-((d.x / .085) ** 2) - (((d.y + .335) / .085) ** 2)) * S(.7, .9, d.z) + .0030 * exp(-((d.x / .20) ** 2) - (((d.y + .90) / .16) ** 2)) * front; }
-// Moves the points of an ordinary head onto the round one. The neck stays with the body.
-export function round(g, shift) {
+// The head in level slices, from the crown to the chin: height, half width, front and back.
+// A full crown and soft cheeks, then a jaw that runs in to a small chin set well forward.
+const slices = [[.1130, 0, -.004, -.004], [.1095, .0290, .030, -.040], [.1000, .0535, .057, -.069], [.0800, .0780, .0800, -.0945], [.0500, .0940, .0935, -.1090], [.0150, .0985, .0975, -.1110], [-.0150, .0972, .0955, -.1040], [-.0400, .0896, .0950, -.0890], [-.0620, .0762, .0942, -.0680], [-.0820, .0578, .0900, -.0410], [-.1000, .0378, .0826, -.0080], [-.1130, .0205, .0722, .0220], [-.1200, 0, .0490, .0490]];
+const TOP = slices[0][0], LOW = slices.at(-1)[0], MANY = 480, table = (() => {
+  // Squares of the half sizes run straight into both ends, so the ends come out round.
+  const y = slices.map(q => q[0]), rows = [q => q[1] ** 2, q => ((q[2] - q[3]) / 2) ** 2, q => (q[2] + q[3]) / 2].map(f => slices.map(f)), n = y.length, out = new Float64Array((MANY + 1) * 3);
+  rows.forEach((v, c) => { const d = v.slice(1).map((x, k) => (x - v[k]) / (y[k + 1] - y[k])), m = v.map((_, k) => k === 0 ? d[0] : k === n - 1 ? d[n - 2] : d[k - 1] * d[k] <= 0 ? 0 : 2 * d[k - 1] * d[k] / (d[k - 1] + d[k])); for (let i = 0; i <= MANY; i++) { const at = LOW + (TOP - LOW) * i / MANY; let k = 0; while (k < n - 2 && at < y[k + 1]) k++; const h = y[k + 1] - y[k], u = (at - y[k]) / h; out[i * 3 + c] = (2 * u ** 3 - 3 * u * u + 1) * v[k] + (u ** 3 - 2 * u * u + u) * h * m[k] + (-2 * u ** 3 + 3 * u * u) * v[k + 1] + (u ** 3 - u * u) * h * m[k + 1]; } });
+  return out; })();
+const inside = (x, y, z) => { const k = (y - LOW) / (TOP - LOW) * MANY; if (k <= 0 || k >= MANY) return false; const i = k | 0, f = k - i, g = c => table[i * 3 + c] * (1 - f) + table[i * 3 + 3 + c] * f, m = z - g(2); return x * x / max(1e-9, g(0)) + m * m / max(1e-9, g(1)) < 1; };
+// How far the head reaches in a direction, on the common body.
+export function reach(d) { let lo = .03, hi = .16; for (let i = 0; i < 20; i++) { const r = (lo + hi) / 2; if (inside(d.x * r, d.y * r, d.z * r)) lo = r; else hi = r; } const tip = max(0, d.z); return (lo + hi) / 2 + .0052 * exp(-((d.x / .070) ** 2) - (((d.y + .345) / .075) ** 2)) * S(.7, .9, tip) + .0016 * exp(-((d.x / .16) ** 2) - (((d.y + .70) / .08) ** 2)) * tip; }
+// Moves the points of an ordinary head onto this one. It closes under the jaw and turns as one piece.
+export function round(g, shift, bone) {
   const P = g.attributes.position, R = g.attributes.rest, C = V(...MIDDLE), n = P.count, face = new Float32Array(n * 3), d = V();
-  for (let i = 0; i < n; i++) { const r = V().fromBufferAttribute(R, i), k = S(1.384, 1.422, r.y + .40 * max(0, r.z - .030)); d.copy(r).sub(C); d.y *= .96; d.normalize(); const p = d.clone().multiplyScalar(reach(d)).add(C); face.set(p.toArray(), i * 3); const neck = V(P.getX(i), P.getY(i), P.getZ(i)), thin = 1 - .20 * S(1.34, 1.40, r.y); neck.x *= thin; neck.z = shift.z + (neck.z - shift.z) * thin; p.add(shift).lerp(neck, 1 - k); P.setXYZ(i, p.x, p.y, p.z); if (k < .5) face[i * 3 + 2] = -1; }
-  g.computeVertexNormals(); const N = g.attributes.normal, e = .01; for (let i = 0; i < n; i++) { if (face[i * 3 + 2] === -1) continue; const p = V(face[i * 3], face[i * 3 + 1], face[i * 3 + 2]).sub(C).normalize(), a = V().crossVectors(abs(p.y) > .9 ? V(1, 0, 0) : V(0, 1, 0), p).normalize(), b = V().crossVectors(p, a), at = q => q.normalize().clone().multiplyScalar(reach(q)), u = at(p.clone().addScaledVector(a, e)).sub(at(p.clone().addScaledVector(a, -e))), v = at(p.clone().addScaledVector(b, e)).sub(at(p.clone().addScaledVector(b, -e))), m = u.cross(v).normalize(); if (m.dot(p) < 0) m.negate(); N.setXYZ(i, m.x, m.y, m.z); }
+  for (let i = 0; i < n; i++) { d.fromBufferAttribute(R, i).sub(C); d.y *= .96; d.normalize(); const p = d.clone().multiplyScalar(reach(d)).add(C); face.set(p.toArray(), i * 3); p.add(shift); P.setXYZ(i, p.x, p.y, p.z); g.attributes.skinIndex.setXYZW(i, bone, 0, 0, 0); g.attributes.skinWeight.setXYZW(i, 1, 0, 0, 0); }
+  g.computeVertexNormals(); const N = g.attributes.normal, e = .01; for (let i = 0; i < n; i++) { const p = V(face[i * 3], face[i * 3 + 1], face[i * 3 + 2]).sub(C).normalize(), a = V().crossVectors(abs(p.y) > .9 ? V(1, 0, 0) : V(0, 1, 0), p).normalize(), b = V().crossVectors(p, a), at = q => q.normalize().clone().multiplyScalar(reach(q)), u = at(p.clone().addScaledVector(a, e)).sub(at(p.clone().addScaledVector(a, -e))), v = at(p.clone().addScaledVector(b, e)).sub(at(p.clone().addScaledVector(b, -e))), m = u.cross(v).normalize(); if (m.dot(p) < 0) m.negate(); N.setXYZ(i, m.x, m.y, m.z); }
   return {geometry: g, face: new THREE.BufferAttribute(face, 3)};
+}
+// The neck at one height: how wide, and how far forward its middle is.
+export const gorge = y => [.049 + .034 * S(1.392, 1.335, y), -.002 + .24 * (y - 1.34)];
+// A plain, smooth neck from inside the collar to inside the head, darker under the chin.
+export function throat(shift, id) {
+  const cols = 40, rows = 16, pos = [], rest = [], si = [], sw = [], idx = [], stops = [[1.365, 'spine01'], [1.410, 'neck01'], [1.438, 'neck02'], [1.462, 'neck03'], [1.490, 'head']];
+  for (let i = 0; i <= rows; i++) for (let j = 0; j <= cols; j++) { const y = 1.335 + .150 * i / rows, a = j / cols * 2 * Math.PI, [wide, mid] = gorge(y); pos.push(sin(a) * wide + shift.x, y + shift.y, mid + cos(a) * wide * .95 + shift.z); rest.push(0, S(1.395, 1.455, y + .010 * cos(a)), -1); let k = 0; while (k < 3 && y > stops[k + 1][0]) k++; const t = S(stops[k][0], stops[k + 1][0], y); si.push(id[stops[k][1]], id[stops[k + 1][1]], 0, 0); sw.push(1 - t, t, 0, 0); if (i && j) { const b = i * (cols + 1) + j, q = b - cols - 1; idx.push(q - 1, q, b - 1, q, b, b - 1); } }
+  const g = new THREE.BufferGeometry(); for (const [n, v, z, T] of [['position', pos, 3, Float32Array], ['rest', rest, 3, Float32Array], ['skinIndex', si, 4, Uint16Array], ['skinWeight', sw, 4, Float32Array]]) g.setAttribute(n, new THREE.BufferAttribute(new T(v), z)); g.setIndex(new THREE.BufferAttribute(new Uint32Array(idx), 1)); g.computeVertexNormals(); g.userData.names = []; return g;
 }
 // All a face needs to know, in four groups of numbers.
 export const blank = () => ({lids: {value: new THREE.Vector4(1, 1, 0, 0)}, brows: {value: new THREE.Vector4(0, 0, 0, 0)}, mouth: {value: new THREE.Vector4(0, 0, 0, 0)}, mark: {value: new THREE.Vector4(.3, 0, 0, 0)}, gaze2: {value: new THREE.Vector3(0, 0, 1)}, time_: {value: 0}});
@@ -33,9 +50,9 @@ export function visage({tone, iris = '#6b4326', brow = '#3a231a', scalp = null, 
       float aa(float d,float w){return smoothstep(w,-w,d);}
       float stroke(vec2 p,vec2 a,vec2 b,float ra,float rb){vec2 q=p-a,e=b-a;float h=clamp(dot(q,e)/dot(e,e),0.,1.);return length(q-e*h)-mix(ra,rb,h);}
       // One eye. p in metres from its centre, s which side. Returns light in w.
-      vec4 oneEye(vec2 p,float s,vec3 c){float w=.00055,lit=0.;p.x*=s;vec3 ink=vec3(.040,.018,.018);float o=lids.x,arc=max(lids.z,lids.w);
-        if(o>.13&&arc<.5){vec2 q=p/vec2(.0212,.0292);float b=pow(abs(q.x),2.5)+pow(abs(q.y),2.35),lid=q.y-(min(o,1.)*1.96-.96-.16*q.x*q.x)-(o>1.?(o-1.)*3.:0.);float hole=smoothstep(1.05,.96,b)*smoothstep(.035,-.035,lid);
-          vec2 g=vec2(gaze2.x*s,gaze2.y)*vec2(.0085,.0070);vec2 i=(p-g-vec2(-.0006,-.0008))/(vec2(.0172,.0246)*lids.y);float r=length(i);vec3 ir=mix(irisTint*2.3+.06,irisTint*.22,smoothstep(-.70,.55,i.y));ir=mix(ir,irisTint*3.1+.12,smoothstep(.62,.05,length((i-vec2(0.,-.58))*vec2(.72,1.05)))*.75);ir*=.94+.10*sin(atan(i.y,i.x)*22.);ir=mix(ir,irisTint*.10,smoothstep(.80,.96,r));ir=mix(vec3(.012,.008,.012),ir,smoothstep(.40,.50,length(i*vec2(1.12,.94)-vec2(0.,.06))));
+      vec4 oneEye(vec2 p,float s,vec3 c){float w=.00055,lit=0.;p.x*=s;p.y-=p.x*.055*(.4+.6*lashes);vec3 ink=vec3(.040,.018,.018);float o=lids.x,arc=max(lids.z,lids.w);
+        if(o>.13&&arc<.5){vec2 q=p/vec2(.0212,.0292);float b=pow(abs(q.x),2.5)+pow(abs(q.y),2.35),lid=q.y-(min(o,1.)*1.84-.96-.20*q.x*q.x)-(o>1.?(o-1.)*3.:0.);float hole=smoothstep(1.05,.96,b)*smoothstep(.035,-.035,lid);
+          vec2 g=vec2(gaze2.x*s,gaze2.y)*vec2(.0085,.0070);vec2 i=(p-g-vec2(-.0006,.0004))/(vec2(.0168,.0262)*lids.y);float r=length(i);vec3 ir=mix(irisTint*2.3+.06,irisTint*.22,smoothstep(-.70,.55,i.y));ir=mix(ir,irisTint*3.1+.12,smoothstep(.62,.05,length((i-vec2(0.,-.58))*vec2(.72,1.05)))*.75);ir*=.94+.10*sin(atan(i.y,i.x)*22.);ir=mix(ir,irisTint*.10,smoothstep(.80,.96,r));ir=mix(vec3(.012,.008,.012),ir,smoothstep(.40,.50,length(i*vec2(1.12,.94)-vec2(0.,.06))));
           vec3 e=mix(ir,vec3(.90,.89,.90),smoothstep(.97,1.03,r));iris_=max(iris_,hole*smoothstep(.86,.78,r));e*=mix(1.,.60,smoothstep(.25,.95,q.y+.12*(1.-o)));float h1=smoothstep(.0068,.0060,length((p-g-vec2(-.0058*s,.0098))*vec2(1.,.86))),h2=smoothstep(.0032,.0026,length(p-g-vec2(.0066*s,-.0102))),h3_=smoothstep(.0017,.0012,length(p-g-vec2(.0020*s,-.0142)));float h=clamp(h1+h2*.85+h3_*.6,0.,1.);c=mix(c,e,hole);lit=h*hole;
           float top=max(smoothstep(.20,.06,abs(b-1.05))*smoothstep(-.02,.30,q.y)*step(lid,.10),smoothstep(.135,.05,abs(lid+.01))*smoothstep(1.16,1.04,b));top=max(top,aa(stroke(p,vec2(.0168,.0150*min(1.,o)),vec2(.0262,.0205*min(1.,o)-.002),.0021,.0005),w));if(lashes>.5)top=max(top,aa(stroke(p,vec2(.0192,.0090*o),vec2(.0268,.0122*o-.001),.0016,.0004),w));c=mix(c,ink,clamp(top,0.,1.)*.96);float low=smoothstep(.075,.02,abs(b-1.04))*smoothstep(-.45,-.85,q.y);c=mix(c,ink*3.,low*.55);
           float fold=smoothstep(.030,.008,abs(length((p-vec2(.0,-.0010))/vec2(.0236,.0345*min(1.06,max(.6,o))))-1.))*smoothstep(.008,.016,p.y);c=mix(c,c*vec3(.72,.52,.50),fold*.55);}
@@ -52,7 +69,7 @@ export function visage({tone, iris = '#6b4326', brow = '#3a231a', scalp = null, 
         // Tears run from the lower lid, and shock turns the brow blue.
         if(mark.y>.02){float x=abs(u)-.0425,y=v+.0400,run=smoothstep(.004,-.002,y)*smoothstep(-.068,-.050,v),wide_=.0068+.0014*sin(v*240.+time_*9.),d=abs(x)-wide_;float t=aa(d,.0006)*run*mark.y,rim=smoothstep(.0026,.0,abs(d))*t;c=mix(c,vec3(.60,.82,.98)+.12*sin(v*300.+time_*14.),t*.80);c=mix(c,vec3(.96),rim*.7);lit_=max(lit_,rim*.35);}
         if(mark.z>.01){float g=smoothstep(-.012,.055,v)*mark.z;c=mix(c,c*vec3(.38,.46,.72),g*.85);float n_=smoothstep(.35,.10,abs(fract(u*230.)-.5))*smoothstep(.014,.030,v)*smoothstep(.062,.040,v);c=mix(c,vec3(.10,.12,.26),n_*mark.z*.55);}}
-        {float ln=mix(.056,-.066,smoothstep(.060,-.012,P.z));c=mix(c,rootTint*.80,smoothstep(ln-.002,ln+.005,P.y)*step(-.5,vRest.z)*haired);}
-        diffuseColor.rgb=c;}`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=vec3(1.)*lit_*.85;'); };
+        {float ln=mix(mix(.056,-.018,smoothstep(.060,-.012,P.z)),-.066,smoothstep(-.036,-.062,P.z));c=mix(c,rootTint*.80,smoothstep(ln-.002,ln+.005,P.y)*step(-.5,vRest.z)*haired);}
+        if(vRest.z<-.5)c*=mix(vec3(1.),vec3(.84,.66,.64),vRest.y);diffuseColor.rgb=c;}`).replace('#include <emissivemap_fragment>', 'totalEmissiveRadiance=vec3(1.)*lit_*.85;'); };
   m.customProgramCacheKey = () => 'visage'; m.look = look; return m;
 }

@@ -9,7 +9,7 @@ const code = text => { let a = 7; for (const ch of String(text)) a = Math.imul(a
 const dice = seed => { let n = (Math.abs(Math.trunc(seed)) * 7919 + 13) % 2147483646 + 1; const r = () => (n = n * 48271 % 2147483647) / 2147483647; for (let i = 0; i < 4; i++) r(); return r; };
 const C = {cream: '#e6dfd0', white: '#e9e6df', black: '#1d1e22', coal: '#2c2e34', navy: '#2b3a55', olive: '#55583f', brown: '#6a4a35', sand: '#b9a27f', grey: '#8a8d92', rust: '#a5492e', teal: '#2f6b66', mustard: '#c4943c', wine: '#6d2f35', sage: '#879c80', rose: '#c08d88', lilac: '#a698c0', sky: '#7c9cb8', camel: '#a07c56', forest: '#2f4a3c', denim: '#3a5272', ink: '#24314a'};
 const calm = ['cream', 'white', 'black', 'coal', 'navy', 'grey', 'sand'], glad = ['rust', 'teal', 'mustard', 'wine', 'sage', 'rose', 'lilac', 'sky', 'forest', 'olive'], low = ['coal', 'navy', 'olive', 'brown', 'sand', 'grey'];
-// Softer colours for the round-headed people, always as sets that go together.
+// Softer colours for the animated people, always as sets that go together.
 const sweets = [{top: '#f0c9cf', over: '#fff4e6', low: '#5a5f78', shoe: '#f2eee6', pop: '#d9788a'}, {top: '#f6efdf', over: '#6f8f84', low: '#4a5f80', shoe: '#f2efe8', pop: '#d9a441'}, {top: '#f4f0e8', over: '#e3b04b', low: '#7a3f4c', shoe: '#4a2f22', pop: '#e3b04b'}, {top: '#bfe0d6', over: '#efe6d6', low: '#efe6d6', shoe: '#f2eee6', pop: '#4a8a78'}, {top: '#ffd9a8', over: '#8fc0a9', low: '#6f8fb0', shoe: '#f08a5d', pop: '#f08a5d'}, {top: '#d9d3ef', over: '#8f86c4', low: '#4b4a63', shoe: '#efeaf6', pop: '#f0b45e'}, {top: '#cfe3f2', over: '#4f78a8', low: '#e9e1d2', shoe: '#fbf6ec', pop: '#e87f72'}, {top: '#fbeecb', over: '#c9a77c', low: '#5b4a46', shoe: '#6a4a35', pop: '#c65b4e'}];
 const words = ['NUSA', 'SENJA', 'KABUT', '07', 'RIMBA', 'KOTA', 'BINTANG', '99', 'HALO'];
 // Outfits by name. Each gets a die and gives a list of pieces.
@@ -40,7 +40,7 @@ const hairOf = {m: {young: ['messy', 'curtain', 'crop', 'part', 'slick', 'curls'
 const dark = ['#15100e', '#1a1311', '#1f1613', '#2a1c15', '#17120f'], warmHair = ['#3a2418', '#5a3422', '#6b4327', '#4a2c1e'], bold = ['#c9bba6', '#7a2f3a', '#3f4a78', '#8a8f98', '#b3703f', '#4a3560'];
 const skins = {m: ['#b98f72', '#a87c5e', '#9a7053', '#c09a7c', '#8f6244', '#7a5138'], f: ['#c59c80', '#b98b6c', '#caa48a', '#a87c5e', '#8f6547', '#d0ab92']};
 const lipsOf = ['#a5564f', '#b0605a', '#8f4540', '#a84b4a', '#b56a5c'];
-// The gentle style: round heads, large eyes and soft clothes.
+// The gentle style: large eyes, small chins and soft clothes.
 const candy = {m: {young: ['messy', 'curtain', 'part', 'curls', 'crop', 'messy'], old: ['part', 'slick', 'crop']}, f: {young: ['bob', 'twin', 'waves', 'pony', 'shoulder', 'fringe', 'pixie', 'long'], old: ['bun', 'bob', 'bun']}}, locks = ['#3a231a', '#2b2220', '#4a2f22', '#6b4327', '#2b2636'], dreamy = ['#c98f6a', '#e2b9c6', '#8f86c4', '#7fb0b8', '#d9a45f', '#b9857a'], irises = ['#7a4a2a', '#3f5f7a', '#5a6fa8', '#4a8a78', '#8a5a2a', '#7a4a8a', '#a8624a'];
 const cosy = [
   {id: 'santai', sex: 'mf', wear: (r, c) => [w('hoodie', c.top, {accent: c.pop, motif: 'plain', loose: .7}), r() < .5 ? w('jeans', '#5f7fa8') : w('shorts', c.low, {fabric: 'denim'}), w('sneakers', c.shoe, {accent: c.pop})]}, {id: 'bomber', sex: 'mf', wear: (r, c) => [w('tee', '#f7f2e6'), w('jacket', c.over, {accent: c.pop, fabric: 'cotton'}), w('jeans', '#4a5f80'), w('hightops', c.shoe, {accent: c.pop})]},
