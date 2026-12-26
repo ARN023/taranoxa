@@ -37,5 +37,5 @@ export function hide({color, edge = 0, clip = false, intro = '', place = 'vCuv',
       ${edge ? `float e=min(uv.y,${f(edge)}-uv.y);c=mix(c*1.9+vec3(.035,.022,.012),c,smoothstep(.0,.0042,e+.002*(mid-.5)));hh+=smoothstep(0.,.0035,e)*.0014;${stitch ? `{float d=dash(uv.x,e,.0072,.0011,120.),dip=exp(-pow((e-.0072)/.0016,2.));c*=1.-.45*dip;c=mix(c,vec3(.42,.33,.20)*(.7+.5*mid),d);hh+=d*.0009-dip*.0007;}` : ''}` : ''}
       ${extra}
       diffuseColor.rgb=c;`).replace('#include <normal_fragment_maps>', 'normal=bend(-vViewPosition,normal,hh,1.);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.74-.30*shine+.25*crack+.10*(mid-.5),.34,.95);'); };
-  const own = sameAs('hide', edge, clip, intro, place, scale, stitch, crack, extra); m.customProgramCacheKey = () => own; return m;
+  m.userData.cloth = 'leather'; const own = sameAs('hide', edge, clip, intro, place, scale, stitch, crack, extra); m.customProgramCacheKey = () => own; return m;
 }

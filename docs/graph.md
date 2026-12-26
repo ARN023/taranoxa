@@ -106,7 +106,21 @@ A layer with `space: "realm"` shows human actors in a fantasy town. A scene name
 - Hands, looks, moods and bows are lists of moments in seconds. Springs carry each one into the next.
 - A camera cut measures `eye` and `look` from the eyes of actor `of`, or from the ground without it. `push` moves it slowly until the next cut. `aim` names an actor to follow with the lens while the camera itself stays where it is, and `roll` tilts it.
 - `words` hold an actor, a start, an end and the word. Lips follow the letters.
-- `drawn: true` on the layer draws cute figures like an animated film: flat colours in two tones, a fine line wherever one thing ends and another begins, and a painted place behind them. Without it they are lit softly like the other people.
+- `drawn: true` on the layer draws cute figures like an animated film. Shade falls in soft steps, warm in the light and cool in the shadow, and every material answers light in its own way: skin, hair, cotton, wool, silk, leather, plastic and metal. A face takes its shade from a map that is worked out in code, eyes are drawn in layers, tufts of hair swing on their own, and a fine line in the colour of the material follows every edge. The place behind them looks painted. Without `drawn` they are lit softly like the other people.
+- `finish` on the layer sets how finely it is drawn, and `shades` whose shadow falls where. Both are described below.
+
+### Finish and shadows
+
+```json
+{"space": "realm", "drawn": true, "finish": {"level": "ultra", "outline": 0.8, "bloom": 1.4, "aa": "fine"},
+ "shades": {"ao": true}, "cast": [{"person": {}, "shades": {"cast": false, "receive": true, "contact": false}}]}
+```
+
+- `level` is `low`, `medium`, `high`, `ultra` or `cinematic`. Without a finish a layer is drawn as `high`. A level sets the resolution people are drawn at, the size of the shadow picture, the number of samples for edges, creases, blur and lines, and whether the background is painted.
+- Every other field turns one part of the look, and 1 is the usual amount: `face`, `skin`, `eyes`, `hair`, `sway` (how far hair swings), `cloth` (how far cloth swings), `outline`, `rim`, `ramp` (how soft the edge of shade is), `contact` (shade under the feet), `ao` (shade in creases), `bloom`, `dof`, `grade`. `exposure` goes from -1 to 1 stops around 0, and `scale` from 0.5 to 2 replaces the resolution of the level. `shadow` is `low`, `medium` or `high`, and `aa` is `off`, `fast` or `fine`. [finish.js](../src/realm/finish.js) holds the ranges.
+- A project may carry one `finish` next to its `shots`. It is laid under every realm layer, and what a layer asks for itself wins.
+- `shades` has four switches: `cast`, `receive`, `contact` and `ao`. On the layer they speak for everyone, on an actor for that person. Someone who casts no shadow leaves no mark under their feet either, unless `contact` asks for it. `"shadow": false` on an actor is the older way to write `"shades": {"cast": false}`, and still works. A shadow that walks on its own is an actor with `dusk`, as before.
+- Lettering lies in its own layer above the lens, so blur, bloom, exposure and smoothing never reach it.
 
 ### People and places
 

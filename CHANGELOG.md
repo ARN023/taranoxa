@@ -17,6 +17,14 @@
 - Cut the clothes of every described person cleanly: cloth hangs from the shoulders, folds only at the elbow, the cuff and the hem, and no layer catches in another. T-shirts and sweaters have a knitted neckband, hoods lie as a soft roll, and skirts have pressed pleats, keep their shape and clear a raised knee.
 - Draw animated faces to the proportions of animation: eyes at the middle of the head, a small nose, a mouth close to a short chin, full cheeks and small ears. Hair follows the skull, stands highest at the crown and falls in locks of different width.
 - Draw Kota Sakura like a 3D animated film: two flat tones that follow the sun and the shadows, fine coloured lines around people, hair and clothes, a crisp band of light on the hair and a background that looks painted. A realm layer asks for it with `drawn`.
+- Redraw Kota Sakura from the shape of the head to the last frame of the lens:
+  - Faces take their shade from a distance map worked out in code, so it falls the way animators plan it from any side. Eyes have a deep iris, a ring, a pupil, two highlights and light that gathers at the far side. A fringe throws its own shape on the forehead.
+  - Eight kinds of material answer light differently. Hair carries two rings of light along its strands and is darker at the root. A rim of light, the lines and the shade in creases are found from a first look at who stands where.
+  - Hair hangs in tufts on springs, with weight, damping, wind, and a head and shoulders that keep it out. Hems lag a little behind the body. Clothes have turned-in edges with a thickness, and headscarves fall in folds from under the chin.
+  - People blink unevenly, glance, breathe with their shoulders and never hold their fingers quite still. Lips glide from sound to sound.
+- Add **Mutu**, a panel with five quality levels and 17 controls for scenes with human actors. It is kept with the project, checked by the engine, and used by the preview and the export. Scenes and projects can carry the same settings as `finish`.
+- Let a story decide whose shadow falls where: thrown, received, under the feet and in creases, for one person or a whole clip.
+- Set the cameras of Kota Sakura to the real height of its people.
 - Fix missing nails on the thumbs of human actors and a strip of trouser cloth left around their wrists.
 - Let described people act with their whole body. Feelings are read from the words, start with a reaction such as a gasp, a hop or a sob, and are answered by whoever listens. People walk, run, skip or drag their feet across the ground while the camera stands, arrive and stop, comfort each other, share an umbrella and hold what a line mentions.
 - Redraw the hair of human actors as smooth locks under a thin veil of strands.

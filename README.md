@@ -44,7 +44,7 @@ These features are on `main` and are newer than the last tagged release. The [ch
 
 ![Six frames from the built-in play Bayangan yang hilang: a girl in a beanie notices something, gasps, asks a friend at a small shrine, and cries in front of a bright little store while the friend waits](docs/studio-sakura.jpg)
 
-The **Kota Sakura** style is drawn like a 3D animated film, with flat colours, fine lines and painted backgrounds. It reads feelings from the words and lets people act them out: they gasp, cry, comfort each other, and really walk from one place to another. These frames come from a built-in template too. [How people move and react](docs/studio.md#how-people-move-and-react).
+The **Kota Sakura** style is drawn like a 3D animated film: light in soft steps, layered eyes, hair that swings in tufts, fine lines and painted backgrounds. Five quality levels and a slider for every part of the look are kept with the project. The style reads feelings from the words and lets people act them out: they gasp, cry, comfort each other, and really walk from one place to another. These frames come from a built-in template too. [How people move and react](docs/studio.md#how-people-move-and-react).
 
 ![Six frames from the built-in play Setengah kilo telur: a hooded traveler on a forest road, the gate guard, a mother in batik, an old man in the market and a basket of eggs](docs/studio-kabut.jpg)
 

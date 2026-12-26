@@ -25,7 +25,7 @@ export const figures = {
   lead: {m: {head: .895, thigh: 1.20, shin: 1.235, arm: 1.10, fore: 1.11, shoulder: 1.06}, f: {head: .925, thigh: 1.215, shin: 1.225, arm: 1.07, fore: 1.09, shoulder: .955}},
   plain: {m: {head: .93, thigh: 1.12, shin: 1.13, arm: 1.08, fore: 1.09, shoulder: 1.06}, f: {head: .945, thigh: 1.11, shin: 1.12, arm: 1.05, fore: 1.06, shoulder: 1.02}},
   // Large eyes, a small nose and mouth, round cheeks: a figure from a gentle animated film.
-  cute: {m: {head: 1.38, thigh: 1.06, shin: 1.09, arm: .98, fore: .97, shoulder: .88, neck: [1.14, .88], chest: [.82, .94, .84], hips: [.84, 1, .86], legs: [.84, .82], arms: [.84, .82], hand: .86, foot: .92}, f: {head: 1.41, thigh: 1.09, shin: 1.12, arm: .95, fore: .94, shoulder: .85, neck: [1.18, .80], chest: [.77, .93, .80], hips: [.86, 1, .86], legs: [.84, .80], arms: [.78, .76], hand: .80, foot: .86}},
+  cute: {m: {head: 1.33, thigh: 1.10, shin: 1.14, arm: .98, fore: .97, shoulder: .88, neck: [1.14, .88], chest: [.82, .94, .84], hips: [.84, 1, .86], legs: [.84, .82], arms: [.84, .82], hand: .86, foot: .92}, f: {head: 1.35, thigh: 1.13, shin: 1.17, arm: .95, fore: .94, shoulder: .85, neck: [1.18, .80], chest: [.77, .93, .80], hips: [.86, 1, .86], legs: [.84, .80], arms: [.78, .76], hand: .80, foot: .86}},
   small: {m: {head: .985, thigh: 1.05, shin: 1.05, arm: 1.04, fore: 1.05, shoulder: 1.0}, f: {head: .985, thigh: 1.04, shin: 1.04, arm: 1.02, fore: 1.03, shoulder: .99}},
 };
 const traits = ['eyes', 'tilt', 'nose', 'bridge', 'jaw', 'chin', 'lips', 'cheek', 'brow'], blood = ['asian', 'caucasian', 'african'];

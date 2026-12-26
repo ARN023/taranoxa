@@ -20,6 +20,7 @@ import * as Director from './directed.mjs';
 import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
 import {castRealm} from './realm.mjs';
 import {checkLook} from '../src/realm/look.js';
+import {checkFinish,checkShades,knobs,levels,maps,smoothing} from '../src/realm/finish.js';
 import {airNames,cutNames,cuts,faceFor,isVeiled,kinds,lookFor,outfits,readScenery,redress,shuffle,dressCast,spotNames,spotOf} from './wardrobe.mjs';
 import {compose,inserts,readSeries,storyboard} from './narration.mjs';
 import {actions,characters,persona,places,readCast,times,weathers} from './cast.mjs';
@@ -183,7 +184,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
       if(user)throw Error('Rekaman ini masih dipakai proyek “'+user.title+'”.');
       return takes.drop(q.id);
     }
-    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look,big,picture,theme})=>({id,name,about,look,...(big?{big}:{}),...(theme?{theme}:{}),...(picture?{picture}:{})})),outfits:outfits.map(({id,name,sex})=>({id,name,sex})),cuts:Object.keys(cuts).map(id=>({id,name:cutNames[id]})),spots:Object.keys(kinds).map(id=>({id,name:spotNames[id]})),airs:Object.keys(airNames).map(id=>({id,name:airNames[id]})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,personas:personas(),
+    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look,big,picture,theme})=>({id,name,about,look,...(big?{big}:{}),...(theme?{theme}:{}),...(picture?{picture}:{})})),outfits:outfits.map(({id,name,sex})=>({id,name,sex})),cuts:Object.keys(cuts).map(id=>({id,name:cutNames[id]})),spots:Object.keys(kinds).map(id=>({id,name:spotNames[id]})),airs:Object.keys(airNames).map(id=>({id,name:airNames[id]})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,finish:{levels:Object.keys(levels),knobs,shadows:Object.keys(maps),smoothing},personas:personas(),
       characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
     if(q.op==='castPreview'){
       // Small sample scenes that the page draws itself as pictures for its pickers.
@@ -487,7 +488,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
         case 'clips':{
           const book=journal(p),spec=p.refs.length?planProject(lib,p.refs,book):{shots:[]};
           return {rev:p.rev,title:p.title,film:!!book.film,narration:book.concept??'',
-            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:book.studio?.cast??[],take:voiceOf(book),series:book.studio?.series??null,
+            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:book.studio?.cast??[],take:voiceOf(book),series:book.studio?.series??null,finish:book.studio?.finish??null,
             clips:spec.shots.map((shot,i)=>{
               const {scene}=get(shot.ref),{caption='',purpose='',notes=''}=book.shots[i];
               return {ref:shot.ref,in:shot.in,out:shot.out,dissolve:shot.dissolve??0,via:shot.via??null,caption,purpose,notes,made:staged(pid,shot.ref),
@@ -559,6 +560,37 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
           }
           if(!count)throw Error('Tokoh ini tidak ada di adegan dengan pemain manusia.');
           if(book.studio?.cast)book.studio.cast=book.studio.cast.map(c=>c.name===who?{...c,look:found}:c);
+          await compileProject(lib,planProject(lib,refs,book));
+          return commit(p,refs,book);
+        }
+        // How finely every 3D scene of this film is drawn, in the preview and in the export.
+        case 'finish':{
+          if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
+          const book=journal(p);
+          if(book.film)throw Error('Film terpandu memakai mutu tetap.');
+          let finish=null;
+          if(q.finish!==null)try{finish=checkFinish(q.finish)}catch{throw Error('Pengaturan mutu tidak dikenal.')}
+          // Only what differs from the usual is kept.
+          finish=finish&&Object.fromEntries(Object.entries(finish).filter(([k,v])=>k==='level'?v!=='high':v!==knobs[k]?.[2]));
+          book.studio={...book.studio};if(finish&&Object.keys(finish).length)book.studio.finish=finish;else delete book.studio.finish;
+          await (p.refs.length&&compileProject(lib,planProject(lib,p.refs,book)));
+          return commit(p,p.refs,book);
+        }
+        // Who has a shadow. A person keeps the choice in every clip, unless only one is meant.
+        case 'shades':{
+          if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
+          const book=journal(p),refs=p.refs.slice(),who=q.name??null;let count=0;
+          if(book.film)throw Error('Film terpandu memakai bayangan tetap.');
+          if(who!==null&&typeof who!=='string')throw Error('Tokoh tidak dikenal.');
+          if(q.set!==null)try{checkShades(q.set,'shades')}catch{throw Error('Pengaturan bayangan tidak dikenal.')}
+          for(const [i,ref] of refs.entries()){
+            const made=staged(pid,ref);
+            if(!made||!styleOf(made.style).realm||q.index!==undefined&&i!==q.index||who!==null&&!made.actors.some(a=>a.name===who))continue;
+            const {all,people={}}=made.shades??{},own=Object.fromEntries(Object.entries({...people,...(who!==null?{[who]:q.set}:{})}).filter(([,v])=>v&&Object.keys(v).length)),whole=who===null?q.set:all,shades={...(whole&&Object.keys(whole).length?{all:whole}:{}),...(Object.keys(own).length?{people:own}:{})};
+            const item=get(ref),next=recast(item,{...made,shades:null},Object.keys(shades).length?{shades}:{}),saved=await lib.generate(item.id,next.scene);
+            remember(pid,saved.ref,meta(pid,ref)?.title??item.id);stage(pid,saved.ref,next.made);refs[i]=saved.ref;count++;
+          }
+          if(!count)throw Error('Bayangan hanya bisa diatur pada adegan dengan pemain manusia.');
           await compileProject(lib,planProject(lib,refs,book));
           return commit(p,refs,book);
         }

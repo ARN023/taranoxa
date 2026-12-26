@@ -100,7 +100,9 @@ async function produce(plan, project, target, {frame, full = false, signal, onPr
     const cache = full ? null : new FrameCache(project,cacheMiB);
     const resources=new Map([...plan.assets].map(([hash,{bytes}])=>[hash,bytes]));
     const pages=[page];
-    while (!preview && pages.length<(realm.size?Math.min(lanes,2):lanes)) pages.push(await open());
+    // The finest levels fill the memory of a small graphics card on their own.
+    const heavy=graphs.some(s=>s.scene.graph.layers.some(l=>['ultra','cinematic'].includes(l.finish?.level)||l.finish?.scale>1.4));
+    while (!preview && pages.length<(realm.size?Math.min(lanes,heavy?1:2):lanes)) pages.push(await open());
     const crew=pages.map(page=>({page,loaded:new Set(),installed:new Set(),graphAssets:new Set(),busy:Promise.resolve()}));
     async function draw(i,{page,loaded,installed,graphAssets}) {
       signal?.throwIfAborted();

@@ -213,11 +213,11 @@ test('cloth keeps clear of a raised knee, and pleats are pressed into it', () =>
 
 test('moulded hair is whole for every haircut, with and without a hat', () => {
   for (const cut of Object.keys(moulds)) for (const hat of [null, 'beanie']) {
-    const {locks, ties} = mould({cut, color: '#3a231a', seed: 4}, {shift: new Vector3(), bone: 3, hat}), {position, normal, skinIndex} = locks.attributes;
-    assert.ok(position.count > 200 && position.array.every(Number.isFinite) && normal.array.every(Number.isFinite), cut); assert.ok(locks.index.array.every(i => i < position.count), cut); assert.ok(skinIndex.array.every((v, i) => i % 4 || v === 3));
+    const {locks, ties, chains} = mould({cut, color: '#3a231a', seed: 4}, {shift: new Vector3(), bone: 3, hat}), {position, normal, skinIndex, skinWeight} = locks.attributes;
+    assert.ok(position.count > 200 && position.array.every(Number.isFinite) && normal.array.every(Number.isFinite), cut); assert.ok(locks.index.array.every(i => i < position.count), cut); assert.ok(skinIndex.array.every(v => v <= chains.length * 3), 'every point hangs on the head or on a tuft'); let off = 0; for (let i = 0; i < position.count; i++) off = Math.max(off, Math.abs(skinWeight.getX(i) + skinWeight.getY(i) + skinWeight.getZ(i) + skinWeight.getW(i) - 1)); assert.ok(off < 1e-4, cut); assert.ok(chains.length <= 80 && (cut === 'buzz' || hat || chains.length > 2), cut + ' ' + chains.length);
     assert.equal(ties.length, {twin: 2, pony: 1, bun: 1}[cut] ?? 0);
     // A head of hair is taller than the skull and never spreads into a mushroom at the sides.
-    if (!hat && !ties.length && cut !== 'buzz') { let wide = 0, top = 0; for (let i = 0; i < position.count; i++) { const y = position.getY(i); if (y > 1.50) wide = Math.max(wide, Math.abs(position.getX(i))); top = Math.max(top, y); } assert.ok(wide < .0900 * 1.30, cut + ' width ' + wide); assert.ok(top > 1.546 + .118 + .008, cut + ' top ' + top); }
+    if (!hat && !ties.length && cut !== 'buzz') { let wide = 0, top = 0; for (let i = 0; i < position.count; i++) { const y = position.getY(i); if (y > 1.50) wide = Math.max(wide, Math.abs(position.getX(i))); top = Math.max(top, y); } assert.ok(wide < .0900 * (moulds[cut].wild ? 1.42 : 1.30), cut + ' width ' + wide); assert.ok(top > 1.546 + .118 + .008, cut + ' top ' + top); }
   }
 });
 
@@ -228,7 +228,7 @@ test('a headscarf leaves the painted face open and covers the rest of the head',
 test('new code in any file that shapes a body or its movement makes new results', async () => {
   // Followed from the workers' own imports. The files left out only colour things.
   const walk = async (name, seen = new Set()) => { if (seen.has(name)) return seen; seen.add(name); for (const [, next] of (await readFile(new URL('../src/realm/' + name + '.js', import.meta.url), 'utf8')).matchAll(/from '\.\/([\w-]+)\.js'/g)) await walk(next, seen); return seen; };
-  for (const [kind, start, free] of [['body', 'sew', ['skin', 'body']], ['drape', 'rehearse', ['skin', 'hair', 'style', 'mould', 'doll', 'setting']]]) assert.deepEqual([...await walk(start)].filter(f => !used[kind].includes(f) && !free.includes(f)), [], kind);
+  for (const [kind, start, free] of [['body', 'sew', ['skin', 'body']], ['drape', 'rehearse', ['skin', 'hair', 'style', 'mould', 'doll', 'setting', 'finish']]]) assert.deepEqual([...await walk(start)].filter(f => !used[kind].includes(f) && !free.includes(f)), [], kind);
 });
 
 test('feelings move the whole body, smoothly and always the same way', () => {

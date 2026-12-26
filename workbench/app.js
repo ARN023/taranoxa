@@ -230,10 +230,18 @@ async function sceneOf(ref) {
     const {focus, ...rest} = lens;
     light.graph.direction.lens = {...rest, smooth: false};
   }
-  if (item.scene.graph?.layers.some(l => l.space === 'realm')) { light = structuredClone(item.scene); light.graph.layers.find(l => l.space === 'realm').draft = true; }
-  const entry = {...item, image, light};
+  const entry = {...item, image, light, stored: item.scene};
   scenes.set(ref, entry);
   if (scenes.size > 96) scenes.delete(scenes.keys().next().value);
+  return entry;
+}
+// Scenes with 3D people carry the finish of the film. The light preview draws them as a draft.
+function polished(entry) {
+  if (!entry.stored.graph?.layers.some(l => l.space === 'realm')) return entry;
+  const key = JSON.stringify(S.data.finish ?? null);
+  if (entry.finish === key) return entry;
+  entry.finish = key; entry.scene = window.Taranoxa.refine(entry.stored, S.data.finish);
+  entry.light = structuredClone(entry.scene); entry.light.graph.layers.find(l => l.space === 'realm').draft = true;
   return entry;
 }
 async function reload() {
@@ -241,7 +249,7 @@ async function reload() {
   let start = 0;
   for (const clip of S.data.clips) {
     clip.start = start; clip.length = clip.out - clip.in; start += clip.length;
-    clip.item = await sceneOf(clip.ref);
+    clip.item = polished(await sceneOf(clip.ref));
   }
   await prepareRealm(S.data.clips.map(c => c.item.scene));
   await loadFaces(S.data.style, S.data.cast);
@@ -352,7 +360,8 @@ function drawRight() {
     body = enter?.[1]?.keys ? '<h3>Gerak masuk</h3><div class="chips">' + eases.map(e => '<button data-act="ease" data-arg="' + e + '" class="' + (enter[1].ease === e ? 'on' : '') + '">' + e + '</button>').join('') +
       '</div><p class="muted" style="margin-top:10px">Bentuk geraknya terlihat di Jalur gerak di bawah.</p>' : '<p class="muted">Gerak masuk tersedia pada adegan yang dibuat dari naskah.</p>';
   }
-  box.innerHTML = '<div class="tabs" role="tablist">' + [['clip', 'Klip'], ['actor', 'Tokoh'], ['camera', 'Kamera'], ['lens', 'Lensa'], ['motion', 'Gerak']].map(([k, n]) =>
+  if (S.right === 'finish') body = finishForm(clip);
+  box.innerHTML = '<div class="tabs" role="tablist">' + [['clip', 'Klip'], ['actor', 'Tokoh'], ['camera', 'Kamera'], ['lens', 'Lensa'], ['finish', 'Mutu'], ['motion', 'Gerak']].map(([k, n]) =>
     '<button role="tab" aria-selected="' + (k === S.right) + '" data-act="right" data-arg="' + k + '" class="' + (k === S.right ? 'on' : '') + '">' + n + '</button>').join('') + '</div>' + body;
 }
 
@@ -389,6 +398,35 @@ function stageForm(made) {
     '<label class="field"><span>Nuansa</span><select data-stage="look">' + looks.map(l => '<option' + (l === made.look ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></label>' +
     '<p class="muted">Mengubah ini menggambar ulang adegan. Teks, durasi, lensa, dan gerak masuk tetap. Perubahan di Semua properti kembali ke awal.</p>';
 }
+// How finely 3D people and places are drawn: one level, then a slider for every part of the look.
+const levelTexts = {low: ['Rendah', 'Paling cepat, untuk komputer lama'], medium: ['Sedang', 'Cepat, untuk memeriksa cerita'], high: ['Tinggi', 'Bawaan, halus di layar HP'], ultra: ['Ultra', 'Lebih tajam, render lebih lama'], cinematic: ['Sinematik', 'Paling halus, render paling lama']};
+const knobTexts = [['Wajah dan mata', true, [['face', 'Bayangan wajah'], ['skin', 'Rona kulit'], ['eyes', 'Kilau mata']]], ['Rambut dan kain', false, [['hair', 'Kilau rambut', true], ['sway', 'Ayunan rambut', true], ['cloth', 'Ayunan kain']]], ['Garis dan cahaya', true, [['outline', 'Tebal garis'], ['rim', 'Cahaya tepi'], ['ramp', 'Lembut bayangan']]], ['Bayangan', false, [['contact', 'Bayangan di kaki'], ['ao', 'Bayangan celah']]], ['Kamera', false, [['bloom', 'Pendar cahaya'], ['exposure', 'Terang gambar'], ['dof', 'Latar kabur'], ['grade', 'Pewarnaan']]]];
+const knobValue = (k, v) => k === 'exposure' ? (v > 0 ? '+' : '') + Number(v).toFixed(1) : Math.round(v * 100) + '%';
+function finishForm(clip) {
+  const people = S.data.clips.filter(c => c.item.stored.graph?.layers.some(l => l.space === 'realm')), F = S.data.finish ?? {}, level = F.level ?? 'high';
+  if (!people.length) return '<p class="muted">Mutu 3D berlaku untuk gaya dengan pemain manusia: Kota Sakura, Kota Kita, Malam Neon, dan Negeri Kabut.</p>';
+  const drawn = people.some(c => c.item.stored.graph.layers.some(l => l.drawn)), {knobs} = S.kit.finish, pick = (key, name, list, value) => '<label class="field"><span>' + name + '</span><select data-finish="' + key + '">' + list.map(([id, text]) => '<option value="' + id + '"' + (String(id) === String(value) ? ' selected' : '') + '>' + text + '</option>').join('') + '</select></label>';
+  const slider = ([k, name]) => '<label class="slider wide"><span>' + name + '</span><input type="range" min="' + knobs[k][0] + '" max="' + knobs[k][1] + '" step=".05" data-finish="' + k + '" value="' + (F[k] ?? knobs[k][2]) + '"><span class="num">' + knobValue(k, F[k] ?? knobs[k][2]) + '</span></label>';
+  return '<h3>Tingkat</h3><div class="levels" role="group" aria-label="Tingkat mutu">' + S.kit.finish.levels.map(id => '<button data-act="finishLevel" data-arg="' + id + '" class="' + (id === level ? 'on' : '') + '" aria-pressed="' + (id === level) + '"><b>' + levelTexts[id][0] + '</b><small>' + levelTexts[id][1] + '</small></button>').join('') + '</div>' +
+    '<p class="muted">Berlaku untuk seluruh video dan tersimpan di proyek. Pratinjau Ringan memakai paling tinggi tingkat Sedang, ekspor memakai tingkat yang dipilih.</p>' +
+    knobTexts.filter(([, only]) => drawn || !only).map(([title, , list]) => '<h3>' + title + '</h3>' + list.filter(([, , only]) => drawn || !only).map(slider).join('') +
+      (title === 'Bayangan' ? '<div style="margin-top:10px">' + pick('shadow', 'Ketajaman bayangan', [['', 'Ikut tingkat'], ['low', 'Rendah'], ['medium', 'Sedang'], ['high', 'Tinggi']], F.shadow ?? '') + '</div>' : '') +
+      (title === 'Kamera' ? '<div class="pair" style="margin-top:10px">' + pick('aa', 'Tepi halus', [['', 'Ikut tingkat'], ['off', 'Mati'], ['fast', 'Cepat'], ['fine', 'Halus']], F.aa ?? '') + pick('scale', 'Resolusi gambar', [['', 'Ikut tingkat'], [.5, '50%'], [.75, '75%'], [1, '100%'], [1.25, '125%'], [1.6, '160%'], [2, '200%']], F.scale ?? '') + '</div>' : '')).join('') +
+    '<button class="quiet" data-act="finishReset" style="margin-top:10px"' + (S.data.finish ? '' : ' disabled') + '>Kembali ke bawaan</button>' + shadeForm(clip);
+}
+// A shadow can be part of the story, so it is chosen for each person and not by the level.
+const shadeTexts = {cast: 'Punya bayangan', receive: 'Terkena bayangan', contact: 'Bayangan di kaki', ao: 'Bayangan celah'};
+function shadeForm(clip) {
+  const layer = clip.item.stored.graph?.layers.find(l => l.space === 'realm'), {made} = clip;
+  if (!layer || !made) return '';
+  const row = (who, now) => '<div class="shades"><b>' + esc(who ?? 'Semua di klip ini') + '</b>' + Object.entries(shadeTexts).map(([k, n]) => '<label class="check"><input type="checkbox" data-shade="' + k + '" data-who="' + esc(who ?? '') + '"' + (now[k] ? ' checked' : '') + '>' + n + '</label>').join('') + '</div>';
+  const idle = window.Taranoxa.shadesOf(layer, {});
+  return '<h3>Bayangan tokoh</h3><p class="muted">Untuk cerita yang bermain dengan bayangan. Pilihan per tokoh ikut ke semua klipnya.</p>' + row(null, idle) + made.actors.slice(0, layer.cast.length).map((a, i) => row(a.name, window.Taranoxa.shadesOf(layer, layer.cast[i]))).join('') +
+    (made.shades ? '<button class="quiet" data-act="shadeReset">Kembalikan bayangan klip ini</button>' : '');
+}
+// The finish changes how scenes are drawn, not which scenes there are, so the timeline stays as it is.
+const setFinish = finish => { stop(); return run(async () => { const {rev} = await call('finish', {rev: S.data.rev, finish}); S.data = {...S.data, rev, finish: (await call('clips')).finish}; S.data.clips.forEach(c => polished(c.item)); drawRight(); paint(); }); };
+const setShades = (name, key, on) => { const made = S.data.clips[S.selected].made, now = name ? made.shades?.people?.[name] : made.shades?.all; return mutate(() => call('shades', {rev: S.data.rev, name: name || null, set: {...now, [key]: on}, ...(name ? {} : {index: S.selected})})); };
 // Shot size, camera move and which side of the place it looks at.
 function cameraForm(made) {
   const chips = (key, list, value) => '<div class="chips">' + list.map(x => '<button data-act="camera" data-arg="' + key + ':' + x.id + '" class="' + (x.id === value ? 'on' : '') + '" aria-pressed="' + (x.id === value) + '">' + esc(x.name) + '</button>').join('') + '</div>';
@@ -794,6 +832,9 @@ const actions = {
   safe: () => { S.safe = !S.safe; render(); },
   split, duplicate, remove: removeClip,
   join: i => toggleJoin(Number(i)),
+  finishLevel: level => setFinish({...S.data.finish, level}),
+  finishReset: () => setFinish(null),
+  shadeReset: () => mutate(async () => { const index = S.selected; for (const name of [null, ...Object.keys(S.data.clips[index].made.shades?.people ?? {})]) { const {rev} = await call('shades', {rev: S.data.rev, name, set: null, index}); S.data.rev = rev; } }),
   preset: name => restyle({lens: name === 'mati' ? null : name}),
   ease: name => restyle({ease: name}),
   export: () => run(exportDialog),
@@ -831,6 +872,8 @@ document.addEventListener('change', event => {
   else if (t.id === 'line') { if (t.value.trim()) restage({text: t.value.trim().replace(/\s+/g, ' ')}); }
   else if (t.id === 'caption') edit(list => { list[S.selected].caption = t.value; });
   else if (t.id === 'via') setJoin(S.selected, t.value);
+  else if (t.dataset.finish) { const {[t.dataset.finish]: old, ...rest} = S.data.finish ?? {}; setFinish({...rest, ...(t.value === '' ? {} : {[t.dataset.finish]: ['shadow', 'aa'].includes(t.dataset.finish) ? t.value : Number(t.value)})}); }
+  else if (t.dataset.shade) setShades(t.dataset.who, t.dataset.shade, t.checked);
   else if (t.dataset.lens !== undefined || t.id === 'smooth') {
     const lens = {};
     document.querySelectorAll('[data-lens]').forEach(el => { if (Number(el.value) > 0) lens[el.dataset.lens] = Number(el.value); });
@@ -866,6 +909,7 @@ document.addEventListener('input', event => {
   else if (t.dataset.voice) t.nextElementSibling.textContent = Math.round(t.value * 100);
   else if (t.id === 'zoom') { S.zoom = Number(t.value); drawTimeline(); paint(); }
   else if (t.dataset.lens !== undefined) t.nextElementSibling.textContent = t.value;
+  else if (t.dataset.finish && t.type === 'range') t.nextElementSibling.textContent = knobValue(t.dataset.finish, t.value);
 });
 
 // Dragging: the ruler scrubs, a clip edge trims, a clip body moves.

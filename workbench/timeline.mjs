@@ -13,6 +13,7 @@ export const ratios = ['9:16', '1:1', '16:9'];
 // Saved cuts are clamped, so a shortened scene or a moved shot stays renderable.
 export function planProject(lib, refs, book) {
   const spec = createProject(lib, refs);
+  if (book?.studio?.finish) spec.finish = book.studio.finish;
   spec.shots.forEach((shot, i) => {
     const cut = book?.shots[i]?.cut;
     if (!cut) return;

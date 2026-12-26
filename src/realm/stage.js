@@ -1,6 +1,7 @@
 // The stage draws one moment of a realm scene. It keeps a few places and people ready, so a
 // cut or a transition between two scenes does not build them again.
 import * as THREE from 'three';
+import {blinks as flutter, glance, lid} from './life.js';
 import {actor, lips, play} from './acts.js';
 import {S} from './body.js';
 import {shapes} from './feel.js';
@@ -10,7 +11,8 @@ import {builders} from './places.js';
 import {scenery} from './scenery.js';
 import {patch} from './world.js';
 import {lens} from './post.js';
-import {LAYER, mix} from './ink.js';
+import {LAYER, look, mix} from './ink.js';
+import {finishOf, shadesOf} from './finish.js';
 import {identity, levelOf, moods, nameOf, rehearsal} from './spec.js';
 
 const {sin, cos, min, max} = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), skies = {}, places = new Map(), people = new Map(), acts = new Map(), lenses = new Map();
@@ -35,22 +37,26 @@ const looks = {forest: {}, home: {key: [2.2, 2.0, 3.2], rim: [-2.5, 4.0, -5]}, g
 
 function arrange(canvas, layer, resources) {
   R ?? begin();
-  const {time: t, place, cast} = layer, W = placeOf(place), level = levelOf(place), ground = grounds[level], fine = layer.draft ? 1 : canvas.width * canvas.height > 1.2e6 ? 1.2 : 1.35, w = Math.round(canvas.width * fine), h = Math.round(canvas.height * fine);
+  const {time: t, place, cast} = layer, W = placeOf(place), level = levelOf(place), ground = grounds[level], F = finishOf(layer, canvas.width, canvas.height), w = Math.round(canvas.width * F.scale), h = Math.round(canvas.height * F.scale);
   if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
-  const count = {}, crew = [];
+  // A light changes the size of its shadow picture only when the finish asks for another one.
+  for (const [l, size] of [[key, F.shadow], [rim, Math.round(F.shadow * .75)]]) { if (l.shadow.mapSize.x !== size) { l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); l.shadow.map = null; } l.shadow.radius = F.soft; }
+  const count = {}, crew = [], feet = [], quiet = [];
   for (const [i, a] of cast.entries()) {
     const id = identity(a), body = resources.get('body-' + id); if (!body) continue;
     const slot = id + (layer.drawn ? '~' : '') + '#' + (count[id] = (count[id] ?? 0) + 1), P = keep(people, slot, () => new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
-    const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[level])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i));
+    const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[level])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i), !!(layer.drawn && P.drawn));
     P.hold(a.prop); P.give(a.hold, a.glow); P.both = !a.prop; P.dye(a.dye); P.carry(a.thing); P.group.position.set(a.at[0], 0, a.at[1]); P.group.rotation.y = a.at[2]; const down = glide(a.lie, t, 0), flat = glide(a.thin, t, 1); P.group.rotation.x = -Math.PI / 2 * down; P.group.position.y = .012 * down; P.group.scale.z = flat;
     // Whoever lies down or turns flat does so around their own feet, wherever they have walked to.
     if (down || flat < 1) { const far = pose.root.z, back = far - far * flat * cos(Math.PI / 2 * down); P.group.position.x += back * sin(a.at[2]); P.group.position.z += back * cos(a.at[2]); P.group.position.y -= far * flat * sin(Math.PI / 2 * down); } P.darken(glide(a.dusk, t, 0));
-    const seed = a.seed ?? 0, blinks = a.blink ?? Array.from({length: Math.ceil(layer.seconds / 2) + 1}, (_, n) => .7 + seed * .43 + n * (2.3 + .17 * (seed % 5)) + .5 * sin(n * 5 + seed)), blink = max(0, ...blinks.map(b => { const d = t - b; return d < 0 ? 1 + d / .06 : 1 - d / .13; })), face = feel(a.mood ?? [[-10, 'calm']], t); for (const [k, v] of Object.entries(mouth.face(t))) face[k] = (face[k] ?? 0) * (/^mouth-(corner|upward|depression)/.test(k) ? .8 : .5) + v;
+    const alive = layer.drawn && P.drawn, seed = a.seed ?? 0, blinks = a.blink ?? (alive ? flutter({seed, seconds: layer.seconds, look: a.look, mood: a.mood}) : Array.from({length: Math.ceil(layer.seconds / 2) + 1}, (_, n) => .7 + seed * .43 + n * (2.3 + .17 * (seed % 5)) + .5 * sin(n * 5 + seed))), blink = alive ? lid(blinks, t, a.mood) : max(0, ...blinks.map(b => { const d = t - b; return d < 0 ? 1 + d / .06 : 1 - d / .13; })), face = feel(a.mood ?? [[-10, 'calm']], t); for (const [k, v] of Object.entries(mouth.face(t))) face[k] = (face[k] ?? 0) * (/^mouth-(corner|upward|depression)/.test(k) ? .8 : .5) + v;
     // Brows underline what is said, and no face is ever quite still.
     if (a.person) { const say = mouth.active(t), lift = say * .30 * max(0, sin(t * 5.3 + seed) * sin(t * 2.1 + seed * 2)); for (const s of ['left', 'right']) { face[`eyebrows-${s}-up`] = (face[`eyebrows-${s}-up`] ?? 0) + lift * (s === 'left' ? 1 : .8) + .03 * sin(t * .9 + seed + (s === 'left' ? 0 : .7)); } face['mouth-corner-puller'] = (face['mouth-corner-puller'] ?? 0) * (1 + .08 * sin(t * 1.3 + seed)); }
-    P.show(pose, film, t * 30, face, min(1, blink)); P.shade(a.shadow !== false);
+    if (alive) pose.glance = glance(t, seed, a.look, mouth.active(t)); const shades = shadesOf(layer, a); P.show(pose, film, t * 30, face, min(1, blink), F); P.shade(shades.cast); P.takes.value.set(shades.receive ? 1 : 0, shades.ao ? 1 : 0, 0, 0); P.receive(shades.receive);
+    if ((layer.drawn || layer.finish?.contact) && shades.contact && flat > .5) { if (down < .5) feet.push(...P.soles(ground, (1 - down) * flat)); else feet.push({x: P.group.position.x, y: ground(P.group.position.x, P.group.position.z), z: P.group.position.z, yaw: a.at[2], wide: .30, long: .85, k: .8 * down}); }
+    if (!shades.ao) quiet.push([P.group.position.x + pose.root.x * cos(a.at[2]) + pose.root.z * sin(a.at[2]), .05, P.group.position.z - pose.root.x * sin(a.at[2]) + pose.root.z * cos(a.at[2]), .75]);
     // Loose hair is pulled by how the head speeds up, a moment late, and by the air.
-    const [p0, p1, p2] = [0, .09, .18].map(d => act.pose(t - .04 - d)), pull = p0.root.clone().sub(p1.root.clone().multiplyScalar(2)).add(p2.root), turnBack = (p1.yaw ?? 0) - (p0.yaw ?? 0), air = (a.breeze ?? 1) * (['shop', 'photo', 'indoors'].includes(level) ? .25 : 1); P.drift.value.set(-pull.x * 1.6 + turnBack * .10 + .012 * air * sin(t * 1.7 + 1), 0, -pull.z * 1.6 - (a.walk ? .030 : .008) * air + .010 * air * sin(t * 2.3));
+    const [p0, p1, p2] = [0, .09, .18].map(d => act.pose(t - .04 - d)), pull = p0.root.clone().sub(p1.root.clone().multiplyScalar(2)).add(p2.root), turnBack = (p1.yaw ?? 0) - (p0.yaw ?? 0), air = (a.breeze ?? 1) * (['shop', 'photo', 'indoors'].includes(level) ? .25 : 1); P.drift.value.set(-pull.x * 1.6 + turnBack * .10 + .012 * air * sin(t * 1.7 + 1), 0, -pull.z * 1.6 - (a.walk ? .030 : .008) * air + .010 * air * sin(t * 2.3)); if (P.drawn) { P.hem.value.copy(P.drift.value).multiplyScalar(.34 * F.cloth).clampLength(0, .011); if (film?.head.hair) P.drift.value.set(0, 0, 0); }
     // Eyes stay at one height while someone walks, so the camera does not bob.
     const [x, z, turn] = a.at, u = pose.root.x * (a.walk ? .4 : 1), v = pose.root.z, wx = x + u * cos(turn) + v * sin(turn), wz = z - u * sin(turn) + v * cos(turn), tall = P.tall ??= P.body.tall - P.body.P1[P.body.id['upperleg01.L']].y + P.body.P1[P.body.id.head].y + .055; crew[i] = {P, eyes: V(wx, ground(wx, wz) + tall - (a.who === 'elder' ? .05 : 0), wz)};
   }
@@ -60,9 +66,9 @@ function arrange(canvas, layer, resources) {
   // The key light is tight around whoever is seen, so its shadows stay sharp.
   const air = W.air, L = {...(air ? {key: [2.2, 1.9, 3.5], rim: air.side ?? [-2.4, 4.2, -5], power: air.key[1], rimPower: air.rim[1], fill: air.fill[2], env: air.env} : looks[place]), ...layer.light}; key.color.set(air?.key[0] ?? '#fff0dc'); rim.color.set(air?.rim[0] ?? '#ffb070'); fill.color.set(air?.fill[0] ?? '#9fb6c6'); fill.groundColor.set(air?.fill[1] ?? '#5a5338'); const middle = crew[cut.of] ? base.clone().add(V(0, -.75, 0)) : look.clone().setY(.9), kd = V(...(L.key ?? [-2, 1.6, 3.4])), rd = V(...(L.rim ?? [1.9, 4.6, -8])), wide = L.reach ?? 1.6, size = (l, box, near, far) => { Object.assign(l.shadow.camera, {left: -box, right: box, top: box, bottom: -box, near, far}); l.shadow.camera.updateProjectionMatrix(); };
   key.position.copy(middle).add(kd); key.target.position.copy(middle); key.intensity = L.power ?? 3; size(key, wide, max(.3, kd.length() - (wide > 2 ? 5 : 1.55)), kd.length() + 8); rim.position.copy(middle).add(rd); rim.target.position.copy(middle); rim.intensity = L.rimPower ?? 4.2; size(rim, 4.6, .3, 40); fill.intensity = L.fill ?? .85; for (const l of [key, rim]) l.target.updateMatrixWorld(); stage.environment = W.env ?? skies[!!L.back]; stage.environmentIntensity = L.env ?? .40;
-  const drawn = !!layer.drawn && crew.some(c => c?.P.drawn); if (drawn) mix(key, fill, rim);
-  const view = keep(lenses, w + 'x' + h, () => lens(R, stage, camera, w, h), 2, v => v.free()), focus = Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
-  return {view, focus, blur: cut.soft ?? .5, time: t, grade: air, drawn, creases: drawn ? .9 : crew.some(c => c?.P.meta.cute) ? .42 : 1, W, marks, people: crew.filter(Boolean).map(c => c.P)};
+  const drawn = !!layer.drawn && crew.some(c => c?.P.drawn); if (drawn) { mix(key, fill, rim, F); for (const c of crew) c?.P.aim(kd, camera); }
+  const view = keep(lenses, w + 'x' + h + 'x' + F.samples, () => lens(R, stage, camera, w, h, F), 2, v => v.free()), focus = Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
+  const mist = W.fog?.color; return {view, finish: F, feet, quiet, ...(mist ? {mist: V(mist.r, mist.g, mist.b)} : {}), focus, blur: cut.soft ?? .5, time: t, grade: air, drawn, creases: drawn ? .9 : crew.some(c => c?.P.meta.cute) ? .42 : 1, W, marks, people: crew.filter(Boolean).map(c => c.P)};
 }
 const strike = ({W, people, marks}) => { stage.remove(W.root, ...marks); for (const p of people) stage.remove(p.group); };
 export function drawRealm(canvas, layer, resources) {
@@ -75,6 +81,6 @@ export function drawRealm(canvas, layer, resources) {
 // Prepares materials without holding up the page. The first picture then comes quickly.
 export async function warmRealm(canvas, layer, resources) {
   const shot = arrange(canvas, layer, resources), {view, W, people: crew} = shot; if (W.ready && crew.every(p => p.ready)) { strike(shot); return; }
-  R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; R.setRenderTarget(view.target); const ready = R.compileAsync(stage, camera); R.setRenderTarget(null); strike(shot); await ready; W.ready = true; for (const p of crew) p.ready = true;
+  R.toneMapping = THREE.NoToneMapping; R.outputColorSpace = THREE.LinearSRGBColorSpace; look(false); R.setRenderTarget(view.target); const ready = R.compileAsync(stage, camera); R.setRenderTarget(null); strike(shot); await ready; W.ready = true; for (const p of crew) p.ready = true;
 }
 export {open as openRealm};

@@ -52,10 +52,28 @@ The body shapes come from MakeHuman's CC0 data. The town, clothes, faces, names 
 
 ### Kota Sakura
 
-A gentle small town drawn like a 3D animated film, with flat colours, fine lines and painted backgrounds. People are slender, with large painted eyes, a short chin, small ears, hair moulded in soft locks and clothes that hang cleanly, so a feeling can be as big as the story needs: arched eyes for laughter, tears that run, a jump, a stamp of the foot. Small comic signs pop up beside a head.
+A gentle small town drawn like a 3D animated film. Light falls in soft steps, eyes and hair catch it, fine lines follow every edge and the backgrounds look painted. People are slender, with large layered eyes, a small chin, hair that swings in tufts and clothes that hang cleanly, so a feeling can be as big as the story needs: arched eyes for laughter, tears that run, a jump, a stamp of the foot. Small comic signs pop up beside a head.
 
 - **Places.** Words lead to a lane of cherry trees, a covered shopping lane, a small shrine (*kuil*), a room with straw mats (*kamar*), a bright little store (*minimarket*) and a police post (*pos polisi*). Petals fall on dry days.
+- **Alive between the lines.** People blink unevenly, glance about, breathe and shift their weight. Lips glide from one sound to the next. What a clip asks for by name always goes first.
 - **Everything else** works as in Kota Kita: plays, shuffling a person, outfits, haircuts, places and colours.
+
+### Mutu: how finely people are drawn
+
+The **Mutu** tab on the right belongs to every style with human actors. It is saved with the project and used by the preview and by the export.
+
+| Level | Made for | Time for one frame of the full preview (720 × 1280, Intel UHD) |
+| --- | --- | --- |
+| **Rendah** | an old computer, or checking the words | about 50 ms |
+| **Sedang** | checking the story | about 60 ms |
+| **Tinggi** | the usual one, clean on a phone | about 110 ms |
+| **Ultra** | sharper edges, for a large screen | about 145 ms |
+| **Sinematik** | the finest, and the slowest to export | about 210 ms |
+
+- **Sliders** under the levels change one part each: shade on the face, skin, eyes, shine and swing of hair, swing of cloth, lines, rim of light, softness of shade, shade under the feet and in creases, glow, exposure, blur of the background and colour. Shadow detail, edge smoothing and resolution follow the level until you choose them. **Kembali ke bawaan** clears everything.
+- **The light preview is a draft.** It keeps every choice about the look but never works harder than **Sedang**. Click **Penuh** to see what the export will draw.
+- **Bayangan tokoh** decides whose shadow falls where, for stories that play with shadows. A person can lose their shadow, stand outside the shade of others, or keep only the soft mark under their feet. The choice follows them into every clip. **Semua di klip ini** speaks for everyone in the selected clip.
+- Lines, eyes, hair, skin and the shade of faces belong to Kota Sakura, so the other styles show fewer sliders. Subtitles are never blurred or brightened by any of this.
 
 ### How people move and react
 

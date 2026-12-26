@@ -5,6 +5,7 @@ import {inspectPNG, sha256} from './assets.js';
 import {parseJSON, readBounded} from './files.js';
 import {verifyResources} from '../graph/assets.js';
 import {dependencies} from '../graph/schema.js';
+import {checkFinish, refine} from '../realm/finish.js';
 
 const maxShots = 32, maxFrames = video.fps * 60;
 export async function readProject(path) {
@@ -20,10 +21,11 @@ export function createProject(library, refs) {
 
 // Intervals are half open. overlap belongs to the incoming shot.
 export async function compileProject(library, input) {
-  fields(input, ['version', 'shots'], 'project');
+  fields(input, ['version', 'shots', 'finish'], 'project');
+  if (input.finish !== undefined) checkFinish(input.finish);
   if (input.version !== 1 || !Array.isArray(input.shots) || !input.shots.length ||
       input.shots.length > maxShots) throw new Error('Expected project v1 with 1–32 shots');
-  const shots = [], assets = new Map(), spec = {version: 1, shots: []};
+  const shots = [], assets = new Map(), spec = {version: 1, shots: [], ...(input.finish ? {finish: input.finish} : {})};
   let total = 0, assetBytes = 0;
   for (const [index, shot] of input.shots.entries()) {
     fields(shot, ['ref', 'in', 'out', 'overlap', 'dissolve', 'via'], 'shot');
@@ -31,7 +33,9 @@ export async function compileProject(library, input) {
     if (typeof ref !== 'string' || !/^[a-z][a-z0-9-]{0,47}@[a-f0-9]{64}$/.test(ref)) {
       throw new Error('Shot ' + index + ' requires id@revision');
     }
-    const {scene, visual, review} = library.get(ref);
+    const {review, ...stored} = library.get(ref), scene = refine(stored.scene, input.finish);
+    // Another finish makes other pictures, so it counts in the name they are kept under.
+    const visual = scene === stored.scene ? stored.visual : sha256(JSON.stringify([stored.visual, input.finish]));
     if (review === 'rejected') throw new Error('Rejected scene in shot ' + index);
     if (![from, out].every(Number.isInteger) || from < 0 || from >= out || out > scene.params.seconds * video.fps) {
       throw new Error('Invalid trim in shot ' + index);

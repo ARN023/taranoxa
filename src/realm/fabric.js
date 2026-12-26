@@ -26,18 +26,20 @@ export const prints = {
 const words = new Map();
 // A word on the chest is drawn once and pressed on like a print.
 function pressed(word) { if (!words.has(word)) { const c = document.createElement('canvas'); c.width = 1024; c.height = 384; const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, 1024, 384); g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.font = '800 300px "Plus Jakarta Sans", sans-serif'; const wide = g.measureText(word).width, k = Math.min(1, 940 / wide); g.translate(512, 200); g.scale(k, Math.min(1, k * 1.25)); g.fillText(word, 0, 0); const t = new THREE.CanvasTexture(c); t.anisotropy = 8; words.set(word, t); } return words.get(word); }
-export function fabric({color, accent = '#f0ece2', deep = '#20242c', kind = 'cotton', motif = 'plain', word = null, chest = 1.235, place = 'vCuv', intro = '', sew = [], extra = '', double = false, worn = 0, flat = false}) {
+export function fabric({color, accent = '#f0ece2', deep = '#20242c', kind = 'cotton', motif = 'plain', word = null, chest = 1.235, place = 'vCuv', intro = '', sew = [], extra = '', double = false, worn = 0, flat = false, hem = null}) {
   const K = kinds[kind] ?? kinds.cotton, cu = place === 'vCuv', side = double ? THREE.DoubleSide : THREE.FrontSide, tint = new THREE.Color(color), m = new THREE.MeshPhysicalMaterial({color, side, roughness: 1, specularIntensity: K.spec ?? .16, sheen: K.sheen, sheenRoughness: .6, sheenColor: tint.clone().lerp(new THREE.Color('#ffffff'), .35)}), colors = {accent_: {value: new THREE.Color(accent)}, deep_: {value: new THREE.Color(deep)}, print_: {value: word ? pressed(word) : null}};
   m.shadowSide = THREE.FrontSide; m.onBeforeCompile = s => { Object.assign(s.uniforms, colors); soften(s, K.soft);
     s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;attribute vec3 rest;' + (cu ? 'attribute vec2 cuv;varying vec2 vCuv;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;' + (cu ? 'vCuv=cuv;' : ''));
+    // The hem hangs free: it lags behind the body and lifts a little in the wind.
+    if (hem) { s.uniforms.hem_ = hem.pull; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nuniform vec3 hem_;').replace('#include <skinning_vertex>', `#include <skinning_vertex>\n{float w_=smoothstep(${f(hem.top)},${f(hem.low)},rest.y)*smoothstep(${f(hem.wide + .05)},${f(hem.wide)},abs(rest.x));transformed+=hem_*w_*w_*(.75+.25*sin(rest.x*19.+rest.z*13.));}`); }
     s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;uniform vec3 accent_,deep_;' + (word ? 'uniform sampler2D print_;' : '') + (cu ? 'varying vec2 vCuv;' : '') + noise + lib + 'float rib_(float x){return sin(x)*smoothstep(2.4,.7,fwidth(x));}' + intro).replace('#include <color_fragment>', `
-      vec3 p=vRest;vec2 uv=${place};float big=n2(uv*5.)*.6+n2(uv*13.)*.4,hh=0.,shine_=0.;vec3 c=diffuseColor.rgb*${flat ? '1.' : '(.94+.12*big)'};
+      vec3 p=vRest;vec2 uv=${place};float big=n2(uv*5.)*.6+n2(uv*13.)*.4,hh=0.,shine_=0.;vec3 c=diffuseColor.rgb*${flat ? '(.97+.06*big)' : '(.94+.12*big)'};
       ${prints[motif]('accent_', 'deep_')}
       ${word ? `if(p.z>0.){vec2 w=vec2(p.x/.215+.5,(p.y-${f(chest)})/.081+.5);if(w.x>0.&&w.x<1.&&w.y>0.&&w.y<1.){float k=smoothstep(.35,.65,texture2D(print_,w).r);c=mix(c,accent_*(.92+.1*big),k);hh+=k*.0003;}}` : ''}
-      ${flat ? '' : K.code}
+      ${flat ? '{vec3 was=c;float h0=hh;' + K.code + 'c=mix(was,c,.50);hh=mix(h0,hh,.75);}' : K.code}
       ${worn && !flat ? `c=mix(c,c*1.35+.01,smoothstep(.60,.85,big)*${f(worn)});` : ''}
-      ${sew.map(t => `{float d=dash(${t.a},${t.b},0.,${f(t.width ?? .0009)},${f(t.rate ?? 190)}),dip=exp(-pow((${t.b})/.0032,2.));c*=1.-${flat ? '.38' : '.30'}*dip;${flat ? '' : `c=mix(c,${t.color ? rgb(t.color) : 'c*1.25+.02'},d);`}hh-=dip*.0011;hh+=d*.0005;}`).join('\n')}
+      ${sew.map(t => `{float d=dash(${t.a},${t.b},0.,${f(t.width ?? .0009)},${f(t.rate ?? 190)}),dip=exp(-pow((${t.b})/.0032,2.));c*=1.-${flat ? '.38' : '.30'}*dip;c=mix(c,${t.color ? rgb(t.color) : 'c*1.25+.02'},d${flat ? '*.45' : ''});hh-=dip*.0011;hh+=d*.0005;}`).join('\n')}
       ${extra}
       if(!gl_FrontFacing)c*=${flat ? '.72' : '.45'};diffuseColor.rgb=c;`).replace('#include <normal_fragment_maps>', 'normal=bend(-vViewPosition,normal,hh,1.);').replace('#include <roughnessmap_fragment>', `float roughnessFactor=clamp(${f(K.rough ?? .92)}-shine_,.18,1.);`); };
-  const own = sameAs('fabric', kind, motif, !!word, chest, place, intro, sew, extra, worn, flat); m.customProgramCacheKey = () => own; return m;
+  m.userData.cloth = ['knit', 'fleece', 'wool'].includes(kind) ? 'wool' : kind === 'satin' || kind === 'nylon' ? 'silk' : kind === 'leather' ? 'leather' : 'cloth'; const own = sameAs('fabric', kind, motif, !!word, chest, place, intro, sew, extra, worn, flat); m.customProgramCacheKey = () => own; return m;
 }

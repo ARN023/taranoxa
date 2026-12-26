@@ -4,6 +4,7 @@
 import {beatNames, faces as moods} from './feel.js';
 import {checkLook, resolve} from './look.js';
 import {checkSetting, inside} from './setting.js';
+import {checkFinish, checkShades} from './finish.js';
 export const places = {forest: 'A misty forest road with a ruined gate', home: 'A bamboo house with a porch', gate: 'The town gate, seen from outside', market: 'A street of houses and food stalls', shop: 'The inside of a small shop', photo: 'A plain room for portraits'};
 export const actors = {hero: 'A hooded traveler with a beard', mother: 'A mother in batik and a headscarf', seller: 'A shopkeeper with an apron', guard: 'A gate guard with a helmet', elder: 'An old man with a long beard', farmer: 'A young farmer in a straw hat', woman: 'A young woman in a headscarf'};
 // A described place is flat. Cloth only needs to know whether there is wind.
@@ -29,12 +30,13 @@ const only = (v, keys, what) => { if (!v || typeof v !== 'object' || Array.isArr
 const track = (list, check, what) => { if (!Array.isArray(list) || !list.length || list.length > limits.marks) fail(what); let last = -Infinity; for (const mark of list) { if (!Array.isArray(mark)) fail(what); number(mark[0], -10, limits.seconds, what + ' time'); if (mark[0] < last) fail(what + ' order'); last = mark[0]; check(mark); } };
 
 export function checkRealm(layer) {
-  only(layer, ['space', 'place', 'cast', 'camera', 'light', 'words', 'mix', 'draft', 'drawn'], 'layer');
+  only(layer, ['space', 'place', 'cast', 'camera', 'light', 'words', 'mix', 'draft', 'drawn', 'finish', 'shades'], 'layer');
+  if (layer.finish !== undefined) checkFinish(layer.finish); if (layer.shades !== undefined) checkShades(layer.shades, 'shades');
   if (layer.place && typeof layer.place === 'object') checkSetting(layer.place); else if (!Object.hasOwn(places, layer.place) && !levels.includes(layer.place)) fail('place');
   for (const k of ['draft', 'drawn']) if (layer[k] !== undefined && layer[k] !== true) fail(k);
   if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
   for (const a of layer.cast) {
-    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'dusk', 'thin', 'lie', 'emote'], 'actor');
+    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote'], 'actor'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
     if (a.person !== undefined) { if (a.who !== undefined) fail('an actor has a name or a description'); checkLook(a.person); } else if (!Object.hasOwn(actors, a.who)) fail('actor');
     vector(a.at, 3, 40, 'actor mark');
     if (a.walk !== undefined) { only(a.walk, ['from', 'to', 't', 'pace'], 'walk'); number(a.walk.from, -40, 10, 'walk start'); if (a.walk.to !== undefined) { number(a.walk.to, -40, 12, 'walk end'); if (a.walk.to - a.walk.from < .9) fail('walk is too short'); } if (a.walk.t !== undefined) number(a.walk.t, -6, limits.seconds, 'walk time'); if (!Object.hasOwn(paces, a.walk.pace)) fail('walk pace'); }

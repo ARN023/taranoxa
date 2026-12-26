@@ -60,3 +60,4 @@ export function drawFrame(canvas,scene,frame,image) {
   if (scene.kind==='graph') return drawGraph(canvas,scene,frame);
   return drawLegacy(canvas,scene,frame,image);
 }
+export {finishOf,refine,shadesOf} from '../realm/finish.js';
