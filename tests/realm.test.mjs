@@ -247,6 +247,7 @@ test('feelings move the whole body, smoothly and always the same way', () => {
 
 test('people arrive, react, share an umbrella and comfort each other', () => {
   const layers = (text, style = 'imut') => storyboard(text, {style, cast: [{base: 'girl', name: 'Mika'}, {base: 'boy', name: 'Haru'}]}).scenes.map(s => s.scene.graph.layers.find(l => l.space === 'realm'));
+  assert.ok(layers('Mika tersenyum.').every(l => l.drawn === true)); assert.ok(layers('Mika tersenyum.', 'kini').every(l => l.drawn === undefined)); for (const drawn of [false, 1, 'yes']) assert.throws(() => checkRealm({...base(), drawn}), /Graph realm/); assert.doesNotThrow(() => checkRealm({...base(), drawn: true}));
   const [walk] = layers('Mika berjalan di jalan sakura.'); assert.ok(walk.cast[0].walk && walk.camera[0].aim === 0 && walk.camera[0].of === undefined, 'the camera stands while she walks');
   const calm = layers('Mika menangis di taman.\nHaru: Tenang, jangan sedih.').at(-1); assert.ok([...calm.cast[0].left ?? [], ...calm.cast[0].right ?? []].some(m => m[1] === 'reach')); assert.equal(calm.cast.length, 2);
   assert.ok(layers('Mika: Lho? Bayanganku mana?!').some(l => l.words && l.cast[0].mood.some(m => m[1] === 'shocked') && l.cast[0].emote));

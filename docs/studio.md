@@ -16,7 +16,7 @@ The studio picks a picture by matching Indonesian and English keywords. It does 
 
 ## Styles
 
-Twenty-five styles draw the same story: Kota Sakura (large-eyed 3D people), Kota Kita, Malam Neon and Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+Twenty-five styles draw the same story: Kota Sakura (3D anime people), Kota Kita, Malam Neon and Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
 
 All shapes are drawn for this project from graph primitives. Balok and Di kota ini are original block designs. They are not affiliated with Roblox, Minecraft or any other game.
 
@@ -52,7 +52,7 @@ The body shapes come from MakeHuman's CC0 data. The town, clothes, faces, names 
 
 ### Kota Sakura
 
-A gentle small town in the manner of Japanese animated films. People are slender, with large painted eyes, a short chin, small ears, hair moulded in soft locks and clothes that hang cleanly, so a feeling can be as big as the story needs: arched eyes for laughter, tears that run, a jump, a stamp of the foot. Small comic signs pop up beside a head.
+A gentle small town drawn like a 3D animated film, with flat colours, fine lines and painted backgrounds. People are slender, with large painted eyes, a short chin, small ears, hair moulded in soft locks and clothes that hang cleanly, so a feeling can be as big as the story needs: arched eyes for laughter, tears that run, a jump, a stamp of the foot. Small comic signs pop up beside a head.
 
 - **Places.** Words lead to a lane of cherry trees, a covered shopping lane, a small shrine (*kuil*), a room with straw mats (*kamar*), a bright little store (*minimarket*) and a police post (*pos polisi*). Petals fall on dry days.
 - **Everything else** works as in Kota Kita: plays, shuffling a person, outfits, haircuts, places and colours.

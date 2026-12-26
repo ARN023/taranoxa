@@ -106,6 +106,7 @@ A layer with `space: "realm"` shows human actors in a fantasy town. A scene name
 - Hands, looks, moods and bows are lists of moments in seconds. Springs carry each one into the next.
 - A camera cut measures `eye` and `look` from the eyes of actor `of`, or from the ground without it. `push` moves it slowly until the next cut. `aim` names an actor to follow with the lens while the camera itself stays where it is, and `roll` tilts it.
 - `words` hold an actor, a start, an end and the word. Lips follow the letters.
+- `drawn: true` on the layer draws cute figures like an animated film: flat colours in two tones, a fine line wherever one thing ends and another begins, and a painted place behind them. Without it they are lit softly like the other people.
 
 ### People and places
 

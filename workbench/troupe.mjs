@@ -87,6 +87,6 @@ export function stageTroupe({people, part, sentence, place: named, shot, move, a
   const spaced = list => { let last = -10; return list.map(([t, ...more], i) => { last = i ? max(last + .06, t) : t; return [round(min(59, last)), ...more]; }); };
   for (const a of cast) for (const k of Object.keys(a)) if (a[k] === undefined || Array.isArray(a[k]) && !a[k].length) delete a[k]; else if (['left', 'right', 'look', 'bow', 'mood'].includes(k)) a[k] = spaced(a[k]); else if (['beats', 'emote'].includes(k)) a[k] = spaced(a[k].sort((x, y) => x[0] - y[0]));
   const list = part.split(/\s+/).filter(Boolean), when = i => (inset + (said?.[i] ?? 2 + spoken * i / max(1, count))) / 30, words = speaking && !silent ? list.slice(0, 40).map((w, i) => [0, round(min(seconds, when(i))), round(min(seconds, max(when(i) + .08, i < list.length - 1 ? min(when(i + 1), when(i) + .7) : when(i) + .45))), w.slice(0, 40)]) : [];
-  return {space: 'realm', place: setting, cast, camera, ...(Object.keys(light).length ? {light} : {}), ...(words.length ? {words} : {})};
+  return {space: 'realm', ...(cute ? {drawn: true} : {}), place: setting, cast, camera, ...(Object.keys(light).length ? {light} : {}), ...(words.length ? {words} : {})};
 }
 

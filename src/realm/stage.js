@@ -10,6 +10,7 @@ import {builders} from './places.js';
 import {scenery} from './scenery.js';
 import {patch} from './world.js';
 import {lens} from './post.js';
+import {LAYER, mix} from './ink.js';
 import {identity, levelOf, moods, nameOf, rehearsal} from './spec.js';
 
 const {sin, cos, min, max} = Math, V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), skies = {}, places = new Map(), people = new Map(), acts = new Map(), lenses = new Map();
@@ -18,7 +19,7 @@ function begin() {
   const canvas = document.createElement('canvas'); R = new THREE.WebGLRenderer({canvas, antialias: false, preserveDrawingBuffer: true, powerPreference: 'high-performance'}); R.shadowMap.enabled = true; R.shadowMap.type = THREE.PCFShadowMap; stage = new THREE.Scene(); camera = new THREE.PerspectiveCamera(24, 1, .05, 200);
   // Light for skin and metal comes from a painted sky, bright on the side of the dawn.
   for (const back of [false, true]) { const dome = new THREE.Scene(), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: `varying vec3 d;void main(){vec3 n=normalize(d);vec3 c=mix(vec3(.10,.085,.06),vec3(.42,.52,.62),smoothstep(-.25,.35,n.y));c=mix(c,vec3(.95,1.05,1.15),smoothstep(.35,.95,n.y));c+=vec3(2.8,1.8,1.0)*pow(max(0.,dot(n,normalize(vec3(.35,.38,${back ? '.85' : '-.85'})))),10.);c+=vec3(.7,.8,.95)*pow(max(0.,dot(n,normalize(vec3(.8,.5,.6)))),6.);gl_FragColor=vec4(c,1.);}`})); dome.add(ball); const maker = new THREE.PMREMGenerator(R); skies[back] = maker.fromScene(dome, .02).texture; maker.dispose(); }
-  const light = (color, size, bias) => { const l = new THREE.DirectionalLight(color); l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.radius = 3.1; l.shadow.bias = bias; l.shadow.normalBias = .004; stage.add(l, l.target); return l; }; key = light('#fff0dc', 4096, -.0003); rim = light('#ffb070', 3072, -.0006); fill = new THREE.HemisphereLight('#9fb6c6', '#5a5338'); stage.add(fill);
+  const light = (color, size, bias) => { const l = new THREE.DirectionalLight(color); l.castShadow = true; l.shadow.mapSize.set(size, size); l.shadow.radius = 3.1; l.shadow.bias = bias; l.shadow.normalBias = .004; stage.add(l, l.target); l.layers.enable(LAYER); return l; }; key = light('#fff0dc', 4096, -.0003); rim = light('#ffb070', 3072, -.0006); fill = new THREE.HemisphereLight('#9fb6c6', '#5a5338'); fill.layers.enable(LAYER); stage.add(fill);
 }
 // The least recently used go first.
 const keep = (map, name, make, most, free) => { let v = map.get(name); if (v) map.delete(name); else v = make(); map.set(name, v); while (map.size > most) { const [old, gone] = map.entries().next().value; map.delete(old); free?.(gone); } return v; };
@@ -39,7 +40,7 @@ function arrange(canvas, layer, resources) {
   const count = {}, crew = [];
   for (const [i, a] of cast.entries()) {
     const id = identity(a), body = resources.get('body-' + id); if (!body) continue;
-    const slot = id + '#' + (count[id] = (count[id] ?? 0) + 1), P = keep(people, slot, () => new Person(body), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
+    const slot = id + (layer.drawn ? '~' : '') + '#' + (count[id] = (count[id] ?? 0) + 1), P = keep(people, slot, () => new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
     const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[level])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i));
     P.hold(a.prop); P.give(a.hold, a.glow); P.both = !a.prop; P.dye(a.dye); P.carry(a.thing); P.group.position.set(a.at[0], 0, a.at[1]); P.group.rotation.y = a.at[2]; const down = glide(a.lie, t, 0), flat = glide(a.thin, t, 1); P.group.rotation.x = -Math.PI / 2 * down; P.group.position.y = .012 * down; P.group.scale.z = flat;
     // Whoever lies down or turns flat does so around their own feet, wherever they have walked to.
@@ -59,8 +60,9 @@ function arrange(canvas, layer, resources) {
   // The key light is tight around whoever is seen, so its shadows stay sharp.
   const air = W.air, L = {...(air ? {key: [2.2, 1.9, 3.5], rim: air.side ?? [-2.4, 4.2, -5], power: air.key[1], rimPower: air.rim[1], fill: air.fill[2], env: air.env} : looks[place]), ...layer.light}; key.color.set(air?.key[0] ?? '#fff0dc'); rim.color.set(air?.rim[0] ?? '#ffb070'); fill.color.set(air?.fill[0] ?? '#9fb6c6'); fill.groundColor.set(air?.fill[1] ?? '#5a5338'); const middle = crew[cut.of] ? base.clone().add(V(0, -.75, 0)) : look.clone().setY(.9), kd = V(...(L.key ?? [-2, 1.6, 3.4])), rd = V(...(L.rim ?? [1.9, 4.6, -8])), wide = L.reach ?? 1.6, size = (l, box, near, far) => { Object.assign(l.shadow.camera, {left: -box, right: box, top: box, bottom: -box, near, far}); l.shadow.camera.updateProjectionMatrix(); };
   key.position.copy(middle).add(kd); key.target.position.copy(middle); key.intensity = L.power ?? 3; size(key, wide, max(.3, kd.length() - (wide > 2 ? 5 : 1.55)), kd.length() + 8); rim.position.copy(middle).add(rd); rim.target.position.copy(middle); rim.intensity = L.rimPower ?? 4.2; size(rim, 4.6, .3, 40); fill.intensity = L.fill ?? .85; for (const l of [key, rim]) l.target.updateMatrixWorld(); stage.environment = W.env ?? skies[!!L.back]; stage.environmentIntensity = L.env ?? .40;
+  const drawn = !!layer.drawn && crew.some(c => c?.P.drawn); if (drawn) mix(key, fill, rim);
   const view = keep(lenses, w + 'x' + h, () => lens(R, stage, camera, w, h), 2, v => v.free()), focus = Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
-  return {view, focus, blur: cut.soft ?? .5, time: t, grade: air, creases: crew.some(c => c?.P.meta.cute) ? .42 : 1, W, marks, people: crew.filter(Boolean).map(c => c.P)};
+  return {view, focus, blur: cut.soft ?? .5, time: t, grade: air, drawn, creases: drawn ? .9 : crew.some(c => c?.P.meta.cute) ? .42 : 1, W, marks, people: crew.filter(Boolean).map(c => c.P)};
 }
 const strike = ({W, people, marks}) => { stage.remove(W.root, ...marks); for (const p of people) stage.remove(p.group); };
 export function drawRealm(canvas, layer, resources) {

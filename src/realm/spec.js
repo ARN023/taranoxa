@@ -29,9 +29,9 @@ const only = (v, keys, what) => { if (!v || typeof v !== 'object' || Array.isArr
 const track = (list, check, what) => { if (!Array.isArray(list) || !list.length || list.length > limits.marks) fail(what); let last = -Infinity; for (const mark of list) { if (!Array.isArray(mark)) fail(what); number(mark[0], -10, limits.seconds, what + ' time'); if (mark[0] < last) fail(what + ' order'); last = mark[0]; check(mark); } };
 
 export function checkRealm(layer) {
-  only(layer, ['space', 'place', 'cast', 'camera', 'light', 'words', 'mix', 'draft'], 'layer');
+  only(layer, ['space', 'place', 'cast', 'camera', 'light', 'words', 'mix', 'draft', 'drawn'], 'layer');
   if (layer.place && typeof layer.place === 'object') checkSetting(layer.place); else if (!Object.hasOwn(places, layer.place) && !levels.includes(layer.place)) fail('place');
-  if (layer.draft !== undefined && layer.draft !== true) fail('draft');
+  for (const k of ['draft', 'drawn']) if (layer[k] !== undefined && layer[k] !== true) fail(k);
   if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
   for (const a of layer.cast) {
     only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'dusk', 'thin', 'lie', 'emote'], 'actor');
