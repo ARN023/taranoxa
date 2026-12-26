@@ -23,7 +23,7 @@ const list = [
   ['teacher', 'Guru', 'Bu Rina', 'Profesi', 'guru dosen teacher', {skin: tan, hair: '#2b1b18', cut: 'bun', top: '#4d8f6b', bottom: '#2f3d57', skirt: true, glasses: true, tie: '#f3d27a'}],
   ['doctor', 'Dokter', 'Dokter Arif', 'Profesi', 'dokter perawat doctor nurse', {skin: brown, hair: '#1f1a19', cut: 'short', top: '#f7fafc', bottom: '#5b8fb0', tie: '#4fb3bf'}],
   ['police', 'Polisi', 'Pak Bagas', 'Profesi', 'polisi satpam police', {skin: brown, hair: '#1f1a19', cut: 'short', top: '#7a6a4f', bottom: '#3f382c', hat: 'cap', hatColor: '#3f382c', tie: '#e8c35a'}],
-  ['chef', 'Koki', 'Chef Juna', 'Profesi', 'koki chef memasak masak', {skin: tan, hair: '#1f1a19', cut: 'short', top: '#fbfbf7', bottom: '#42464f', hat: 'chef', hatColor: '#ffffff', apron: '#e8503f'}],
+  ['chef', 'Koki', 'Chef Juna', 'Profesi', 'koki chef juru-masak', {skin: tan, hair: '#1f1a19', cut: 'short', top: '#fbfbf7', bottom: '#42464f', hat: 'chef', hatColor: '#ffffff', apron: '#e8503f'}],
   ['merchant', 'Penjual', 'Bu Sri', 'Profesi', 'sri penjual pedagang seller merchant shopkeeper', {size: .97, skin: brown, hair: '#1a1210', cut: 'bun', top: '#c08a35', bottom: '#24504e', skirt: true, apron: '#efe6d2'}],
   ['farmer', 'Petani', 'Pak Tani', 'Profesi', 'petani nelayan farmer', {skin: brown, hair: '#1f1a19', cut: 'short', top: '#5e8f4a', bottom: '#6b5139', hat: 'cone', hatColor: '#dcb871'}],
   ['worker', 'Tukang bangunan', 'Joko', 'Profesi', 'joko tukang pekerja buruh builder worker', {skin: brown, hair: '#1f1a19', cut: 'short', top: '#f08a2c', bottom: '#3d4c6b', hat: 'hard', hatColor: '#ffd23f'}],
@@ -90,7 +90,7 @@ const verbs = [
   ['love', 'Jatuh cinta', 'jatuh-cinta cinta mencintai sayang menyayangi rindu love loves'],
   ['think', 'Berpikir', 'berpikir bermimpi bingung penasaran bertanya mencari memutuskan heran think wonder confused curious'],
   ['read', 'Membaca', 'membaca baca buku belajar surat read reading book study'],
-  ['work', 'Bekerja', 'bekerja kerja mengetik laptop komputer membuat menulis merancang memperbaiki work working typing build'],
+  ['work', 'Bekerja', 'memasak masak bekerja kerja mengetik laptop komputer membuat menulis merancang memperbaiki work working typing build'],
   ['sit', 'Duduk', 'duduk beristirahat istirahat menunggu sit sitting wait rest'],
   ['point', 'Menunjuk', 'lihat melihat menoleh menunjuk menemukan perhatikan look found point see'],
   ['walk', 'Berjalan', 'berjalan jalan pergi melangkah berangkat pulang menuju berpetualang tiba datang walk walking went go journey'],
@@ -140,6 +140,12 @@ const settings = [
   ['water', 'Dalam air', 'mikroba plankton bakteri mikroorganisme microbe'],
   ['space', 'Luar angkasa', 'angkasa antariksa galaksi planet saturnus mars jupiter bintang bulan roket space galaxy star moon'],
   ['shop', 'Pasar', 'pasar toko warung kedai market shop store'],
+  ['store', 'Minimarket', 'minimarket swalayan supermarket konbini'],
+  ['cafe', 'Kafe', 'kafe cafe warkop restoran kantin restaurant'],
+  ['station', 'Stasiun', 'stasiun peron halte terminal station'],
+  ['shrine', 'Kuil', 'kuil candi pura vihara shrine temple'],
+  ['sakura', 'Jalan sakura', 'sakura'],
+  ['rooftop', 'Atap gedung', 'atap balkon loteng menara rooftop balcony'],
   ['plain', 'Polos', ''],
 ].map(([id, label, words]) => ({id, label, words: words.split(' ').filter(Boolean)}));
 export const places = settings.map(({id, label}) => ({id, label}));
@@ -197,7 +203,7 @@ export function readActors(value) {
 export const isPlace = id => settings.some(s => s.id === id);
 
 export const times = [{id: 'pagi', name: 'Pagi'}, {id: 'siang', name: 'Siang'}, {id: 'sore', name: 'Sore'}, {id: 'malam', name: 'Malam'}];
-export const weathers = [{id: 'clear', name: 'Cerah'}, {id: 'rain', name: 'Hujan'}, {id: 'snow', name: 'Salju'}];
+export const weathers = [{id: 'clear', name: 'Cerah'}, {id: 'wet', name: 'Sehabis hujan'}, {id: 'rain', name: 'Hujan'}, {id: 'mist', name: 'Berkabut'}, {id: 'snow', name: 'Salju'}];
 const hours = [['malam', ['malam', 'night', 'gelap', 'midnight']], ['sore', ['sore', 'senja', 'petang', 'sunset', 'evening']], ['pagi', ['pagi', 'paginya', 'subuh', 'fajar', 'morning', 'sunrise']], ['siang', ['siang', 'esok', 'besok', 'besoknya', 'hari-ini', 'today', 'noon']]];
 const skies = [['rain', ['hujan', 'badai', 'gerimis', 'rain', 'storm']], ['snow', ['salju', 'bersalju', 'snow']], ['clear', ['cerah', 'reda', 'sunny']]];
 // Until the story names a place, what people do suggests one.

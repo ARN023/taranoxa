@@ -39,3 +39,19 @@ export function swing(R, meta, acting, frames, {breeze = 1, warm = 36} = {}) {
   }
   return {data: out, size: strands.length * 9, frames};
 }
+// The hem of a shirt or a jacket, and a hood on the back. Eight weights hang in a ring where the cloth
+// ends and one more at the nape. Each lags when the body starts, swings on when it stops, lifts in the
+// air and never goes into the hips. What is kept is how far each one is from where it hangs at rest.
+export const RING = 8;
+export function flutter(R, meta, acting, frames, {breeze = 1, warm = 36, heavy = false} = {}) {
+  const {id, at, R: turn, P0, SC} = R, ride = (n, p) => p.clone().sub(P0[id[n]]).applyMatrix3(SC[id[n]]).applyQuaternion(turn[id[n]]).add(at[id[n]]), way = Array.from({length: RING}, (_, i) => i / RING * 2 * PI), rest = way.map(a => V(sin(a) * .172, .885, .010 + cos(a) * .128)), pins = [...way.map(() => 'root'), 'spine01'], places = [...rest, V(0, 1.375, -.105)], all = places.length;
+  const speed = places.map((_, i) => 2 * PI * (i === RING ? 3.1 : (heavy ? 1.75 : 2.35) * (1 + .06 * sin(i * 2.4)))), damp = heavy ? .20 : .26, out = new Float32Array(frames * all * 3), h = 1 / 30 / SUB, p = [], v = [], d = V(), a = V(), side = V(); let was = null;
+  for (let f = -warm; f < frames; f++) {
+    R.solve(acting.pose(f / 30)); const now = places.map((q, i) => ride(pins[i], q)), core = ride('root', V(0, .885, .010)); was ??= now; if (!p.length) for (const q of now) { p.push(q.clone()); v.push(V()); }
+    for (let k = 1; k <= SUB; k++) { const u = k / SUB, time = f / 30 + u / 30, gust = (.5 + .5 * sin(time * .9) + .35 * sin(time * 2.3 + 1)) * breeze;
+      for (let i = 0; i < all; i++) { const goal = was[i].clone().lerp(now[i], u), along = now[i].clone().sub(was[i]).multiplyScalar(30), w = speed[i]; a.copy(goal).sub(p[i]).multiplyScalar(w * w).addScaledVector(d.copy(along).sub(v[i]), 2 * w * damp).addScaledVector(v[i], -.55); a.x += .32 * gust * sin(time * 1.7 + i); a.z -= .45 * gust * (1 + .6 * sin(time * 2.6 + i * .8)); v[i].addScaledVector(a, h); p[i].addScaledVector(v[i], h);
+        d.copy(p[i]).sub(goal); const most = i === RING ? .014 : heavy ? .036 : .026; if (d.length() > most) { d.setLength(most); v[i].lerp(along, .35); } if (i < RING) { side.copy(goal).sub(core).setY(0).normalize(); const deep = d.dot(side); if (deep < -.0035) { d.addScaledVector(side, -.0035 - deep); const into = v[i].clone().sub(along).dot(side); if (into < 0) v[i].addScaledVector(side, -into); } d.y = Math.max(-.004, Math.min(.016, d.y + Math.max(0, d.dot(side)) * .25 * h)); } p[i].copy(goal).add(d); } }
+    was = now; if (f >= 0) p.forEach((q, i) => { d.copy(q).sub(now[i]); out.set([d.x, d.y, d.z], (f * all + i) * 3); });
+  }
+  return {data: out, size: all * 3, frames};
+}

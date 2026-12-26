@@ -2,11 +2,11 @@
 // and each knob turns one part of the look up or down. Only numbers live here, so the studio, the
 // scene check and the stage share one list.
 export const levels = {
-  low: {name: 'Low', scale: .80, samples: 0, shadow: 1024, soft: 2.0, rays: [0, 0], taps: 0, glow: 1, lines: 10, detail: 0, painted: false, aa: 'fast'},
-  medium: {name: 'Medium', scale: 1, samples: 2, shadow: 2048, soft: 2.4, rays: [12, 8], taps: 24, glow: 2, lines: 14, detail: .6, painted: true, aa: 'fast'},
-  high: {name: 'High', scale: 1.25, samples: 4, shadow: 4096, soft: 3.1, rays: [28, 18], taps: 64, glow: 3, lines: 20, detail: 1, painted: true, aa: 'fast'},
-  ultra: {name: 'Ultra', scale: 1.6, samples: 4, shadow: 4096, soft: 3.1, rays: [32, 24], taps: 80, glow: 3, lines: 26, detail: 1, painted: true, aa: 'fine'},
-  cinematic: {name: 'Cinematic', scale: 2, samples: 4, shadow: 4096, soft: 3.4, rays: [40, 28], taps: 112, glow: 3, lines: 32, detail: 1, painted: true, aa: 'fine'},
+  low: {name: 'Low', scale: .80, samples: 0, shadow: 1024, soft: 2.0, rays: [0, 0], taps: 0, glow: 1, lines: 10, detail: 0, painted: false, aa: 'fast', mirror: 0, beams: 0},
+  medium: {name: 'Medium', scale: 1, samples: 2, shadow: 2048, soft: 2.4, rays: [12, 8], taps: 24, glow: 2, lines: 14, detail: .6, painted: true, aa: 'fast', mirror: .25, beams: 12},
+  high: {name: 'High', scale: 1.25, samples: 4, shadow: 4096, soft: 3.1, rays: [28, 18], taps: 64, glow: 3, lines: 20, detail: 1, painted: true, aa: 'fast', mirror: .5, beams: 24},
+  ultra: {name: 'Ultra', scale: 1.6, samples: 4, shadow: 4096, soft: 3.1, rays: [32, 24], taps: 80, glow: 3, lines: 26, detail: 1, painted: true, aa: 'fine', mirror: .6, beams: 32},
+  cinematic: {name: 'Cinematic', scale: 2, samples: 4, shadow: 4096, soft: 3.4, rays: [40, 28], taps: 112, glow: 3, lines: 32, detail: 1, painted: true, aa: 'fine', mirror: .75, beams: 44},
 };
 export const levelNames = Object.keys(levels), smoothing = ['off', 'fast', 'fine'], maps = {low: 1024, medium: 2048, high: 4096};
 // name: [lowest, highest, what it is when nobody asks]

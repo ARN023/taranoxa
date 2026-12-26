@@ -6,7 +6,7 @@ Write a few sentences and get an animated video you can still edit. TARANOXA is 
 
 [![Windows and Linux CI](https://github.com/ARN023/taranoxa/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/ARN023/taranoxa/actions/workflows/ci.yml?query=branch%3Amain)
 
-![The studio editing a story: script on the left, preview in the middle, clip settings on the right and the timeline below](docs/studio-editor.jpg)
+![The studio editing a story about a five-minute change: script on the left, an old shopkeeper in the preview, the people of the clip on the right and the timeline below](docs/studio-editor.jpg)
 
 ## Make your first video
 
@@ -19,7 +19,7 @@ npm start
 
 On Windows you can also double-click **Start TARANOXA.cmd**. Keep the terminal running while you work and stop it with Ctrl+C when finished. The studio opens in your browser. Its interface is in Indonesian.
 
-![The studio home screen with a story, a row of styles, the format list and story templates](docs/studio-home.jpg)
+![The studio home screen with a story, a row of styles, three people the studio found in the story, its places and length, and story templates](docs/studio-home.jpg)
 
 1. Type a short story, or pick one under **Template cerita**.
 2. Choose a style, add characters with **+ Tambah pemeran**, and pick a ratio.
@@ -36,19 +36,19 @@ These features are on `main` and are newer than the last tagged release. The [ch
 ![Six built-in stories: a galaxy, a toy classroom without gravity, a cat in the rain, a water bear in moss, a runner drawn as a comic, and a paper cut-out living room](docs/studio-styles.jpg)
 
 - **25 styles**, from painted science documentary to stickman, comic, clay, pixel art, a block town and four with 3D actors: a small town of cherry trees with large-eyed animated people, a modern city, a neon night and a misty fantasy town. Switch the whole story to another style at any time.
-- **51 characters, 22 places and 62 story templates**, plus characters you save yourself. Twelve feelings change faces, movement, light and music.
+- **51 characters, 28 places and 62 story templates**, plus characters you save yourself. Twelve feelings change faces, movement, light and music.
 - **32 transitions**, chosen to fit the story. Most keep the picture still, and camera moves are used sparingly.
 - **Sound made on your computer**: a score, the air of each place and effects in time with the picture.
 - **Your own voice.** Click **Buat dengan suara narator** and drop in a recording. The film is cut to it without a network. ElevenLabs is optional, needs your own key and asks before every paid request.
 - **Vertical, square or wide**, up to 1080 × 1920, 1080 × 1080 or 1920 × 1080.
 
-![Six frames from the built-in play Bayangan yang hilang: a girl in a beanie notices something, gasps, asks a friend at a small shrine, and cries in front of a bright little store while the friend waits](docs/studio-sakura.jpg)
+![Six frames from the built-in play Bayangan yang hilang: a girl in a beanie on a cherry lane, shocked, with a friend at a small shrine, crying in front of a bright little store, looking where he points, and her friend's answer at night](docs/studio-sakura.jpg)
 
-The **Kota Sakura** style is drawn like a 3D animated film: light in soft steps, layered eyes, hair that swings in tufts, fine lines and painted backgrounds. Five quality levels and a slider for every part of the look are kept with the project. The style reads feelings from the words and lets people act them out: they gasp, cry, comfort each other, and really walk from one place to another. These frames come from a built-in template too. [How people move and react](docs/studio.md#how-people-move-and-react).
+The **Kota Sakura** style is drawn like a 3D animated film: light in soft steps, layered eyes, hair that swings in tufts, fine lines and painted backgrounds. After the rain the streets reflect people and lamps. Five quality levels and a slider for every part of the look are kept with the project. The style reads feelings from the words and lets people act them out: they gasp, cry, comfort each other, and really walk from one place to another. These frames come from a built-in template too. [How people move and react](docs/studio.md#how-people-move-and-react).
 
-![Six frames from the built-in play Setengah kilo telur: a hooded traveler on a forest road, the gate guard, a mother in batik, an old man in the market and a basket of eggs](docs/studio-kabut.jpg)
+![Six frames from the built-in play Setengah kilo telur: a traveler with a lantern in a bamboo wood, a mother in batik, a guard with a spear at the town gate, a market street, an old man with a batik cap, and a basket of eggs at a bamboo stall](docs/studio-kabut.jpg)
 
-The **Negeri Kabut** style plays a script with human actors: `Ibu: Beli telur!` puts Ibu on screen and moves her lips. These frames come from a built-in template. [How to write a play](docs/studio.md#negeri-kabut).
+The **Negeri Kabut** style plays a script with human actors in batik, robes and leather armour, in bamboo woods, markets and stone gates: `Ibu: Beli telur!` puts Ibu on screen and moves her lips. A script works the same way in every style. These frames come from a built-in template. [How to write a play](docs/studio.md#negeri-kabut).
 The [studio guide](docs/studio.md) explains every panel.
 
 ## Scenes are data

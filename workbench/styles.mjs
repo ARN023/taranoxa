@@ -506,7 +506,7 @@ export const styles = [
   {id: 'imut', realm: true, theme: 'imut', picture: '/press/realm/imut.jpg', name: 'Kota Sakura', about: 'Anime 3D di kota kecil bernuansa Jepang: cahaya berlapis, mata dan rambut berkilau, dan latar seperti lukisan. Emosinya paling kelihatan.', figure: 'solid', look: 'ochre', words: {color: '#fffaf2', accent: '#ffc2d0', shade: '#2a1c28'}},
   {id: 'kini', realm: true, theme: 'kota', picture: '/press/realm/kota.jpg', name: 'Kota Kita', about: 'Pemain manusia 3D dengan baju dan rambut masa kini, di jalan kota, kafe, kamar, pantai, atau stasiun yang bisa diacak.', figure: 'solid', look: 'twilight', words: {color: '#f4f0e6', accent: '#f0c46a', shade: '#08080a'}},
   {id: 'malam', realm: true, theme: 'neon', picture: '/press/realm/neon.jpg', name: 'Malam Neon', about: 'Pemain manusia 3D di kota malam yang basah dan bercahaya: papan neon, hujan, dan rambut berwarna.', figure: 'solid', look: 'twilight', words: {color: '#f2f0fa', accent: '#ff6fb0', shade: '#07070d'}},
-  {id: 'kabut', realm: true, picture: '/press/realm/style.jpg', name: 'Negeri Kabut', about: 'Pemain manusia 3D di kota fantasi berkabut: batik, kain yang bergerak, dan tulisan ala gim petualangan.', figure: 'solid', look: 'ochre', words: {color: '#efe6d2', accent: '#d9b36c', shade: '#08080a'}},
+  {id: 'kabut', realm: true, theme: 'kabut', picture: '/press/realm/style.jpg', name: 'Negeri Kabut', about: 'Pemain manusia 3D di negeri fantasi berkabut: hutan bambu, pasar, gerbang batu, batik, jubah, dan zirah kulit, dengan tulisan ala gim petualangan.', figure: 'solid', look: 'ochre', words: {color: '#efe6d2', accent: '#d9b36c', shade: '#08080a'}},
   {id: 'sinema', matte: true, relief: true, depth: true, name: 'Sinematik 2.5D', about: 'Ilustrasi dokumenter gelap dengan relief, cahaya, dan kedalaman lensa.', figure: 'solid', look: 'jade', scenery: tinted(c => blend(cinema(c), '#122234', .16)), all: tinted(cinema), gloss: .34, words: {color: '#f1ece0', accent: '#e8c78a', shade: '#060b10'}},
   {id: 'kosmik', depth: true, relief: true, gloss: .3, name: 'Kosmik', about: 'Gaya bawaan TARANOXA dengan langit bintang.', figure: 'solid', look: 'twilight', words: white},
   {id: 'kartun', depth: true, relief: true, gloss: .16, name: 'Kartun', about: 'Warna datar yang cerah dan ramah.', figure: 'solid', look: 'jade', words: white},
@@ -585,3 +585,5 @@ export const flatArt = {
   helix: () => Array.from({length: 11}, (_, i) => { const y = -140 + i * 28, x = mul(62, sin(add(mul('t', 1.6), i * .62))); return [line([[x, y], [neg(x), y]], '#c9cfe6', 5), circle(x, y, 13, '#ff8a5c'), circle(neg(x), y, 13, '#5aa9e6')]; }).flat(),
   nova: () => [star(0, 0, 128, '#ffc83d', {rz: mul('t', .5)}), star(0, 0, 70, '#fff0b8', {rz: mul('t', -.4)})],
 };
+// The world of described people a style films in, or null for a drawn one.
+export const themeOf = id => { const {theme, realm} = styleOf(id); return realm ? theme ?? null : null; };

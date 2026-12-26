@@ -104,7 +104,7 @@ A layer with `space: "realm"` shows human actors in a fantasy town. A scene name
 - `place` is `forest`, `home`, `gate`, `market` or `shop`. `who` is `hero`, `mother`, `seller`, `guard`, `elder`, `farmer` or `woman`.
 - `at` is x, z and a turn in radians, in metres. `walk` takes a start, a pace (`stroll`, `hurry`, `run`, `trot`, `skip`, `drag` or `sneak`), and optionally `t`, when it begins, and `to`, where it stops.
 - Hands, looks, moods and bows are lists of moments in seconds. Springs carry each one into the next.
-- A camera cut measures `eye` and `look` from the eyes of actor `of`, or from the ground without it. `push` moves it slowly until the next cut. `aim` names an actor to follow with the lens while the camera itself stays where it is, and `roll` tilts it.
+- A camera cut measures `eye` and `look` from the eyes of actor `of`, or from the ground without it. `push` moves it slowly until the next cut. `aim` names an actor to follow with the lens while the camera itself stays where it is, and `roll` tilts it. `over` names somebody else whose shoulder the camera looks over: it slides sideways until they take only the edge of the picture, wherever they lean.
 - `words` hold an actor, a start, an end and the word. Lips follow the letters.
 - `drawn: true` on the layer draws cute figures like an animated film. Shade falls in soft steps, warm in the light and cool in the shadow, and every material answers light in its own way: skin, hair, cotton, wool, silk, leather, plastic and metal. A face takes its shade from a map that is worked out in code, eyes are drawn in layers, tufts of hair swing on their own, and a fine line in the colour of the material follows every edge. The place behind them looks painted. Without `drawn` they are lit softly like the other people.
 - `finish` on the layer sets how finely it is drawn, and `shades` whose shadow falls where. Both are described below.
@@ -133,14 +133,17 @@ An actor can have a `person` instead of a `who`, and `place` can be a setting in
                      {"item": "pleats", "motif": "check", "color": "#2e3440"}, {"item": "sneakers"}]}}
 ```
 
-- `figure` is `lead`, `plain`, `small` or `cute`. The cute figure is slender, about five and a half heads tall, with a painted face, a small chin and moulded hair, and `iris` sets the colour of its eyes. `age` and `muscle` go from 0 to 1, `heft` from -1 to 1. `face` moves nine traits between -1 and 1.
-- `wear` needs a top, trousers or a skirt, and shoes. Each piece takes one place on the body. `fabric`, `motif`, `loose`, `long` and a `word` of up to 8 capitals change it. [look.js](../src/realm/look.js) lists every piece, haircut, fabric and motif.
+- `figure` is `lead`, `plain`, `small` or `cute`. The cute figure is slender, about five and a half heads tall, with a painted face, a small chin and moulded hair, and `iris` sets the colour of its eyes. `age` and `muscle` go from 0 to 1, `heft` from -1 to 1. `frame` is `slim`, `usual`, `firm` or `full`, and `tall` from -1 to 1 spreads heights over about a hand's width. `face` moves nine traits between -1 and 1. On a cute figure they shape the jaw, the chin and the cheeks, the eyes from narrow to round and from drooping to sharp, the brows, the nose and the mouth, and past the age of 0.6 fine wrinkles and a bent back come in.
+- `wear` needs a top, trousers or a skirt, and shoes. Each piece takes one place on the body. `fabric`, `motif`, `loose`, `long` and a `word` of up to 8 capitals change it. Among the pieces are a `robe`, a `cloak`, a `hood` and leather armour, the `cuirass`. [look.js](../src/realm/look.js) lists every piece, haircut, fabric and motif.
 
 ```json
 {"place": {"kind": "station", "hour": "dusk", "weather": "rain", "mood": "neon", "seed": 12, "signs": ["STASIUN SENJA"]}}
 ```
 
-- The same setting always builds the same place. Change `seed` for other buildings and colours. `full` from 0 to 1 sets how many things stand around. [setting.js](../src/realm/setting.js) lists the kinds, hours, weathers and moods.
+- The same setting always builds the same place. Change `seed` for other buildings and colours. `full` from 0 to 1 sets how many things stand around. Seven kinds belong to a misty country: `woods`, `hamlet`, `bazaar`, `gate`, `stall`, `hut` and `temple`, and the mood `haze` gives them their air. The weather `wet` is the time after the rain. [setting.js](../src/realm/setting.js) lists the kinds, hours, weathers and moods.
+- Wet ground reflects the scene. It is drawn once more from below the ground, at a share of the size that the level allows, and the ground reads that picture: sharp in puddles, drawn out on damp stones. Shafts of sunlight are made from the bright sky that shows between branches and roofs. `low` leaves both out.
+- The colours around the people are added up once for a place and tint the shade on them.
+- Without `drawn`, the lamp of a close cut stands on the side the face is turned to and stays there until the next cut. A `key` in the layer's `light` fixes it.
 
 Someone described by a `person` acts with the whole body:
 

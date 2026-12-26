@@ -5,7 +5,7 @@ import {rig} from './body.js';
 import {rehearse} from './garments.js';
 import {grounds, lanes, local} from './grounds.js';
 import {pack} from './sew.js';
-import {swing} from './sway.js';
+import {flutter, swing} from './sway.js';
 
 export const headOf = bytes => { const b = Buffer.from(bytes.buffer ?? bytes, bytes.byteOffset ?? 0, bytes.byteLength); return JSON.parse(b.toString('utf8', 4, 4 + b.readUInt32LE(0))); };
 const reach = 8000;
@@ -21,5 +21,7 @@ export function drape(need, body) {
   }
   // Hair: where the three joints of every tuft are, measured from the head.
   if (meta.hair) { const {data, size} = swing(R, meta, acting, frames, {breeze}), bytes = Buffer.from(Int16Array.from(data, v => Math.max(-32767, Math.min(32767, Math.round(v * reach)))).buffer); head.hair = {at, size, frames}; parts.push(bytes, Buffer.alloc((4 - bytes.length % 4) % 4)); }
+  // The hem of what is worn on top. Clothes of the first people keep still, as they were.
+  if (need.person) { const {data, size} = flutter(R, meta, acting, frames, {breeze, heavy: meta.pieces.some(p => p.name === 'jacket')}), bytes = Buffer.from(Int16Array.from(data, v => Math.max(-32767, Math.min(32767, Math.round(v * reach)))).buffer), from = parts.reduce((n, b) => n + b.length, 0); head.hem = {at: from, size, frames}; parts.push(bytes, Buffer.alloc((4 - bytes.length % 4) % 4)); }
   return pack({...head, reach}, Buffer.concat(parts));
 }

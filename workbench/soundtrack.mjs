@@ -2,6 +2,7 @@
 // place, a score that follows the feeling, effects on the action and on the cuts, and
 // an optional wordless voice. Everything is synthesised here, so no recording is used
 // and the same story always sounds the same. Runs in Node and in the browser.
+import {standIn} from './spots.mjs';
 import {paceOf, syllable} from './acting.mjs';
 
 const tau = Math.PI * 2, clamp = (x, a = 0, b = 1) => Math.min(b, Math.max(a, x)), smooth = x => { x = clamp(x); return x * x * (3 - 2 * x); };
@@ -87,7 +88,7 @@ export async function soundtrack(clips, {hz = 48000, music = true, ambience = tr
   // Band-pass with a movable centre. It passes nothing at zero hertz, so nothing rumbles.
   const band = () => { let x1 = 0, x2 = 0, y1 = 0, y2 = 0; return (x, centre, q) => { const w = tau * Math.min(centre, hz * .42) / hz, a = Math.sin(w) / (2 * q), y = (a * (x - x2) + 2 * Math.cos(w) * y1 - (1 - a) * y2) / (1 + a); x2 = x1; x1 = x; y2 = y1; y1 = y; return y; }; };
 
-  const made = c => c.made ?? {}, moodOf = c => made(c).actors?.[0]?.mood ?? 'calm', placeOf = c => made(c).place ?? 'plain';
+  const made = c => c.made ?? {}, moodOf = c => made(c).actors?.[0]?.mood ?? 'calm', placeOf = c => made(c).spot ? standIn(made(c).spot, 'flat') : made(c).place ?? 'plain';
   const second = f => f / 30;
 
   // Air -------------------------------------------------------------------------------

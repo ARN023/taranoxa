@@ -87,7 +87,7 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
   const secret=randomBytes(32).toString('base64url');
   const bearer=Buffer.from('Bearer '+secret);
   const staticFiles=new Map([['/player.js',['text/javascript',await bundleCanvas(false,true)]]]);
-  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript'],['soundtrack.mjs','text/javascript'],['acting.mjs','text/javascript'],['speech.mjs','text/javascript'],['cast.mjs','text/javascript'],['delivery.mjs','text/javascript']]){
+  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript'],['soundtrack.mjs','text/javascript'],['spots.mjs','text/javascript'],['acting.mjs','text/javascript'],['speech.mjs','text/javascript'],['cast.mjs','text/javascript'],['delivery.mjs','text/javascript']]){
     staticFiles.set(path==='index.html'?'/':path==='app.html'?'/studio':'/'+path,[type,await readFile(new URL(path,import.meta.url))]);
   }
   // The cast list checks described people, in the page as well as here.
@@ -96,7 +96,7 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
     const path='/press/'+face+'.woff2';
     staticFiles.set(path,['font/woff2',await readFile(new URL('.'+path,import.meta.url))]);
   }
-  for(const name of ['style','kota','neon','imut',...faces.flatMap(f=>['kota-'+f,'imut-'+f]),...Object.keys(realmActors)])staticFiles.set('/press/realm/'+name+'.jpg',['image/jpeg',await readFile(new URL('./press/realm/'+name+'.jpg',import.meta.url))]);
+  for(const name of ['style','kota','neon','imut',...faces.flatMap(f=>['kota-'+f,'imut-'+f,'kabut-'+f]),...Object.keys(realmActors)])staticFiles.set('/press/realm/'+name+'.jpg',['image/jpeg',await readFile(new URL('./press/realm/'+name+'.jpg',import.meta.url))]);
   const realm=workshop(join(root,'realm'));
   for(const file of ['paper','camera','valley','postmark']){
     const path='/press/'+file+'.svg';

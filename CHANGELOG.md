@@ -5,7 +5,7 @@
 ### Studio
 
 - Add a studio that the launcher now opens: narration becomes editable scenes matched by Indonesian and English keywords, with a timeline for trim, split, reorder, dissolve and undo, lens and easing controls, templates, and full-size MP4 export. The classic Workshop remains at Studio klasik.
-- Add 25 styles, 51 reusable characters with 29 actions and 22 places, 62 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
+- Add 25 styles, 51 reusable characters with 29 actions and 28 places, 62 story templates, a day counter, life bar, POV and series formats, and saved characters that work in every project. Narrated scenes can be restyled or recast without losing their words, trim, lens or entrance.
 - Film stories in shots: thirteen shot sizes, nine camera moves, layered places with weather and time of day, and depth of field. Each sentence becomes one to three shots.
 - Give characters twelve feelings with their own faces, posture and pace, separate from what they do. Stories are filmed as an arc with held reactions, object inserts, and lighting and colour that follow the feeling.
 - Add the Sinematik 2.5D style with scientific lettering, a series identity and a closing card. Space subjects in Kosmik and the 3D styles are repainted.
@@ -24,6 +24,19 @@
   - People blink unevenly, glance, breathe with their shoulders and never hold their fingers quite still. Lips glide from sound to sound.
 - Add **Mutu**, a panel with five quality levels and 17 controls for scenes with human actors. It is kept with the project, checked by the engine, and used by the preview and the export. Scenes and projects can carry the same settings as `finish`.
 - Let a story decide whose shadow falls where: thrown, received, under the feet and in creases, for one person or a whole clip.
+- Read a story once for every style. Speakers, names in the narration, who is spoken to, places, hours, weather and feelings are understood before a style is chosen, so all 25 styles show the same people in the same places, and a style can be changed back and forth without losing the story. Lines such as `Haru: Tunggu!` now work in every style, with the speaker's name above the words.
+- Give each world a stand-in for every place of a story: a small shop is a bright store in Kota Sakura, a bamboo stall in Negeri Kabut and a drawn shop in a cartoon. The drawn styles gain a small store, a café, a station, a shrine, a cherry lane and a rooftop.
+- Film conversations in turns: both people, over a shoulder, a face, and whoever listens with a feeling of their own. The same picture never comes twice in a row, shoulders and titles are kept off faces, and spoken lines are no longer cut in the middle of a phrase.
+- Let two people walk, run and arrive side by side, and share one umbrella that stays in the same hand.
+- Open Negeri Kabut to described people in batik, robes, cloaks and leather armour, and to seven places with hour and weather: woods, village, market, gate, stall, bamboo house and temple. Its first seven players can still be chosen, and older projects are drawn as they were.
+- Shape people of the described styles again. A shirt falls straight from the chest, men are flat-chested, and there are four builds, different heights, and in Kota Sakura faces with their own eyes, jaws, brows and noses. Grandparents look old. Hems and hoods swing as rehearsed weights.
+- Keep people themselves in every world. Kota Sakura, Kota Kita, Malam Neon and Negeri Kabut give one name the same haircut, features, height and build, in shades that suit the place, and the drawn styles use the same colours.
+- Keep the clothes below from showing through the clothes above when an arm is raised or a knee bends.
+- Let long hair of the human actors flow over collars and shoulders in one curve, wind curls into ringlets, thin the hairline, and match hands to faces. Main characters are about eight heads high.
+- Light places like a film set: wet ground with real reflections, rings and splashes, shafts of sun past branches and roofs, clouds with a lit side, layered mist, shade that takes the colour of the place around it, and in close pictures of human actors a lamp on the side the face is turned to.
+- Fill streets with deep windows, sills, curtains, plants, coolers, roof tanks and people far down the road, and stores with goods. Leaves move in the wind.
+- List the people, places and length of a story while it is typed, and point out names and places the studio does not know, there and before an export.
+- Play finished films inside the studio with **Tonton**, and show the preview over the whole screen with F.
 - Set the cameras of Kota Sakura to the real height of its people.
 - Fix missing nails on the thumbs of human actors and a strip of trouser cloth left around their wrists.
 - Let described people act with their whole body. Feelings are read from the words, start with a reaction such as a gasp, a hop or a sob, and are answered by whoever listens. People walk, run, skip or drag their feet across the ground while the camera stands, arrive and stop, comfort each other, share an umbrella and hold what a line mentions.

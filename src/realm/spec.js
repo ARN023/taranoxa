@@ -58,7 +58,7 @@ export function checkRealm(layer) {
   if (!Array.isArray(layer.camera) || !layer.camera.length || layer.camera.length > limits.cuts || layer.camera[0].t !== 0) fail('camera');
   let last = -1;
   for (const cut of layer.camera) {
-    only(cut, ['t', 'of', 'aim', 'eye', 'look', 'push', 'fov', 'soft', 'focus', 'roll'], 'camera'); if (cut.aim !== undefined && !(Number.isInteger(cut.aim) && cut.aim >= 0 && cut.aim < layer.cast.length)) fail('camera aim'); if (cut.roll !== undefined) number(cut.roll, -.5, .5, 'camera roll');
+    only(cut, ['t', 'of', 'over', 'aim', 'eye', 'look', 'push', 'fov', 'soft', 'focus', 'roll'], 'camera'); if (cut.over !== undefined && !(Number.isInteger(cut.over) && cut.over >= 0 && cut.over < layer.cast.length && Number.isInteger(cut.of) && cut.over !== cut.of)) fail('camera shoulder'); if (cut.aim !== undefined && !(Number.isInteger(cut.aim) && cut.aim >= 0 && cut.aim < layer.cast.length)) fail('camera aim'); if (cut.roll !== undefined) number(cut.roll, -.5, .5, 'camera roll');
     if (number(cut.t, 0, limits.seconds, 'camera time') <= last) fail('camera order'); last = cut.t;
     if (cut.of !== undefined && !(Number.isInteger(cut.of) && cut.of >= 0 && cut.of < layer.cast.length)) fail('camera subject');
     if (cut.focus !== undefined && !(Number.isInteger(cut.focus) && cut.focus >= 0 && cut.focus < layer.cast.length) && !(finite(cut.focus) && cut.focus > 0 && cut.focus <= 60)) fail('camera focus');

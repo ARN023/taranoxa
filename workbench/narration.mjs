@@ -10,8 +10,10 @@ import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
 import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
 import {sentences} from './speech.mjs';
-import {cards, dramatize, letterRealm, script, stageRealm} from './realm.mjs';
-import {code, dressCast, kinds as spots, local, readScenery} from './wardrobe.mjs';
+import {cards, letterRealm, stageRealm} from './realm.mjs';
+import {coloursOf, code, dressCast, kinds as settings, readScenery} from './wardrobe.mjs';
+import {insideOf, isSpot, standIn, worldOf} from './spots.mjs';
+import {readStory, script} from './story.mjs';
 import {direct as shoot, handle, joins, motion, moves, shots} from './shots.mjs';
 
 // Plane units. drawPlane covers the surface, so a tall frame shows only the middle.
@@ -118,12 +120,13 @@ export function split(text) {
   return parts.map(p => p.slice(0, 200));
 }
 
-export function durations(parts) {
-  const seconds = parts.map(p => Math.min(9, Math.max(2, Math.round(p.split(/\s+/).length / 2.6 + .8))));
+// A word or two in a conversation is over sooner than a sentence of the narrator.
+export function durations(parts, {talk = false} = {}) {
+  const least = p => talk && p.split(/\s+/).length < 3 ? 1.5 : 2, seconds = parts.map(p => Math.min(9, Math.max(least(p), Math.round(p.split(/\s+/).length / 2.6 + .8))));
   let total = seconds.reduce((a, b) => a + b, 0);
   while (total > maxSeconds) {
     const longest = seconds.indexOf(Math.max(...seconds));
-    if (seconds[longest] <= 2) throw Error('Narasi terlalu panjang untuk satu video ' + maxSeconds + ' detik.');
+    if (seconds[longest] <= 2) { const next = talk ? seconds.findLastIndex(s => s > 1.5) : -1; if (next >= 0) { seconds[next] -= .5; total -= .5; continue; } throw Error('Narasi terlalu panjang untuk satu video ' + maxSeconds + ' detik.'); }
     seconds[longest]--; total--;
   }
   return seconds;
@@ -340,12 +343,13 @@ export function readSeries(value) {
   }
   return Object.keys(out).length ? out : null;
 }
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, event = null, speaker = null, card = null, about = null, scenery = null, shades = null, format = 'none', step = 1, steps = 1, day = step} = {}) {
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, event = null, speaker = null, card = null, about = null, scenery = null, shades = null, spot = null, town = null, classic = false, format = 'none', step = 1, steps = 1, day = step} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
   const style = styleOf(styleId);
   actors = readActors(actors);
+  if (spot !== null && !isSpot(spot) || town !== null && !(Number.isInteger(town) && town >= 0 && town < 99999)) throw Error('Tempat dalam cerita tidak dikenal.');
   if (!isPlace(place)) throw Error('Pilih tempat yang tersedia.');
   if (!times.some(x => x.id === time) || !weathers.some(x => x.id === weather)) throw Error('Pilih waktu dan cuaca yang tersedia.');
   if (shot !== 'stage' && !shots.some(x => x.id === shot) || !moves.some(x => x.id === move)) throw Error('Pilih shot dan gerak kamera yang tersedia.');
@@ -357,7 +361,9 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   if (shot === 'pov' && !actors.length) shot = 'wide';
   if (shot === 'insert' && !topic) shot = actors.length ? 'close' : 'wide';
   if (!formats.some(f => f.id === format)) throw Error('Pilih format yang tersedia.');
-  const framing = {format, step, steps, day};
+  const framing = {format, step, steps, day}, told_ = {...(spot ? {spot} : {}), ...(town !== null ? {town} : {}), ...(speaker ? {speaker} : {}), ...(about && about !== part ? {about} : {})};
+  // Someone dressed for a style with human actors keeps their colours when they are drawn.
+  const drawnAs = actors.map(a => a.look && !a.colors ? {...a, colors: coloursOf(a.look)} : a);
   const seen = understand(part), {keyword} = seen, figure = told ?? seen.figure;
   // A shot may hold only half the sentence, so the sentence decides the picture.
   const concept = topic ?? seen.concept;
@@ -400,7 +406,11 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
         opacity: step(when[i], n < g.length - 1 ? when[g[n + 1]] : until), ...(n ? {} : {reveal: 1})}));
     });
   };
-  const words = {space: '2d', overlay: true, nodes: [...(silent ? [] : style.big ? chant() : [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
+  // Whoever speaks is named above the words, and a notice hangs at the top of the picture.
+  const line_ = Math.round(layout.size * (style.big ? 1.42 : hook ? 1.12 : 1)), naming = speaker && !silent ? [{type: 'text', text: speaker, x: 640, y: layout.caption - (style.big ? 26 : 0) - Math.round(line_ * 1.12), size: Math.round(line_ * .66), weight: 800, align: 'center', color: accent, fit: layout.width, stroke: shade, lineWidth: 7, ...(family ? {family} : {}), opacity: {keys: [[at(0), 0], [Math.max(at(0) + .004, at(5)), 1], [Math.min(.99, Math.max(at(0) + .01, at(frames - 1))), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}}] : [];
+  const notice = () => { if (!label || format !== 'none') return []; const [big, note = ''] = label.split('|').map(x => x.trim()).filter(Boolean).slice(-2), size = Math.round(layout.size * .86), wide = Math.min(layout.width + 20, Math.max(big.length * size * .56, note.length * size * .4) + 44), top = {'9:16': 116, '1:1': 88, '16:9': 78}[ratio], tall = size * (note ? 2.05 : 1.35) + 14, shown = {keys: [[at(Math.min(8, frames * .2)), 0], [Math.max(at(Math.min(8, frames * .2)) + .01, at(20)), 1]], ease: 'smooth'}, own = {weight: 800, align: 'center', fit: layout.width, ...(family ? {family} : {}), opacity: shown};
+    return [rect(640 - wide / 2, top, wide, tall, shade, {corner: 10, opacity: mul(.72, shown)}), {type: 'text', text: big, x: 640, y: top + size * 1.12, size, color, ...own}, ...(note ? [{type: 'text', text: note, x: 640, y: top + size * 1.84, size: Math.round(size * .66), color: accent, ...own}] : [])]; };
+  const words = {space: '2d', overlay: true, nodes: [...notice(), ...naming, ...(silent ? [] : style.big ? chant() : [{type: 'text', text: part, x: 640, y: layout.caption, size: Math.round(layout.size * (hook ? 1.12 : 1)), weight: 800,
     align: 'center', color, fit: layout.width, lines: 4, accent, stroke: shade, lineWidth: 9, ...(family ? {family} : {}), ...(highlight ? {highlight} : {}),
     opacity: {keys: [[Math.min(.99, at(frames - 1)), 1], [Math.min(1, Math.max(at(frames - 1) + .005, at(frames + 4))), 0]], ease: 'smooth'}, reveal: timed ? heard() : fade(at(hook ? 9 : 1), Math.max(at(hook ? 9 : 1) + .02, at(spoken + (hook ? 8 : 0))))}]),
     // The film opens out of darkness and leaves the same way.
@@ -411,21 +421,22 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   if (event) bindings.push(['lift', event.part === 'on' ? 1 : event.part === 'start' ? {keys: [[Math.min(.4, at(4)), 0], [Math.min(.98, Math.max(at(4) + .05, at(Math.min(frames * .8, 54)))), 1]], ease: 'smooth'} : {keys: [[Math.min(.4, at(8)), 1], [Math.min(.98, Math.max(at(8) + .05, at(38))), 0]], ease: 'bounceOut'}]);
   if (speaker !== null && (typeof speaker !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,23}$/u.test(speaker)) || card !== null && (typeof card !== 'string' || card.length > 30) || about !== null && (typeof about !== 'string' || about.length > 400)) throw Error('Data dialog tidak valid.');
   if (style.realm) {
+    const theme = classic ? null : style.theme ?? null;
     // People, clothes and the town are drawn by the realm. Only lettering is added here.
-    const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent, theme: style.theme ?? null, scenery: style.theme ? readScenery(scenery) : null, time, weather});
+    const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent, theme, scenery: theme ? readScenery(scenery) : null, time, weather, title: !!(label || card && !silent)});
     // Shadows can be part of the story: each person, or everyone in the scene, may lose or keep them.
     if (shades) { if (shades.all) layer.shades = shades.all; layer.cast.forEach((a, i) => { const own = shades.people?.[actors[i]?.name]; if (own) a.shades = own; }); }
-    const nodes = [...letterRealm({theme: style.theme ?? null, part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
+    const nodes = [...letterRealm({theme, part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
     const scene = {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', layers: [layer, ...(nodes.length ? [{space: '2d', overlay: true, nodes}] : [])]}};
-    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...(speaker ? {speaker} : {}), ...(card ? {card} : {}), ...(about && about !== part ? {about} : {}), ...(scenery ? {scenery} : {}), ...(shades ? {shades} : {}), ...framing}};
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...told_, ...(card ? {card} : {}), ...(scenery ? {scenery} : {}), ...(shades ? {shades} : {}), ...framing}};
   }
   if (style.matte) {
     // A plate for what can be painted. Everything else is drawn flat and given relief.
     const brand = topic === 'brand', matte = brand || !!topic && hasPlate(topic) && (shot === 'insert' || !actors.length) || painted.has(place) && !(topic && !hasPlate(topic) && topic !== 'number'), mood = actors[0]?.mood ?? 'calm', move_ = brand ? 'push' : move, clock = cues(seconds, inset, Math.round(spoken));
-    const common = {place: brand ? 'space' : place, look, time, weather, shot: topic === 'number' ? 'wide' : shot, move: move_, angle, seen: win, seed, mood, heat, ratio}, drawn = matte ? painting({...common, actors: topic === 'number' || brand ? [] : actors, topic: brand || topic === 'number' || !(shot === 'insert' || !actors.length) ? null : topic, year: topic === 'number'}) : null;
+    const common = {place: brand ? 'space' : place, look, time, weather, shot: topic === 'number' ? 'wide' : shot, move: move_, angle, seen: win, seed, mood, heat, ratio}, drawn = matte ? painting({...common, actors: topic === 'number' || brand ? [] : drawnAs, topic: brand || topic === 'number' || !(shot === 'insert' || !actors.length) ? null : topic, year: topic === 'number'}) : null;
     const flat = {ratio, look, style, weather, move, angle, seen: win, from: start / 30, cues: clock, mood, heat, fresh, silent: silent || !!said, seconds, seed, base: bindings, framing};
     const cast = drawn?.people.length ? filmed({figure}, {...flat, actors: drawn.people, place: 'plain', time, shot, topic: null}).scene.graph.layers.filter(l => l.relief).slice(-1) : [];
-    const {scene} = matte ? {scene: {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', bindings: [...bindings, ...clock, ['beat', 't']], layers: [drawn.layer, ...cast]}}} : filmed({figure}, {...flat, actors: shot === 'insert' ? [] : actors, place, time, shot, topic: shot === 'insert' ? topic : null});
+    const {scene} = matte ? {scene: {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', bindings: [...bindings, ...clock, ['beat', 't']], layers: [drawn.layer, ...cast]}}} : filmed({figure}, {...flat, actors: shot === 'insert' ? [] : drawnAs, place, time, shot, topic: shot === 'insert' ? topic : null});
     if (brand) { const {layer} = drawn; layer.nodes = layer.nodes.slice(0, 1).map(n => ({...n, color: '#04080f', accent: '#1b5068', warm: '#173c52', glow: '#4d8ba3', density: .7, dust: .35, band: 0, stars: .5})); layer.grade.exposure = 1.05; layer.grade.warmth = 0; }
     const half = {'9:16': 172, '1:1': 320, '16:9': 580}[ratio], term = part.match(/\b(?:namanya adalah|dinamai|menamainya|dikenal sebagai|disebut|bernama)(?:\.\.\.)?\s+(?:sebagai\s+)?([^,.!?]{3,28})[.!?]$/i)?.[1], at_ = term && timed ? at(said[Math.max(0, many - term.split(/\s+/).length)]) : at(8);
     const nodes = brand ? closing({series: series ?? undefined, at}) : [
@@ -435,23 +446,23 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
       )];
     scene.graph.layers.push({space: '2d', overlay: true, nodes: [...nodes, ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(13)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])]});
     if (start) scene.graph.startFrame = start;
-    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...framing}};
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...told_, ...framing}};
   }
   const subject_ = shot === 'insert' ? topic : styleId === 'kosmik' && !actors.length ? concept : null, wantsPlate = format === 'none' && (styleId === 'kosmik' || style.spatial && !style.tint && !style.overlay);
   if (wantsPlate && (subject_ && hasPlate(subject_) || styleId === 'kosmik' && actors.length && painted.has(place) && shot !== 'insert')) {
-    const picture = painting({place: subject_ ? painted.has(place) && place !== 'lab' ? place : 'space' : place, look, time, shot: subject_ && shot !== 'insert' ? {close: 'medium', high: 'wide', back: 'wide'}[shot] ?? 'insert' : shot, move, angle, actors, topic: subject_, seen: win, seed, mood: actors[0]?.mood ?? 'calm', heat, ratio, drawn: true}), clock = cues(seconds, inset, Math.round(spoken));
+    const picture = painting({place: subject_ ? painted.has(place) && place !== 'lab' ? place : 'space' : place, look, time, shot: subject_ && shot !== 'insert' ? {close: 'medium', high: 'wide', back: 'wide'}[shot] ?? 'insert' : shot, move, angle, actors: drawnAs, topic: subject_, seen: win, seed, mood: actors[0]?.mood ?? 'calm', heat, ratio, drawn: true}), clock = cues(seconds, inset, Math.round(spoken));
     const cast = picture.people.length ? filmed({figure}, {ratio, look, style, weather, move, angle, seen: win, from: start / 30, cues: clock, mood: actors[0]?.mood ?? 'calm', heat, fresh, silent: silent || !!said, seconds, seed, base: bindings, framing, actors: picture.people, place: 'plain', time, shot, topic: null}).scene.graph.layers.filter(l => l.relief && l.nodes.some(n => n.type === 'group')).slice(-1) : [];
     const scene = {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', ...(start ? {startFrame: start} : {}), bindings: [...bindings, ...clock, ['beat', 't']], layers: [picture.layer, ...cast, ...(words.nodes.length ? [words] : [])]}};
-    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...framing}};
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...told_, ...framing}};
   }
   if (styleId !== 'kosmik' || actors.length || format !== 'none') {
-    const {scene, lens} = filmed({figure}, {event, ratio, look, style, actors: shot === 'insert' ? [] : actors, place, time: styleId === 'kosmik' || style.dark ? 'malam' : time, weather, shot, move, angle, seen: win, from: start / 30, cues: cues(seconds, inset, Math.round(spoken)),
+    const {scene, lens} = filmed({figure}, {event, ratio, look, style, actors: shot === 'insert' ? [] : drawnAs, place, time: styleId === 'kosmik' || style.dark ? 'malam' : time, weather, shot, move, angle, seen: win, from: start / 30, cues: cues(seconds, inset, Math.round(spoken)),
       mood: actors[0]?.mood ?? 'calm', heat, fresh, silent: silent || !!said, topic: shot === 'insert' ? topic : null, seconds, seed, base: bindings, framing});
     if (words.nodes.length) scene.graph.layers.push(words);
     if (start) scene.graph.startFrame = start;
-    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...(lens ? {lens} : {}), ...framing}};
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...told_, ...(lens ? {lens} : {}), ...framing}};
   }
-  const record = {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {})};
+  const record = {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...told_};
   if (concept === 'forest' || concept === 'character') {
     const scene = living(concept, c, {look, seconds, layout, seed, shot, move, win});
     scene.graph.direction = artDirection({look, quality: 'draft', haze: .45, lens: {bloom: .3, vignette: .35}});
@@ -504,8 +515,13 @@ export function clauses({words, seconds}) {
   return list.map((c, i) => ({text: c.map(w => w.text).join(' ').slice(0, 200), at: starts[i], to: starts[i + 1] ?? end, words: c.map(w => Math.max(starts[i], Math.round(w.from * 30)))}));
 }
 
-export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null, series = null} = {}) {
-  const told_ = styleOf(style).realm && !speech ? script(text, split) : null, clocks = speech && clauses(speech), parts = clocks ? clocks.map(c => c.text) : told_ ? told_.map(l => l.text) : split(text), seconds = clocks ? clocks.map(c => (c.to - c.at) / 30) : durations(parts);
+export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null, series = null, bare = false} = {}) {
+  const film = styleOf(style), world = worldOf(film), clocks = speech && clauses(speech), asked = readCast(cast);
+  // The story is read before any style is thought of. Two films need no reader: the cosmic pictures
+  // without a cast, and a recorded voice in a drawn style, where the narrator tells it all.
+  const spoken = !clocks && typeof text === 'string' && script(text, split).some(l => l.speaker), cosmicOnly = style === 'kosmik' && !cast.length && format === 'none' && !spoken;
+  const story = cosmicOnly || clocks && !film.realm ? null : readStory(text, {cast: asked, split, parts: clocks ? clocks.map(c => c.text) : null, voiceover: !!film.matte}), told_ = story && !clocks ? story.lines : null;
+  const parts = clocks ? clocks.map(c => c.text) : told_ ? told_.map(l => l.text) : split(text), seconds = clocks ? clocks.map(c => (c.to - c.at) / 30) : durations(parts, {talk: !!story?.played});
   if (parts.length > room) throw Error('Lini masa maksimal 32 klip.');
   // "Hari 3" in the narration sets the counter. Without any, each sentence is a day.
   const ordinal = ['', 'pertama', 'kedua', 'ketiga', 'keempat', 'kelima', 'keenam', 'ketujuh'];
@@ -513,11 +529,13 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   let today = 1;
   const days = parts.map((_, i) => told.some(Boolean) ? today = told[i] || today : from + i + 1);
   // The cosmic style without a cast keeps its own pictures for every topic.
-  const cosmicOnly = style === 'kosmik' && !cast.length && format === 'none';
-  const read = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(told_ ? told_.map(l => l.speaker ? l.speaker + ' berkata: ' + l.text : l.text) : parts, cast, {voiceover: !!clocks || !!styleOf(style).matte});
-  const drama = styleOf(style).realm, steps = drama ? dramatize(told_ ?? parts.map(text => ({text, speaker: null})), read, readCast(cast), styleOf(style).theme) : read;
+  const drama = !!film.realm, people = (story?.people ?? []).map(p => drama && p.auto ? {...p, colors: undefined} : p), own = code(parts.join(' ')) % 9000;
+  const steps = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []}))
+    // Nobody in a play of people is an animal or a fruit unless they speak or were asked for.
+    : story ? story.beats.map(b => ({place: drama ? 'plain' : standIn(b.spot, 'flat'), spot: b.spot, time: b.time, weather: insideOf(b.spot) ? 'clear' : b.weather, felt: b.felt, speaker: b.speaker, actors: drama ? b.actors.filter(a => { const p = people.find(q => q.name === a.name); return !p?.auto || p.said || characters.find(c => c.id === a.base)?.group !== 'Buah dan sayur' && characters.find(c => c.id === a.base)?.group !== 'Hewan' && p.base !== 'robot'; }).map(({colors, ...a}) => people.find(p => p.name === a.name)?.auto || !colors ? a : {...a, colors}) : b.actors}))
+    : direct(parts, cast, {voiceover: true});
   if (!cosmicOnly && !drama) for (const [i, step] of steps.entries()) {
-    if (style === 'kosmik' && step.place === 'park') step.place = 'space';
+    if (style === 'kosmik' && step.place === 'park' && step.spot !== 'park') step.place = 'space';
     // Some styles have a home. It stands in wherever the text names no other place.
     const {home} = styleOf(style);
     if (home) {
@@ -540,9 +558,9 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   // Between two subjects the last one stays in view, seen from elsewhere.
   let held = null;
   const inView = (sentence, step) => { const topic = subject(sentence, step); if (styleOf(style).locked && step.actors?.length) return null; if (!styleOf(style).matte || step.actors?.length || topic === 'number' || topic === 'brand') return topic; if (topic && hasPlate(topic)) return held = topic; return painted.has(step.place) && held ? held : topic; };
-  const list = shoot(parts, steps, seconds, {room, clocks, flowing: !!styleOf(style).matte, locked: !!styleOf(style).locked, played: !!styleOf(style).realm, wordOf: sentence => understand(sentence).keyword, verbOf: styleOf(style).realm ? () => null : verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
+  const list = shoot(parts, steps, seconds, {room, clocks, voices: told_ && story.played ? told_.map(l => l.speaker) : null, flowing: !!styleOf(style).matte, locked: !!styleOf(style).locked, played: !!styleOf(style).realm, wordOf: sentence => understand(sentence).keyword, verbOf: styleOf(style).realm ? () => null : verbIn, together, tense: ['horor', 'cctv'].includes(style), comic: ['stickman', 'polos', 'komik', 'piksel', 'retro'].includes(style), topicOf: cosmicOnly ? sentence => understand(sentence).concept : inView});
   // When the narrator says both, both are in the picture.
-  if (styleOf(style).realm) for (const item of list) if (item.actors?.length > 1 && /\b(mereka|keduanya|berdua|they|both)\b/i.test(item.text) && !['wide', 'high', 'back'].includes(item.shot)) item.shot = 'full';
+  if (drama) for (const [i, item] of list.entries()) if (!item.speaker && item.actors?.length > 1 && /\b(mereka|keduanya|berdua|they|both)\b/i.test(item.text) && !['wide', 'high', 'back', 'two', 'full'].includes(item.shot)) item.shot = (item.actors[0].action === 'idle' ? ['two', 'full', 'wide'] : ['full', 'two', 'wide']).find(size => size !== list[i - 1]?.shot && size !== list[i + 1]?.shot) ?? 'two';
   // A short shot shares its length between the join before it and the one after.
   const fit = index => Math.min(joins.find(j => j.id === list[index].via).frames, ...[list[index - 1], list[index]].map(s => s ? Math.floor(s.frames / 2) : 0));
   if (styleOf(style).toy) {
@@ -555,20 +573,27 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
       if (shot.event) shot.actors = shot.actors.map((a, i) => shot.event.part === 'end' ? {...a, action: 'fall', mood: 'shocked'} : ['float', 'fly', 'hug'].includes(a.action) ? a : {...a, action: 'float', mood: shot.event.part === 'start' ? 'shocked' : a.mood ?? 'happy'});
     }
   }
-  if (styleOf(style).realm) {
-    const {theme} = styleOf(style), entered = new Set(), own = code(parts.join(' ')) % 9000, dressed = theme ? dressCast([...readCast(cast), ...list.flatMap(s => s.actors ?? [])], theme) : null; let line = -1;
-    for (const shot of list) {
-      // The new places have names of their own. One story keeps one number, so a place looks the same each time.
-      if (theme) { shot.scenery = {kind: local(shot.place, theme), seed: own + Object.keys(spots).indexOf(shot.place)}; shot.place = 'plain'; shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)})); }
-      const first = shot.sentence !== line, {speaker, label} = told_?.[shot.sentence] ?? {}; line = shot.sentence;
-      // People who are talking are cut like a conversation: nothing dissolves between two lines.
-      const before = list[list.indexOf(shot) - 1]; if (speaker && before && told_[before.sentence]?.speaker && JSON.stringify(before.scenery ?? before.place) === JSON.stringify(shot.scenery ?? shot.place) && before.time === shot.time) shot.via = 'cut';
-      if (speaker && !shot.silent) shot.speaker = speaker[0].toUpperCase() + speaker.slice(1);
-      if (label && first) shot.label = label;
-      else if (!theme && shot.place === 'town' && !entered.has('town') && !shot.silent) { shot.card = cards.town; entered.add('town'); }
+  // Someone the voice does not call by name is still dressed once and stays dressed.
+  const dressed = drama ? dressCast([...asked, ...people, ...list.flatMap(s => s.actors ?? [])], film.theme) : null, entered = new Set(); let line = -1;
+  if (story) for (const shot of list) {
+    const first = shot.sentence !== line, {speaker = null, label = null} = told_?.[shot.sentence] ?? {}, said = steps[shot.sentence].speaker; line = shot.sentence;
+    shot.town = own; if (!shot.spot) delete shot.spot;
+    if (told_ && parts[shot.sentence] !== shot.text) shot.about = parts[shot.sentence].slice(0, 400);
+    if (drama) {
+      // One story keeps one number, so a place looks the same each time.
+      const kind = standIn(shot.spot, world); shot.scenery = {kind, seed: own + Object.keys(settings).indexOf(kind)}; shot.place = 'plain'; shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)}));
       shot.about = parts[shot.sentence].slice(0, 400);
+      if (film.theme === 'kabut' && !label && !speaker && !shot.silent && cards[kind] && !entered.has(kind) && first) { shot.card = cards[kind]; entered.add(kind); }
     }
+    // People who are talking are cut like a conversation: nothing dissolves between two lines.
+    const before = list[list.indexOf(shot) - 1]; if (speaker && before && told_[before.sentence]?.speaker && (before.spot ?? before.place) === (shot.spot ?? shot.place) && before.time === shot.time) shot.via = 'cut';
+    // A silent face still answers the one who spoke.
+    if (speaker) shot.speaker = said ?? speaker[0].toUpperCase() + speaker.slice(1); else delete shot.speaker;
+    if (label && first) shot.label = label;
   }
+  const joined = () => (story?.people ?? []).map((p, i) => ({...people[i], own_: p.look})).map(({base, name, colors, own_, auto}) => ({base, name, ...(colors ? {colors} : {}), ...(dressed?.get(name) ? {look: dressed.get(name)} : own_ ? {look: own_} : {}), auto}));
+  // Only the reading: who, where and how long, without a single picture.
+  if (bare) return {people: joined(), notes: story?.notes ?? [], lines: parts, scenes: list.map(({spot, frames, actors}) => ({spot, frames, actors}))};
   const scenes = list.map(({text: caption, sentence, via, frames, topic, ...step}, index) => {
     // Spare picture on both sides keeps moving through a transition.
     const length = Math.min(10, Math.ceil((frames + handle * 2) / 30)), inset = Math.min(handle, length * 30 - frames), {figure} = understand(parts[sentence]), dissolve = fit(index);
@@ -577,5 +602,5 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
         ...(format === 'none' ? {} : {format, day: days[sentence]}), step: from + sentence + 1, steps: from + parts.length})};
   });
   const title = parts[0].replace(/[.!?…]+$/, '').slice(0, 56);
-  return {title, ratio, look, style, format, scenes};
+  return {title, ratio, look, style, format, scenes, people: joined(), notes: story?.notes ?? []};
 }

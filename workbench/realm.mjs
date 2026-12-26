@@ -2,10 +2,10 @@
 // studio decides who is here, what they feel and how close the camera is. This file turns
 // that into marks on the ground, gestures, looks and lens numbers for the realm layer.
 import {moods, paces} from '../src/realm/spec.js';
-import {direct, persona} from './cast.mjs';
 import {phrasesOf} from './plates.mjs';
 import {stageTroupe} from './troupe.mjs';
-import {guess, lookFor, namesIn, spotIn, spotOf} from './wardrobe.mjs';
+import {lookFor} from './wardrobe.mjs';
+export {script} from './story.mjs';
 
 const round = v => +v.toFixed(3), {sin, cos, PI, tan, atan, min, max} = Math;
 // Who plays whom. The town has seven people, so animals and robots become townsfolk.
@@ -19,56 +19,8 @@ export function castRealm(actors, theme = null) {
   const taken = new Set();
   return actors.map(actor => { const wanted = roles[actor.base] ?? 'hero', who = taken.has(wanted) ? stand_ins[wanted].find(w => !taken.has(w)) ?? wanted : wanted; taken.add(who); return {...actor, who, dye: actor.colors?.top}; });
 }
-const grounds = {forest: 'forest', mountain: 'forest', plain: 'forest', space: 'forest', orbit: 'forest', beach: 'forest', egypt: 'forest', ruins: 'forest', moss: 'forest', water: 'forest', park: 'home', house: 'home', kitchen: 'home', village: 'home', villa: 'home', school: 'home', lab: 'home', city: 'market', town: 'market', office: 'market', castle: 'gate', shop: 'shop'};
+const grounds = {forest: 'forest', mountain: 'forest', plain: 'forest', space: 'forest', orbit: 'forest', beach: 'forest', egypt: 'forest', ruins: 'forest', moss: 'forest', water: 'forest', park: 'home', house: 'home', kitchen: 'home', village: 'home', villa: 'home', school: 'home', lab: 'home', city: 'market', town: 'market', office: 'market', castle: 'gate', shop: 'shop', store: 'shop', cafe: 'home', station: 'market', shrine: 'gate', sakura: 'market', rooftop: 'gate'};
 export const placeIn = place => grounds[place] ?? 'forest';
-// Words the shared reading does not tell apart.
-export const placeFor = (sentence, place) => /\b(pasar|bazar|alun-alun)\b/i.test(sentence) ? 'town' : /\b(gerbang|benteng)\b/i.test(sentence) ? 'castle' : /\b(warung|kedai|toko|kios)(nya)?\b/i.test(sentence) ? 'shop' : place;
-
-// Dialogue is written like a play, one line per speaker: "Ibu: Beli telur!". A line without a
-// name belongs to the narrator. "[MISI BARU | Beli Telur | Kesabaran +1]" shows a notice over
-// the sentence before it.
-export function script(text, split) {
-  const lines = [];
-  for (const raw of text.split(/\n+/)) {
-    let line = raw.trim(), label = null; if (!line) continue;
-    line = line.replace(/\[([^\[\]|]{1,40}(?:\|[^\[\]|]{1,40}){1,2})\]/g, (_, found) => { label = found.split('|').map(s => s.trim()).join(' | ').slice(0, 60); return ' '; }).trim();
-    if (!line) { if (label && lines.length) lines.at(-1).label = label; continue; }
-    const found = line.match(/^(\p{L}[\p{L} .'-]{1,22}):\s+(\S.*)$/u), narrator = found && /^(narator|narrator)$/i.test(found[1]), speaker = found && !narrator ? found[1].trim() : null, said = split(found ? found[2] : line);
-    said.forEach((part, i) => lines.push({text: part, speaker, label: i === said.length - 1 ? label : null}));
-  }
-  return lines;
-}
-// Who is on stage in each line. The one the story follows answers to "ia", keeps their side of
-// every meeting, and people speak where they belong.
-const homes = {woman: 'house', grandma: 'house', knight: 'castle', police: 'castle', merchant: 'shop'};
-// What someone can do while they talk. Other verbs in a line are what they talk about.
-const aloud = ['point', 'scold', 'wave', 'cheer', 'think', 'love', 'hug', 'sad', 'scared'], greeting = /\b(melambai\w*|halo|hai|dadah|salam|sampai jumpa|wav\w+|hello|goodbye)\b/i, telling = /\b(ber(kata|bicara|cerita)|bilang|menjawab|bertanya|said|says|ask\w*|tell\w*)\b/i;
-const leaving = /\b(pulang|keluar|berjalan|jalan kaki|berlari|bergegas|pergi ke|walk\w*|leaves?|heads? home)\b/i;
-export function dramatize(lines, steps, cast, theme = null) {
-  const named = new Map(), meet = name => { const key = name.toLowerCase(); if (!named.has(key)) { const own = cast.find(p => p.name.toLowerCase() === key || p.name.toLowerCase().split(' ').includes(key)), seen = own ?? direct([name + ' berkata: halo'], [])[0].actors[0]; named.set(key, {...(seen ? {base: seen.base, ...(seen.colors ? {colors: seen.colors} : {})} : persona(theme ? guess(name) : 'traveler')), name: name[0].toUpperCase() + name.slice(1)}); } return named.get(key); };
-  const speakers = lines.map(l => l.speaker && meet(l.speaker)), clear = lines.map((l, i) => { if (l.speaker) return []; const found = direct([l.text], [])[0].actors, here = theme ? cast.filter(p => new RegExp('(^|[^\\p{L}])' + p.name.replace(/[^\p{L} ]/gu, '.') + '(?!\\p{L})', 'iu').test(l.text)) : [], own = theme ? [...here.map(p => meet(p.name)), ...namesIn(l.text).filter(n => !cast.some(p => p.name.toLowerCase() === n.toLowerCase()) && !found.some(a => a.name === n)).map(meet)] : []; return own.length ? [...found.filter(a => !own.some(o => o.name === a.name) && new RegExp('\\b' + a.name + '\\b', 'i').test(l.text)), ...own].sort((x, y) => l.text.toLowerCase().indexOf(x.name.toLowerCase()) - l.text.toLowerCase().indexOf(y.name.toLowerCase())).slice(0, 2).map((a, k) => ({...a, action: k ? 'idle' : steps[i].actors[0]?.action ?? 'idle', mood: steps[i].actors[0]?.mood ?? 'calm', own: true})) : found; }), told = clear.flat()[0], rename = a => { const known = [...named.values()].find(p => p.base === a.base); return known ? {...a, name: known.name} : a; };
-  const lead = rename(cast[0] ?? speakers.find(p => p?.base === 'traveler') ?? (told && {base: told.base, name: told.name}) ?? persona(theme ? 'boy' : 'traveler'));
-  let place = null, spoke = null, met = null, air = null;
-  return steps.map((step, i) => {
-    // What people talk about does not move them, and does not change the hour. Only the narrator does.
-    if (theme) { const {text, speaker} = lines[i], seen = direct([text], [])[0], hour = !speaker && (seen.time !== 'siang' || /\b(siang|hari ini|noon|today)\b/i.test(text)) ? seen.time : null, sky = !speaker && (seen.weather !== 'clear' || /\b(cerah|reda|sunny)\b/i.test(text)) ? seen.weather : null; air = {time: hour ?? air?.time ?? (speaker ? 'siang' : step.time), weather: sky ?? air?.weather ?? 'clear'}; step = {...step, ...air}; }
-    const {speaker, text} = lines[i], mine = step.actors[0];
-    if (speaker) {
-      const who = speakers[i], was = place; place = theme ? place ?? spotIn(text) ?? spotOf(step.place === 'park' ? 'city' : step.place) : homes[who.base] ?? place ?? 'house'; if (place !== was) spoke = null;
-      const other = spoke && spoke.base !== who.base ? spoke : who.base === lead.base ? null : lead; spoke = who; if (who.base !== lead.base) met = who;
-      return {...step, place, actors: [{...who, action: aloud.includes(mine?.action) ? mine.action : 'talk', mood: mine?.mood ?? 'calm'}, ...(other ? [{base: other.base, name: other.name, ...(other.colors ? {colors: other.colors} : {}), action: 'idle', mood: 'calm'}] : [])]};
-    }
-    spoke = null; const wanted = theme ? spotIn(text) ?? (step.place === 'park' ? place ?? 'street' : spotOf(step.place)) : placeFor(text, step.place), before = i ? steps[i - 1].place : null; place = theme ? leaving.test(text) && !spotIn(text) && ['cafe', 'room', 'school', 'rooftop'].includes(place) ? 'street' : !spotIn(text) && step.place === before && place ? place : wanted : i && step.place === before && wanted === step.place && place ? place : wanted === 'park' ? 'forest' : wanted;
-    const both = !clear[i].length && met && /\b(mereka|keduanya|berdua|they|both)\b/i.test(text), actors = both ? [lead, met].map(p => ({base: p.base, name: p.name, ...(p.colors ? {colors: p.colors} : {}), action: 'idle', mood: 'calm'})) : clear[i].some(a => a.own) ? clear[i].map(({own, ...a}) => rename(a)) : clear[i].length ? step.actors.map(rename) : [{base: lead.base, name: lead.name, ...(lead.colors ? {colors: lead.colors} : {}), action: mine?.action ?? 'idle', mood: mine?.mood ?? 'calm'}];
-    if (theme) for (const a of actors) if (a.name !== lead.name) met = a;
-    // The narrator is talking, so the person in the picture only greets or speaks when told to.
-    for (const [k, a] of actors.entries()) if (a.action === 'wave' && !greeting.test(text) || a.action === 'talk' && !telling.test(text)) actors[k] = {...a, action: 'idle', mood: a.action === 'wave' ? 'calm' : a.mood};
-    // Someone alone on a road is on their way.
-    if (actors.length === 1 && (theme ? ['street', 'alley', 'park', 'shore', 'village'] : ['forest', 'town']).includes(place) && actors[0].action === 'idle') actors[0] = {...actors[0], action: 'walk'};
-    return {...step, place, actors};
-  });
-}
-
 // Marks: x, z and the way someone faces. Two people who meet stand on "one" and "two".
 const marks = {
   forest: {one: [.30, -3.0, -.12], two: [-.35, -1.35, PI + .25], far: 9}, home: {one: [.05, .55, .10], two: [-.18, 2.35, PI], far: 1.55}, gate: {one: [-.30, 1.15, .04], two: [.12, 3.0, PI], far: 1.6},
@@ -76,7 +28,7 @@ const marks = {
 };
 const middles = {forest: [0, -3], home: [0, 1.5], gate: [0, 2.2], market: [0, -2.4]};
 // How much of the frame a person fills, as metres of height at their distance.
-const heights = {eyes: .36, close: .72, dutch: .82, insert: .95, ots: 1.18, medium: 1.24, pov: 1.24, low: 1.9, track: 1.5, full: 2.35, high: 2.6, back: 2.6, wide: 3.1, stage: 2.35}, lenses = {eyes: 22, close: 26, dutch: 27, insert: 28, ots: 30, medium: 30, pov: 30, low: 37, track: 32, full: 34, high: 36, back: 36, wide: 40, stage: 34}, shapes = {'9:16': 1, '1:1': .84, '16:9': .70};
+const heights = {eyes: .36, close: .72, dutch: .82, insert: .95, ots: 1.18, medium: 1.24, two: 1.60, pov: 1.24, low: 1.9, track: 1.5, full: 2.35, high: 2.6, back: 2.6, wide: 3.1, stage: 2.35}, lenses = {eyes: 22, close: 26, dutch: 27, insert: 28, ots: 30, medium: 30, two: 32, pov: 30, low: 37, track: 32, full: 34, high: 36, back: 36, wide: 40, stage: 34}, shapes = {'9:16': 1, '1:1': .84, '16:9': .70};
 const travel = {walk: 'stroll', run: 'hurry', stagger: 'stroll', fly: 'hurry'};
 // Pushes and drifts of the camera, small enough to be felt rather than noticed.
 const drifts = {push: [0, 0, -1], crash: [0, 0, -1.8], pull: [0, 0, 1], left: [-.7, 0, 0], right: [.7, 0, 0], rise: [0, .5, 0], sink: [0, -.4, -.5], still: [0, 0, -.35], shake: [0, 0, -.5]};
@@ -114,13 +66,13 @@ function perform({who, action, mood}, {from, to, speaking, seed, eggs, prize, te
 }
 const things = /\b(telur|keranjang|belanja\w*|roti|buah|apel|jeruk)\b/i, prized = /\b(akhirnya|harta|langka|berharga|berhasil|didapat|dapat)\b/i;
 
-export function stageRealm({actors: given, part, sentence = part, place: named, shot, move, angle = 0, seed = 1, seconds, inset, frames, start = 0, said = null, spoken, speaker = null, ratio, silent, theme = null, scenery = null, time = 'siang', weather = 'clear'}) {
+export function stageRealm({actors: given, part, sentence = part, place: named, shot, move, angle = 0, seed = 1, seconds, inset, frames, start = 0, said = null, spoken, speaker: voice = null, ratio, silent, theme = null, scenery = null, time = 'siang', weather = 'clear', title = false}) {
   // A described place has its own marks. Old names below only say how people may move there.
-  if (theme) return stageTroupe({people: castRealm(given.length ? given : [{base: 'boy', name: 'Ia', action: 'walk', mood: 'calm'}], theme), part, sentence, place: named, shot, move, angle, seed, seconds, inset, start, said, spoken, speaker, ratio, silent, theme, scenery, time, weather});
-  const place = placeIn(named), M = marks[place], cast_ = castRealm(given.length ? given : [{base: 'traveler', action: ['forest', 'market'].includes(place) ? 'walk' : 'idle', mood: 'calm'}]), lead = cast_[0], other = cast_[1], view = heights[shot] * shapes[ratio], fov = lenses[shot], reach = view / (2 * tan(fov * PI / 360));
+  if (theme) return stageTroupe({people: castRealm(given.length ? given : [{base: 'boy', name: 'Ia', action: 'walk', mood: 'calm'}], theme), part, sentence, place: named, shot, move, angle, seed, seconds, inset, start, said, spoken, speaker: voice, ratio, silent, theme, scenery, time, weather, title, frames});
+  const speaker = silent ? null : voice, place = placeIn(named), M = marks[place], cast_ = castRealm(given.length ? given : [{base: 'traveler', action: ['forest', 'market'].includes(place) ? 'walk' : 'idle', mood: 'calm'}]), lead = cast_[0], other = cast_[1], view = heights[shot] * shapes[ratio], fov = lenses[shot], reach = view / (2 * tan(fov * PI / 360));
   const from = (inset + (said?.[0] ?? 2)) / 30, count = part.split(/\s+/).filter(Boolean).length, to = max(from + .4, min(seconds, (inset + (said?.at(-1) ?? spoken)) / 30 + .3)), told = !!speaker && speaker === lead.name, eggs = things.test(sentence) && !['wide', 'high', 'back'].includes(shot);
-  const kept = a => carries[a.who], named_ = a => ({who: a.who}), pace = place !== 'shop' && !eggs && travel[lead.action], pair = !!other && !pace && place !== 'shop' && ['wide', 'full', 'high', 'back', 'stage'].includes(shot), acting = (a, i) => perform(a, {from, to, speaking: told && !i, seed: seed + i, eggs: eggs && !i, prize: prized.test(sentence), text: part, later: start > 0, silent});
-  const actor = (a, at, i) => ({...named_(a), at: at.map(round), ...(kept(a) ? {prop: kept(a)} : {}), ...acting(a, i), ...(a.dye ? {dye: a.dye} : {}), seed: (seed * 3 + i * 5) % 12}), drift = drifts[move] ?? drifts.still, soft = {eyes: .95, close: .85, dutch: .8, insert: .8, ots: .65, medium: .6, pov: .6, low: .45, track: .5, full: .35, high: .3, back: .3, wide: .2, stage: .3}[shot];
+  const kept = a => carries[a.who], named_ = a => ({who: a.who}), pace = place !== 'shop' && !eggs && travel[lead.action], pair = !!other && !pace && place !== 'shop' && ['two', 'wide', 'full', 'high', 'back', 'stage'].includes(shot), acting = (a, i) => perform(a, {from, to, speaking: told && !i, seed: seed + i, eggs: eggs && !i, prize: prized.test(sentence), text: part, later: start > 0, silent});
+  const actor = (a, at, i) => ({...named_(a), at: at.map(round), ...(kept(a) ? {prop: kept(a)} : {}), ...acting(a, i), ...(a.dye ? {dye: a.dye} : {}), seed: (seed * 3 + i * 5) % 12}), drift = drifts[move] ?? drifts.still, soft = {eyes: .95, close: .85, dutch: .8, insert: .8, ots: .65, medium: .6, two: .5, pov: .6, low: .45, track: .5, full: .35, high: .3, back: .3, wide: .2, stage: .3}[shot];
   let cast, camera, light = {};
   if (pace) {
     // Someone on the way walks toward us. Shots of one sentence go on where the last one ended.
@@ -167,4 +119,5 @@ export function letterRealm({part, silent, said, spoken, frames, ratio, at, spea
   }
   return nodes;
 }
-export const cards = {town: 'Kota Embun', castle: 'Gerbang Kota Embun', forest: 'Hutan Kabut'};
+// The misty country names its places the first time the story arrives there.
+export const cards = {hamlet: 'Desa Embun', bazaar: 'Pasar Embun', gate: 'Gerbang Kota Embun', woods: 'Hutan Kabut', temple: 'Kuil Batu', shore: 'Pesisir Kabut'};

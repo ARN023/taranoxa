@@ -62,36 +62,44 @@ test('a play is read line by line, with speakers and notices', () => {
   assert.equal(script('Pukul 10: warung buka.', split)[0].speaker, null);
 });
 
-test('a story becomes scenes in the town, with people where they belong', () => {
+test('a story becomes scenes in the misty country, with people where they belong', () => {
   const {scenes} = storyboard(play_, {style: 'kabut'}), found = scenes.map(s => ({...layerOf(s.scene), made: s.made, caption: s.caption}));
   assert.ok(scenes.length >= 12 && scenes.length <= 32);
   for (const s of scenes) assert.doesNotThrow(() => validateScene(s.scene));
-  const by = name => found.filter(l => l.made.speaker === name);
-  assert.ok(by('Ibu').every(l => l.place === 'home' && l.cast.some(c => c.who === 'mother')));
-  assert.ok(by('Penjaga').every(l => l.place === 'gate' && l.cast[0].who === 'guard' && l.words?.length));
-  assert.ok(by('Penjual').every(l => l.place === 'shop' && l.cast[0].who === 'seller'));
-  assert.ok(by('Pengembara').every(l => l.cast[0].who === 'hero'));
-  assert.ok(found.some(l => l.place === 'market')); assert.ok(found.some(l => l.cast[0].hold === 'eggs'));
+  const by = name => found.filter(l => l.made.speaker === name), at = l => l.place.kind;
+  assert.ok(by('Penjaga').every(l => at(l) === 'gate' && l.cast.some(c => c.person.wear.some(w => w.item === 'cuirass')))); assert.ok(by('Penjual').every(l => at(l) === 'stall')); assert.equal(at(by('Ibu').at(-1)), 'hut'); assert.ok(found.some(l => at(l) === 'bazaar')); assert.ok(found.some(l => l.cast.some(c => c.prop === 'spear')));
+  // One look for each person, from the first scene to the last. No two of them share it.
+  const looks = new Map(); for (const l of found) l.made.actors.forEach((a, i) => { const own = JSON.stringify(l.cast[i].person); if (looks.has(a.name)) assert.equal(own, looks.get(a.name), a.name); looks.set(a.name, own); }); assert.equal(looks.size, 5); assert.equal(new Set(looks.values()).size, 5);
   // Only the one who speaks moves their lips. The narrator is never seen speaking.
-  assert.ok(found.filter(l => !l.made.speaker).every(l => !l.words));
+  assert.ok(found.filter(l => !l.made.speaker).every(l => !l.words)); for (const l of found) for (const w of l.words ?? []) assert.equal(l.made.actors[w[0]].name, l.made.speaker);
   assert.equal(found.filter(l => l.made.label).length, 1);
-  // "Ia" is the traveler, although the last one to speak was the mother.
-  assert.equal(found.find(l => l.caption.startsWith('Ia tiba')).cast[0].who, 'hero');
+  // "Ia" is the traveler, although the last one to speak was the mother. "Ibu." answers a question, so she is not at the gate.
+  assert.equal(found.find(l => l.caption.startsWith('Ia tiba')).made.actors[0].name, 'Pengembara'); assert.ok(!found.filter(l => at(l) === 'gate').some(l => l.made.actors.some(a => a.name === 'Ibu')));
+});
+
+test('scenes of the first films of the misty country are drawn as they were', () => {
+  // These numbers were taken before described people came to this country. A saved scene has no
+  // described place, and that is what keeps it on the old way.
+  const print = value => createHash('sha256').update(JSON.stringify(value)).digest('hex').slice(0, 10), acts = ['talk', 'walk', 'run', 'scold', 'sad', 'wave', 'point', 'think'], all = []; let n = 0;
+  for (const shot of ['wide', 'full', 'medium', 'close', 'eyes', 'low', 'high', 'dutch', 'ots', 'back', 'pov', 'track', 'insert']) for (const place of ['forest', 'house', 'village', 'town', 'castle', 'shop', 'city']) { n++; const {scene} = compose(n % 4 ? 'Halo semua, ini telur baru.' : 'Berhenti! Siapa namamu?', {style: 'kabut', classic: true, shot, place, ratio: ['9:16', '1:1', '16:9'][n % 3], seconds: 3 + n % 3, index: 1 + n % 5, angle: n % 6, move: ['still', 'push', 'left', 'crash'][n % 4], seed: 100 + n % 13, time: ['siang', 'malam'][n % 2], inset: 5, frames: 70, said: null, speaker: n % 2 ? 'Ibu' : null, silent: n % 7 === 0, actors: [{base: 'woman', name: 'Ibu', action: acts[n % 8], mood: ['happy', 'sad', 'angry', 'calm'][n % 4]}, ...(n % 3 === 0 ? [{base: 'knight', name: 'Penjaga', action: 'idle', mood: 'calm'}] : [])]}); all.push(print(scene.graph.layers)); }
+  assert.equal(all.length, 91); assert.equal(createHash('sha256').update(all.join()).digest('hex').slice(0, 24), '528cd0a23cabf684b2269c36');
+  const old = {ratio: '9:16', look: 'ochre', index: 1, seconds: 3, seed: 104, style: 'kabut', actors: [{base: 'knight', name: 'Penjaga', action: 'talk', mood: 'calm'}], place: 'castle', time: 'siang', weather: 'clear', shot: 'medium', move: 'still', angle: 1, topic: null, inset: 5, frames: 70, speaker: 'Penjaga'}, {scene} = compose('Berhenti!', {...old, classic: true}), item = {scene, revision: 'a'.repeat(64)};
+  const same = recast(item, old, {shot: 'close'}), moved = recast(item, old, {style: 'kini'}); assert.equal(layerOf(same.scene).place, 'gate'); assert.equal(layerOf(same.scene).cast[0].who, 'guard'); assert.equal(layerOf(recast({scene: same.scene, revision: 'b'.repeat(64)}, same.made, {angle: 2}).scene).place, 'gate', 'and it stays that way'); assert.ok(layerOf(moved.scene).cast[0].person);
 });
 
 test('every character, place, size and move of the studio can be staged', () => {
   for (const {id} of characters) assert.ok(Object.hasOwn(actors, castRealm([{base: id, name: 'A'}])[0].who), id);
   for (const {id} of studioPlaces) assert.ok(Object.hasOwn(places, placeIn(id)), id);
   assert.equal(new Set(castRealm(['man', 'man', 'boy'].map((b, i) => ({base: b, name: 'N' + i}))).map(a => a.who)).size, 3);
-  let n = 0; for (const shot of ['wide', 'full', 'medium', 'close', 'eyes', 'low', 'high', 'dutch', 'ots', 'back', 'pov', 'track']) for (const place of ['forest', 'house', 'castle', 'town', 'shop']) for (const action of ['walk', 'run', 'talk', 'scold', 'sad', 'wave', 'sleep', 'point']) for (const two of [false, true]) for (const ratio of ['9:16', '16:9']) {
-    const {scene} = compose('Halo semua, ini telur baru.', {style: 'kabut', shot, place, ratio, seconds: 3, index: 2, angle: n % 6, move: ['still', 'push', 'left', 'crash'][n % 4], seed: 100 + n % 13, actors: [{base: 'woman', name: 'Ibu', action, mood: 'happy'}, ...(two ? [{base: 'knight', name: 'Arya', action: 'idle', mood: 'calm'}] : [])], speaker: n % 2 ? 'Ibu' : null}); assert.ok(layerOf(scene)); n++;
+  let n = 0; for (const shot of ['wide', 'full', 'two', 'medium', 'close', 'eyes', 'low', 'high', 'dutch', 'ots', 'back', 'pov', 'track']) for (const place of ['forest', 'house', 'castle', 'town', 'shop']) for (const action of ['walk', 'run', 'talk', 'scold', 'sad', 'wave', 'sleep', 'point']) for (const two of [false, true]) for (const ratio of ['9:16', '16:9']) {
+    const {scene} = compose('Halo semua, ini telur baru.', {style: 'kabut', classic: n % 3 === 0, shot, place, ratio, seconds: 3, index: 2, angle: n % 6, move: ['still', 'push', 'left', 'crash'][n % 4], seed: 100 + n % 13, actors: [{base: 'woman', name: 'Ibu', action, mood: 'happy'}, ...(two ? [{base: 'knight', name: 'Arya', action: 'idle', mood: 'calm'}] : [])], speaker: n % 2 ? 'Ibu' : null}); assert.ok(layerOf(scene)); n++;
   }
   assert.ok(n > 900);
 });
 
 test('one shot can change its size, feeling or style and keep its words', () => {
   const item = {...storyboard(play_, {style: 'kabut'}).scenes[2], revision: 'a'.repeat(64)}, next = recast(item, item.made, {shot: 'close'});
-  assert.equal(next.made.speaker, 'Ibu'); assert.ok(layerOf(next.scene).words.length);
+  assert.equal(next.made.speaker, 'Ibu'); assert.equal(next.made.shot, 'close'); assert.ok(layerOf(next.scene).words.length);
   assert.ok(!layerOf(recast(item, item.made, {style: 'kartun'}).scene));
 });
 
@@ -101,7 +109,7 @@ test('the studio keeps, opens and lists the fields of realm clips', async () => 
     const made = await app.action({op: 'narrate', text: 'Penjaga: Berhenti! Siapa yang mengutusmu?\nPengembara: Ibu.', style: 'kabut', ratio: '9:16', look: 'ochre', cast: [], format: 'none'}), data = await app.action({op: 'clips', pid: made.id ?? made.pid});
     assert.ok(data.clips.length >= 3); assert.equal(data.style, 'kabut');
     const {scene} = await app.action({op: 'scene', pid: made.id ?? made.pid, ref: data.clips[0].ref}); assert.ok(layerOf(scene));
-    assert.deepEqual((await app.action({op: 'castPreview', style: 'kabut', people: [{base: 'knight'}, {base: 'cat'}]})).pictures, ['/press/realm/guard.jpg', '/press/realm/farmer.jpg']);
+    assert.deepEqual((await app.action({op: 'castPreview', style: 'kabut', people: [{base: 'knight'}, {base: 'cat'}]})).pictures, ['/press/realm/kabut-police.jpg', '/press/realm/kabut-teengirl.jpg']);
   } finally { app.close?.(); await rm(root, {recursive: true, force: true}).catch(() => {}); }
 });
 
@@ -109,12 +117,13 @@ test('hands follow the words, and a sentence keeps its gesture', () => {
   const {scenes} = storyboard('Ibu: Jangan jajan sembarangan!\nPenjaga: Berhenti!\nPenjaga: Silakan lewat.\nPengembara: Kenapa jalan ini sepi?', {style: 'kabut'}), hand = text => { const c = layerOf(scenes.find(s => s.caption.includes(text)).scene).cast[0]; return [...(c.left ?? []), ...(c.right ?? [])].map(m => m[1]); };
   assert.ok(scenes.every(s => ['cut', 'mist', 'light', 'halo', 'blend', 'focus', 'black', 'fade'].includes(s.via || 'cut')), 'joins suit a film');
   const both = storyboard('Penjaga: Berhenti!\nPengembara: Baik.\nSampai pagi, keduanya masih berdiri di gerbang.', {style: 'kabut'}).scenes.find(s => /keduanya/.test(s.caption)); assert.equal(layerOf(both.scene).cast.length, 2);
-  assert.ok(hand('Jangan').includes('scold')); assert.ok(hand('Berhenti').includes('stop')); assert.ok(hand('Silakan').includes('usher')); assert.ok(hand('Kenapa').includes('aside'));
+  assert.ok(hand('Berhenti').includes('stop'), 'with the hand that holds no spear'); assert.ok(hand('Silakan').includes('usher')); assert.ok(['aside', 'chin'].some(g => hand('Kenapa').includes(g)));
 });
 
 test('the lantern of someone walking never hangs before their face', () => {
-  const {scenes} = storyboard('Pengembara berjalan di hutan berkabut. Ia melihat jalan yang panjang. Ia terus berjalan sampai malam.', {style: 'kabut'}), close = scenes.map(s => layerOf(s.scene)).filter(l => l.cast[0].walk && l.cast[0].prop === 'lantern' && l.camera[0].of === 0);
-  assert.ok(close.length); for (const l of close) assert.ok(l.camera[0].eye[0] > 0);
+  const {scenes} = storyboard('Pengembara berjalan di hutan berkabut. Ia melihat jalan yang panjang. Ia terus berjalan sampai malam.', {style: 'kabut'}), close = scenes.map(s => layerOf(s.scene)).filter(l => l.cast[0].walk && l.cast[0].prop === 'lantern' && Math.cos(l.cast[0].at[2]) > 0);
+  // The right hand holds it, so the camera stays on the left side of whoever comes towards it.
+  assert.ok(close.length); for (const l of close) assert.ok(l.camera[0].eye[0] >= l.cast[0].at[0]);
 });
 
 test('people are described by checked looks, and a shuffle always gives a valid one', () => {

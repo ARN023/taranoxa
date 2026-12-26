@@ -10,12 +10,15 @@ const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z), V4 = (...v) => ne
 const nothing = new THREE.DataTexture(new Uint8Array([0, 0, 0, 0]), 1, 1); nothing.needsUpdate = true;
 export const tones = {
   turn: {value: 0}, lit: {value: V()}, shade: {value: V()}, sky: {value: V(1, 1, 1)}, soil: {value: V(1, 1, 1)}, rim: {value: V()}, ids: {value: nothing}, idz: {value: nothing},
-  view: {value: V4(.05, 200, 1, 1)}, tan: {value: new THREE.Vector2(1, 1)}, part: {value: V4(1, 1, 1, 1)}, more: {value: V4(1, 1, 1, 1)}, span: {value: .1}, face: {value: null},
+  view: {value: V4(.05, 200, 1, 1)}, tan: {value: new THREE.Vector2(1, 1)}, part: {value: V4(1, 1, 1, 1)}, more: {value: V4(1, 1, 1, 1)}, span: {value: .1}, around: {value: Array.from({length: 6}, () => V(1, 1, 1))}, touch: {value: 0},
 };
 export const LAYER = 1;
 // While people are looked at beforehand, nothing may read the picture that is being made.
 export function look(on, ids = null) { tones.turn.value = on ? 1 : 0; tones.ids.value = on || !ids ? nothing : ids.texture; tones.idz.value = on || !ids ? nothing : ids.depthTexture; }
-const mapOf = () => tones.face.value ??= (() => { const {data, size} = faceMap(), half = Uint16Array.from(data, THREE.DataUtils.toHalfFloat), t = new THREE.DataTexture(half, size, size, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
+// Faces that are nearly alike share one map. A map takes a tenth of a second, so numbers are rounded.
+const maps = new Map(), step_ = v => Math.round(Math.max(-1, Math.min(1, v ?? 0)) * 2) / 2;
+const mapOf = features => { const F = {jaw: step_(features?.jaw), chin: step_(features?.chin), cheek: step_(features?.cheek), nose: step_(features?.nose), old: features?.old > .4 ? 1 : 0}, name = JSON.stringify(F); if (!maps.has(name)) { if (maps.size > 23) { const [old, gone] = maps.entries().next().value; maps.delete(old); gone.dispose(); } maps.set(name, drawnMap(F)); } return maps.get(name); };
+const drawnMap = F => (() => { const {data, size} = faceMap(F), half = Uint16Array.from(data, THREE.DataUtils.toHalfFloat), t = new THREE.DataTexture(half, size, size, THREE.RGBAFormat, THREE.HalfFloatType); t.minFilter = t.magFilter = THREE.LinearFilter; t.needsUpdate = true; return t; })();
 // at: where shade begins. soft: how wide its edge is. shade: what shadow does to the colour. warm: the
 // glow along the edge. gleam, gloss: size and sharpness of a highlight. fuzz: light caught by fibres.
 // far: how far away something must be to throw a shadow on this, in metres.
@@ -29,7 +32,7 @@ const kinds = {
 export const kindNames = Object.keys(kinds);
 const n4 = v => Number(v).toFixed(4), v3 = a => `vec3(${a.map(n4)})`;
 const head = `
-uniform float turn_,inkId,reach_;uniform vec3 litTone,shadeTone,skyTone,soilTone,rimTone;uniform sampler2D inkIds,inkZ;uniform vec4 inkView,part_,more_,who_;uniform vec2 inkTan;
+uniform float turn_,inkId,reach_,touch_;uniform vec3 around_[6];uniform vec3 litTone,shadeTone,skyTone,soilTone,rimTone;uniform sampler2D inkIds,inkZ;uniform vec4 inkView,part_,more_,who_;uniform vec2 inkTan;
 float inkz(vec2 p){float d=texture2D(inkZ,p).x;return inkView.x*inkView.y/(inkView.y-d*(inkView.y-inkView.x));}`;
 // The light of the scene on one point, in steps. base_ is its colour; k_ comes out as how lit it is.
 const body = (kind, K) => {
@@ -54,7 +57,7 @@ const body = (kind, K) => {
     float form_=smoothstep(at_-soft_,at_+soft_,sun_);`}
     float k_=form_*cast_${face ? '*(1.-bang_)*(1.-nose_*part_.x*front_)' : ''};${face ? 'k_=min(k_,1.-under_);float eye_=clamp(iris_+ink_,0.,1.);k_=mix(k_,max(k_,.62),max(eye_,.5*keep_));' : ''}
     float band_=smoothstep(at_-soft_*2.4,at_,sun_)*(1.-smoothstep(at_,at_+soft_*2.2,sun_));${face ? 'band_=mix(band_,smoothstep(-.10,0.,M_.r-round_)*(1.-smoothstep(.0,.10,M_.r-round_)),front_);' : ''}band_*=cast_;
-    vec3 w_=inverseTransformDirection(n_,viewMatrix),air_=mix(soilTone,skyTone,smoothstep(-.85,.85,w_.y));
+    vec3 w_=inverseTransformDirection(n_,viewMatrix),air_=mix(soilTone,skyTone,smoothstep(-.85,.85,w_.y)),six_=w_*w_;air_*=mix(vec3(1.),(w_.x>0.?around_[0]:around_[1])*six_.x+(w_.y>0.?around_[2]:around_[3])*six_.y+(w_.z>0.?around_[4]:around_[5])*six_.z,touch_);
     ${hair ? `
     // Hair: darker at the root and between the strands, a little lighter and warmer towards the tip.
     float t_=clamp(fract(vCuv.y*.01)*100./36.,0.,1.),e_=vCuv.x,id_=floor(vCuv.y*.01),near_=smoothstep(3.4,.6,fwidth(e_)*24.),strand_=n3(vec3(e_*7.+id_*3.7,t_*1.1,id_)),thin_=n3(vec3(e_*19.+id_*5.1,t_*1.8,id_+9.));
@@ -93,7 +96,7 @@ const body = (kind, K) => {
 export function ink(m, id, kind = 'cloth', who = {value: V4(1, 1, 0, 0)}) {
   if (m.userData.inked) return m; m.userData.inked = true; const old = m.onBeforeCompile, key = m.customProgramCacheKey(), own = {value: id}, hair = kind === 'hair', K = kinds[kind] ?? kinds.cloth;
   m.onBeforeCompile = (s, r) => {
-    old.call(m, s, r); Object.assign(s.uniforms, {turn_: tones.turn, litTone: tones.lit, shadeTone: tones.shade, skyTone: tones.sky, soilTone: tones.soil, rimTone: tones.rim, inkIds: tones.ids, inkZ: tones.idz, inkView: tones.view, inkTan: tones.tan, part_: tones.part, more_: tones.more, reach_: tones.span, who_: who, inkId: own}); if (kind === 'face') { mapOf(); s.uniforms.faceMap = tones.face; }
+    old.call(m, s, r); Object.assign(s.uniforms, {turn_: tones.turn, litTone: tones.lit, shadeTone: tones.shade, skyTone: tones.sky, soilTone: tones.soil, rimTone: tones.rim, inkIds: tones.ids, inkZ: tones.idz, inkView: tones.view, inkTan: tones.tan, part_: tones.part, more_: tones.more, reach_: tones.span, around_: tones.around, touch_: tones.touch, who_: who, inkId: own}); if (kind === 'face') s.uniforms.faceMap = {value: mapOf(m.userData.features)};
     let f = s.fragmentShader; const from = f.indexOf('#include <lights_physical_fragment>'), to = f.lastIndexOf('#include <opaque_fragment>'); f = f.slice(0, from) + body(kind, K) + f.slice(to);
     s.fragmentShader = f.replace('#include <common>', '#include <common>' + head + (kind === 'face' ? 'uniform sampler2D faceMap;' : '')).replace('#include <clearcoat_normal_fragment_maps>', `#include <clearcoat_normal_fragment_maps>
       if(turn_>.5){gl_FragColor=vec4((inkId${hair ? '+floor(vCuv.y*.01)/256.' : ''})*(who_.y>.5?1.:-1.),nonPerturbedNormal.xy*.5+.5,${hair ? '2.12+.88*smoothstep(.16,.62,fract(vCuv.y*.01)*2.78)' : kind === 'face' ? '4.80' : '1.'});return;}`);

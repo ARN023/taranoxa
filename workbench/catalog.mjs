@@ -18,21 +18,23 @@ import {dependencies} from '../src/graph/schema.js';
 import {editor,change} from './editor.mjs';
 import * as Director from './directed.mjs';
 import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
-import {castRealm} from './realm.mjs';
 import {checkLook} from '../src/realm/look.js';
 import {checkFinish,checkShades,knobs,levels,maps,smoothing} from '../src/realm/finish.js';
-import {airNames,cutNames,cuts,faceFor,isVeiled,kinds,lookFor,outfits,readScenery,redress,shuffle,dressCast,spotNames,spotOf} from './wardrobe.mjs';
+import {airNames,closetOf,cutNames,cuts,faceFor,familiar,isVeiled,kindsOf,lookFor,readScenery,redress,shuffle,dressCast,spotNames,spotOf,themes} from './wardrobe.mjs';
+import {isNear,nameOfSpot,standIn,worldOf} from './spots.mjs';
+import {doubts} from './story.mjs';
 import {compose,inserts,readSeries,storyboard} from './narration.mjs';
 import {actions,characters,persona,places,readCast,times,weathers} from './cast.mjs';
 import {joins,moves,shots} from './shots.mjs';
 import {moods} from './acting.mjs';
 import {soundtrack,toPCM} from './soundtrack.mjs';
-import {formats,styles,styleOf} from './styles.mjs';
+import {formats,styles,styleOf,themeOf} from './styles.mjs';
 import {stories} from './stories.mjs';
 import {shelf} from './takes.mjs';
 import {voiceStudio} from './voice.mjs';
 import {spokenText} from './speech.mjs';
 import {tones} from './delivery.mjs';
+import {badge} from './badge.mjs';
 import * as Film from './film.mjs';
 import {fullHD} from './film.mjs';
 import {review,interpret} from './artistry.mjs';
@@ -118,6 +120,17 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
     return commit(p,refs,book);
   }
   const voiceOf=book=>{if(!book.studio?.take)return null;try{return takes.brief(takes.get(book.studio.take))}catch{return {id:book.studio.take,missing:true}}};
+  // Everybody in a list of names, with a small face when the style shows described people.
+  const faced=(p,style)=>{const theme=style&&themeOf(style);return theme?{...p,face:badge(lookFor(p,theme))}:p};
+  // What a story holds before anything is drawn: who plays, where, how long, and what is unclear.
+  function preview(q){
+    const film=styleOf(q.style??'kosmik'),world=worldOf(film),board=storyboard(q.text,{ratio:'9:16',look:'twilight',style:film.id,format:'none',cast:readCast(q.cast??[]),bare:true}),found=new Map();
+    for(const {spot} of board.scenes)if(spot)found.set(spot,(found.get(spot)??0)+1);
+    return {people:board.people.map(({look,...p})=>({...p,...(look&&film.realm?{face:badge(look)}:{})})),scenes:board.scenes.length,seconds:Math.round(board.scenes.reduce((n,x)=>n+x.frames,0)/3)/10,
+      places:[...found.keys()].map(spot=>({id:spot,name:nameOfSpot(spot),shown:shownAs(standIn(spot,world),world),near:isNear(spot,world)})),doubts:unclear(board.lines.map((text,i)=>({text,at:i})),board.people)};
+  }
+  const shownAs=(id,world)=>world==='flat'?places.find(x=>x.id===id)?.name??id:spotNames[id]??id;
+  const unclear=(rows,people)=>{const out=[];for(const {text,at} of rows)for(const d of doubts(text,people)){const same=out.find(o=>o.kind===d.kind&&o.word.toLowerCase()===d.word.toLowerCase());if(same)same.at.push(at);else out.push({...d,at:[at]})}return out};
   async function narrate(q){
     const p=q.pid?projects().find(x=>x.id===q.pid):undefined;
     if(q.pid&&!p)throw Error('Select an existing Workbench project.');
@@ -132,7 +145,8 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
     if(take)book.studio={...book.studio,take:take.id};
     if(!p&&q.series&&readSeries(q.series))book.studio={...book.studio,series:readSeries(q.series)};
     const rows=[];
-    if(p&&book.studio&&q.cast)book.studio.cast=cast;
+    // Whoever the story brought along joins the cast, so the panel can change them.
+    if(book.studio){const all=p?[...cast,...board.people]:board.people.length?board.people:cast,joined=[];for(const {auto,said,...x} of all)if(joined.length<6&&!joined.some(y=>y.name.toLowerCase()===x.name.toLowerCase()))joined.push(x);book.studio.cast=readCast(joined);}
     if(book.film)throw Error('Film terpandu memakai waktu tetap. Buat proyek baru.');
     const refs=p?p.refs.slice():[];
     if(refs.length+board.scenes.length>32)throw Error('Lini masa maksimal 32 klip.');
@@ -155,6 +169,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
   }
   async function action(q,upload){
     if(q.op==='narrate')return narrate(q);
+    if(q.op==='readStory')return preview(q);
     // Voices. The key goes in and never comes out.
     if(q.op==='voiceStatus')return {...voice.status(),tones:tones.map(({id,name,about,settings})=>({id,name,about,settings})),takes:takes.list()};
     if(q.op==='voiceConnect')return voice.connect(q.key);
@@ -184,15 +199,14 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
       if(user)throw Error('Rekaman ini masih dipakai proyek “'+user.title+'”.');
       return takes.drop(q.id);
     }
-    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look,big,picture,theme})=>({id,name,about,look,...(big?{big}:{}),...(theme?{theme}:{}),...(picture?{picture}:{})})),outfits:outfits.map(({id,name,sex})=>({id,name,sex})),cuts:Object.keys(cuts).map(id=>({id,name:cutNames[id]})),spots:Object.keys(kinds).map(id=>({id,name:spotNames[id]})),airs:Object.keys(airNames).map(id=>({id,name:airNames[id]})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,finish:{levels:Object.keys(levels),knobs,shadows:Object.keys(maps),smoothing},personas:personas(),
+    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look,big,picture,theme})=>({id,name,about,look,...(big?{big}:{}),...(typeof theme==='string'?{theme}:{}),...(picture?{picture}:{})})),worlds:Object.fromEntries(Object.keys(themes).map(t=>[t,{outfits:closetOf(t).map(({id,name,sex})=>({id,name,sex})),spots:kindsOf(t).map(id=>({id,name:spotNames[id]})),mood:themes[t].mood,ready:t==='kabut'?familiar.map(({id,name})=>({id,name})):[]}])),cuts:Object.keys(cuts).map(id=>({id,name:cutNames[id]})),airs:Object.keys(airNames).map(id=>({id,name:airNames[id]})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,finish:{levels:Object.keys(levels),knobs,shadows:Object.keys(maps),smoothing},personas:personas(),
       characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
     if(q.op==='castPreview'){
       // Small sample scenes that the page draws itself as pictures for its pickers.
       const {look}=styleOf(q.style);
       if(!Array.isArray(q.people)||q.people.length>48)throw Error('Terlalu banyak karakter.');
       // The people of the realm are photographed once. Sewing seven of them for a menu would take too long.
-      if(styleOf(q.style).theme)return {pictures:q.people.map(entry=>'/press/realm/'+faceFor(persona(entry).base,styleOf(q.style).theme)+'.jpg')};
-      if(styleOf(q.style).realm)return {pictures:q.people.map(entry=>'/press/realm/'+castRealm([persona(entry)])[0].who+'.jpg')};
+      if(themeOf(q.style))return {pictures:q.people.map(entry=>'/press/realm/'+faceFor(persona(entry).base,themeOf(q.style))+'.jpg')};
       return {scenes:q.people.map(entry=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:q.style,look:q.look??look,place:'plain',shot:'stage',actors:[{...persona(entry),action:'idle'}]}).scene)};
     }
     if(q.op==='stylePreview')return {scenes:styles.filter(s=>!s.picture).map(({id,look,home})=>compose('',{ratio:'1:1',seconds:1,index:1,silent:true,seed:5,style:id,look,place:home??(id==='kosmik'?'space':'park'),shot:'stage',
@@ -488,7 +502,9 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
         case 'clips':{
           const book=journal(p),spec=p.refs.length?planProject(lib,p.refs,book):{shots:[]};
           return {rev:p.rev,title:p.title,film:!!book.film,narration:book.concept??'',
-            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:book.studio?.cast??[],take:voiceOf(book),series:book.studio?.series??null,finish:book.studio?.finish??null,
+            ratio:book.studio?.output??book.studio?.ratio??'16:9',composed:book.studio?.ratio??null,look:book.studio?.look??'twilight',style:book.studio?.style??'kosmik',cast:(book.studio?.cast??[]).map(p=>faced(p,book.studio?.style)),take:voiceOf(book),series:book.studio?.series??null,finish:book.studio?.finish??null,
+            doubts:unclear(p.refs.flatMap((ref,i)=>{const m=staged(pid,ref);return m&&!m.silent?[{text:m.about??book.shots[i].caption??'',at:i}]:[]}),[...(book.studio?.cast??[]),...p.refs.flatMap(ref=>staged(pid,ref)?.actors??[])]),
+            stand:Object.values(p.refs.reduce((o,ref,i)=>{const m=staged(pid,ref),w=m&&worldOf(styleOf(m.style));if(m?.spot&&isNear(m.spot,w)){const shown=shownAs(m.scenery?.kind??m.place,w);(o[m.spot+shown]??={name:nameOfSpot(m.spot),shown,at:[]}).at.push(i)}return o},{})),
             clips:spec.shots.map((shot,i)=>{
               const {scene}=get(shot.ref),{caption='',purpose='',notes=''}=book.shots[i];
               return {ref:shot.ref,in:shot.in,out:shot.out,dissolve:shot.dissolve??0,via:shot.via??null,caption,purpose,notes,made:staged(pid,shot.ref),
@@ -533,7 +549,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
           if(set.text!==undefined&&(index===undefined||typeof set.text!=='string'||!set.text.trim()||set.text.length>240||/[<>{}\x00-\x1F]/.test(set.text)))throw Error('Teks satu klip berisi 1 sampai 240 karakter tanpa tanda khusus.');
           const chosen=index===undefined?refs.map((_,i)=>i).filter(i=>staged(pid,refs[i])):[index];
           if(!chosen.length||chosen.some(i=>!refs[i]||!staged(pid,refs[i])))throw Error('Hanya adegan dari naskah yang bisa digambar ulang.');
-          const {theme}=set.style?styleOf(set.style):{},dressed=theme&&index===undefined?dressCast(chosen.flatMap(i=>staged(pid,refs[i]).actors),theme):null;
+          const theme=set.style?themeOf(set.style):null,dressed=theme&&index===undefined?dressCast(chosen.flatMap(i=>staged(pid,refs[i]).actors),theme):null;
           for(const i of chosen){
             const before=staged(pid,refs[i]),item=get(refs[i]),next=recast(item,before,dressed?{...set,actors:before.actors.map(a=>({...a,look:a.look??dressed.get(a.name)}))}:set);
             const saved=await lib.generate(item.id,next.scene);
@@ -551,10 +567,10 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
           const book=journal(p),refs=p.refs.slice(),{name:who}=q;let found=null,count=0;
           if(book.film)throw Error('Film terpandu punya pemeran sendiri.');
           for(const [i,ref] of refs.entries()){
-            const made=staged(pid,ref),actor=made?.actors?.find(a=>a.name===who),{theme}=made?styleOf(made.style):{};
+            const made=staged(pid,ref),actor=made?.actors?.find(a=>a.name===who),theme=made?themeOf(made.style):null;
             if(!actor||!theme)continue;
             const now=lookFor(actor,theme);
-            found??=q.look?checkLook(q.look):q.shuffle!==undefined?shuffle(Number(q.shuffle),{sex:now.sex,age:now.age,role:now.figure==='lead'?'lead':'side',veil:isVeiled(now),theme}):redress(now,{outfit:q.outfit,cut:q.cut,dye:q.dye,top:q.top,sex:q.sex,seed:Number(q.seed??1),theme});
+            found??=q.ready?checkLook(familiar.find(x=>x.id===q.ready)?.look??(()=>{throw Error('Pilih tampilan yang tersedia.')})()):q.look?checkLook(q.look):q.shuffle!==undefined?shuffle(Number(q.shuffle),{sex:now.sex,age:now.age,role:now.figure==='lead'?'lead':'side',veil:isVeiled(now),theme}):redress(now,{outfit:q.outfit,cut:q.cut,dye:q.dye,top:q.top,sex:q.sex,seed:Number(q.seed??1),theme});
             const item=get(ref),next=recast(item,made,{actors:made.actors.map(a=>a.name===who?{...a,look:found}:a)}),saved=await lib.generate(item.id,next.scene);
             remember(pid,saved.ref,meta(pid,ref)?.title??item.id);stage(pid,saved.ref,next.made);refs[i]=saved.ref;count++;
           }
@@ -598,11 +614,11 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
         case 'redecorate':{
           if(q.rev!==p.rev)throw Error('Timeline changed. Reopen the project.');
           const book=journal(p),refs=p.refs.slice(),home=refs[q.index]&&staged(pid,refs[q.index]);
-          if(!home||!styleOf(home.style).theme)throw Error('Pilih adegan dengan pemain manusia dulu.');
-          const kindOf=made=>made.scenery?.kind??spotOf(made.place),change=readScenery(Object.fromEntries(['seed','mood','full','wall','accent','signs'].filter(k=>q[k]!==undefined).map(k=>[k,q[k]])));
+          if(!home||!themeOf(home.style))throw Error('Pilih adegan dengan pemain manusia dulu.');
+          const kindOf=made=>made.scenery?.kind??spotOf(made.place,themeOf(made.style)),change=readScenery(Object.fromEntries(['seed','mood','full','wall','accent','signs'].filter(k=>q[k]!==undefined).map(k=>[k,q[k]])));
           for(const [i,ref] of refs.entries()){
             const made=staged(pid,ref);
-            if(!made||!styleOf(made.style).theme||kindOf(made)!==kindOf(home)||(made.scenery?.seed??1)!==(home.scenery?.seed??1))continue;
+            if(!made||!themeOf(made.style)||kindOf(made)!==kindOf(home)||(made.scenery?.seed??1)!==(home.scenery?.seed??1))continue;
             const item=get(ref),next=recast(item,made,{scenery:{...made.scenery,kind:kindOf(made),...change}}),saved=await lib.generate(item.id,next.scene);
             remember(pid,saved.ref,meta(pid,ref)?.title??item.id);stage(pid,saved.ref,next.made);refs[i]=saved.ref;
           }

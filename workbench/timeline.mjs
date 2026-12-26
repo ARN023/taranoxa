@@ -7,6 +7,9 @@ import {artDirection} from '../src/graph/direction.js';
 import {validEase} from '../src/graph/expression.js';
 import {sampleGraph} from '../src/graph/sample.js';
 import {compose} from './narration.mjs';
+import {isSpot, spotOfKind, spotOfPlace, standIn, worldOf} from './spots.mjs';
+import {styleOf} from './styles.mjs';
+import {kinds} from './wardrobe.mjs';
 
 export const ratios = ['9:16', '1:1', '16:9'];
 
@@ -80,11 +83,30 @@ export function restyle(item, {lens, ease}) {
 
 const sorted = value => value && Object.entries(value).sort(([a], [b]) => a < b ? -1 : 1);
 // Draw a narrated scene again. Its words, length, lens and entrance carry over.
+// The story keeps its places when the world around it changes: a small shop in the city is a stall in
+// the misty country and a drawn shop in a cartoon. A place chosen by hand becomes the story's place.
+export function translate(made, change) {
+  const film = styleOf(change.style ?? made.style), world = worldOf(film), was = worldOf(styleOf(made.style)), realm = !!film.realm, out = {...change};
+  let spot = isSpot(made.spot) ? made.spot : made.scenery?.kind ? spotOfKind(made.scenery.kind) : made.place && made.place !== 'plain' ? spotOfPlace(made.place) : null;
+  if (made.scenery?.kind && standIn(spot, was) !== made.scenery.kind) spot = spotOfKind(made.scenery.kind);
+  if (change.scenery?.kind) { if (standIn(spot, world) !== change.scenery.kind) spot = spotOfKind(change.scenery.kind); }
+  else if (change.place && change.place !== 'plain' && (!spot || standIn(spot, 'flat') !== change.place)) spot = spotOfPlace(change.place) ?? spot;
+  // The first films of the misty country have no described place. They are drawn the way they were.
+  const classic = world === 'kabut' && was === 'kabut' && !made.scenery && !change.scenery && !change.actors?.some(a => a.look);
+  if (spot && spot !== made.spot && !classic) out.spot = spot;
+  if (classic) return {...out, classic: true};
+  if (world !== was || realm && !made.scenery || realm && change.place && !change.scenery) {
+    if (realm && !change.scenery) { const kind = spot ? standIn(spot, world) : standIn(null, world), {kind: old, ...more} = made.scenery ?? {}; out.place = 'plain'; out.scenery = {...more, kind, seed: made.town !== undefined ? made.town + Object.keys(kinds).indexOf(kind) : more.seed ?? 1}; }
+    if (!realm && was !== 'flat' && !change.place) { out.place = spot ? standIn(spot, 'flat') : 'park'; out.scenery = null; }
+    if (made.card && world !== 'kabut') out.card = null;
+  }
+  return out;
+}
 export function recast(item, made, change) {
   const {graph, params} = item.scene;
   // A caption may be split into phrases that take turns. Together they are the line.
   const spoken = change.text ?? graph.layers.flatMap(l => l.nodes ?? []).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' ');
-  const next = compose(spoken, {...made, ...change, seconds: params.seconds, frames: Math.min(made.frames ?? params.seconds * 30, params.seconds * 30 - (made.inset ?? 0))});
+  const next = compose(spoken, {...made, ...translate(made, change), seconds: params.seconds, frames: Math.min(made.frames ?? params.seconds * 30, params.seconds * 30 - (made.inset ?? 0))});
   const scene = structuredClone(next.scene), old = graph.bindings?.find(([name]) => name === 'enter')?.[1];
   const lens = graph.direction?.lens, enter = scene.graph.bindings?.find(([name]) => name === 'enter')?.[1];
   if (old?.ease && enter) enter.ease = old.ease;

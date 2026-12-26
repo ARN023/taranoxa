@@ -7,12 +7,26 @@ The launcher opens the studio. It turns narration into an editable timeline and 
 ## From narration to video
 
 1. Type one to a few sentences, or start from a story template. Pick a style, add characters if you want them, pick **9:16**, **1:1** or **16:9** and one of the four looks, then choose **Jadikan video**.
-2. Each sentence becomes one to three shots, with its words divided between them.
-3. Change what you want, then choose **Ekspor MP4**.
+2. While you type, the studio reads the story and lists who plays, where it happens and how long it takes. People you name join by themselves. **Ubah** changes one of them, and **+ Tambah pemeran** adds someone.
+3. Each sentence becomes one to three shots, with its words divided between them.
+4. Change what you want, then choose **Ekspor MP4**, and **Tonton** when it is done.
 
 The studio picks a picture by matching Indonesian and English keywords. It does not understand the sentence. It knows orbiting planets, Saturn, black holes, galaxies, Earth, the Moon, the Sun, DNA, the ocean, rain, mountains, cities, forests, a character, growth charts, clocks, networks, ideas, hearts and rockets. A number or a question gets its own picture, and anything else gets an abstract shape. Name the thing concretely to get a matching picture. Narration is limited to 1500 characters and about 60 seconds.
 
 **Salin prompt untuk ChatGPT / Claude** copies instructions that ask for narration in this style. Paste the answer back into the box. **Tulis dengan AI lokal** sends the topic to the local model endpoint used by Integrated AI and fills the box with its reply. Check the text before you use it. Nothing is sent anywhere unless you choose one of these.
+
+## One story, every style
+
+A story is read once, before any style is thought of. Then each style films the same reading, so changing the style keeps the people, the places, the hours, the shots and the words.
+
+- **Who speaks.** Put each speaker on their own line, as in a play, in any style: `Haru: Satu onigiri, Kek!`. *Kek*, *Bu* or a name in the line decides who is spoken to. A line without a speaker belongs to the narrator, and names in it are recognised too.
+- **Where and when.** Places are recognised by their words, such as *minimarket*, *stasiun* or *jalan sakura*. A story stays where it is until the narrator moves it. *Malamnya* and *keesokan harinya* change the hour. *Setelah hujan reda* leaves the ground wet.
+- **Every world has a stand-in.** A *minimarket* is a bright store in Kota Sakura, a bamboo stall in Negeri Kabut and a drawn shop in a cartoon. Where a world only has something near, the studio says so.
+- **Nobody looks like anybody else.** Somebody has the same haircut, features, height and build in every world with 3D people. Only the shades are translated, because hardly anybody in Kota Kita has pink hair. Clothes follow the world and keep the colour a person is known by. The drawn styles use the same colours for skin, hair and clothes.
+- **No picture comes twice in a row.** A conversation goes from both people, over a shoulder, to a face and to whoever listens. The same picture is used at most twice in six shots. With 3D people the camera also steps aside, to keep shoulders and titles off faces.
+- **What it did not understand** is listed under the story while you write, and again before an export, with a button that leads to the clip. The film can be exported anyway.
+
+A cosmic film without people and a recorded narrator in a drawn style are told in their own way, as before.
 
 ## Styles
 
@@ -30,9 +44,7 @@ Balok and Di kota ini use soft plastic figures with drawn faces. The classroom, 
 
 ### Negeri Kabut
 
-Seven human actors play your story in a misty fantasy town: a forest road, a bamboo house, the town gate, a market street and a small shop. Clothes have woven threads, seams and batik. Cloaks and skirts swing as people walk, and lips move when someone speaks.
-
-Write it like a play. Put each speaker on their own line. A line without a name belongs to the narrator:
+People play your story in a misty country of bamboo, stone and lamplight. Clothes have woven threads, seams and batik. Cloaks, robes and skirts swing as people walk, and lips move when someone speaks. Write it like a play:
 
 ```text
 Seorang pengembara tiba di gerbang kota.
@@ -41,20 +53,21 @@ Pengembara: Ibu.
 Akhirnya ia mendapat telur itu. [BARANG LANGKA | Telur Setengah Kilo | Jangan sampai pecah]
 ```
 
+- **People.** Everyone is described, as in the other styles with human actors, so two or three people can share a picture and nobody looks like another. The closet holds eight sets: a traveler's cloak, leather armour, a robe with woven borders, batik with a wrapped cloth, a village headscarf, field clothes with a cone hat, a trader's vest and everyday linen. Travelers carry a lantern after dark, guards a spear and old men a cane.
+- **The first seven players** are still there under **Tokoh → Tampilan jadi…**: the traveler, the mother, the shopkeeper, the guard, the elder, the farmer and the girl.
+- **Places.** An old forest or a bamboo grove, a village of bamboo houses, a market street, the town gate, a roadside stall, the inside of a bamboo house and a mossy temple. The hour and the weather of the story are drawn, and **Acak bangunan dan warna** rearranges them.
 - **Notices.** Brackets with a bar show a notice over the sentence before them: a small heading, a title and an optional note. **Kamera → Label di layar** does the same for one clip.
-- **Who plays whom.** Every studio character is given one of the seven people. *Ibu*, *Kakek*, *Penjaga*, *Penjual*, *Petani* and *Pengembara* have their own. Animals and robots become townsfolk.
-- **Acting.** Hands follow what is said. *Berhenti* raises a palm, *silakan* shows the way, a question opens a hand, and *jangan* earns a scolding finger from Ibu. To choose yourself, select a clip and change its action or feeling under **Tokoh**.
-- **Where.** Homes, villages and schools become the bamboo house, cities become the market, and palaces become the gate. Nature and space become the forest.
-- **Limits.** People walk, stand, gesture and carry eggs. Sleeping, falling, dancing and flying are shown by posture and face only. Time of day and weather do not change this town yet. A recorded narrator is heard, but characters do not get voices of their own.
-- **The first time takes a while.** Bodies are sewn and cloth is rehearsed on your computer. On a laptop with Intel UHD graphics, a four-clip play took about a minute and a half. Results are kept in the `realm` folder of the workbench, up to 1.5 GB, and later openings are quick. Exports are slower than in other styles: 48 seconds at 1080 × 1920 took about 15 minutes on the same laptop. It needs WebGL 2 and a graphics chip.
+- **Older projects** open as they were. A scene made before this version keeps the seven players and their hand-built places until you change its place, its style or somebody's clothes.
+- **The first time takes a while.** Bodies are sewn and cloth is rehearsed on your computer. Results are kept in the `realm` folder of the workbench, up to 1.5 GB, and later openings are quick. It needs WebGL 2 and a graphics chip.
 
-The body shapes come from MakeHuman's CC0 data. The town, clothes, faces, names and plays are TARANOXA's own and are not affiliated with any game. The layer behind the style is described in [graph.md](graph.md#realm).
+The body shapes come from MakeHuman's CC0 data. The country, clothes, faces, names and plays are TARANOXA's own and are not affiliated with any game. The layer behind the style is described in [graph.md](graph.md#realm).
 
 ### Kota Sakura
 
 A gentle small town drawn like a 3D animated film. Light falls in soft steps, eyes and hair catch it, fine lines follow every edge and the backgrounds look painted. People are slender, with large layered eyes, a small chin, hair that swings in tufts and clothes that hang cleanly, so a feeling can be as big as the story needs: arched eyes for laughter, tears that run, a jump, a stamp of the foot. Small comic signs pop up beside a head.
 
 - **Places.** Words lead to a lane of cherry trees, a covered shopping lane, a small shrine (*kuil*), a room with straw mats (*kamar*), a bright little store (*minimarket*) and a police post (*pos polisi*). Petals fall on dry days.
+- **Faces of their own.** Eyes are round, narrow, sharp or drooping, and jaws, cheeks, brows and noses differ. Grandparents have fine wrinkles, heavier brows, a moustache now and then and a bent back. The shade on a face is worked out for its own shape.
 - **Alive between the lines.** People blink unevenly, glance about, breathe and shift their weight. Lips glide from one sound to the next. What a clip asks for by name always goes first.
 - **Everything else** works as in Kota Kita: plays, shuffling a person, outfits, haircuts, places and colours.
 
@@ -64,37 +77,46 @@ The **Mutu** tab on the right belongs to every style with human actors. It is sa
 
 | Level | Made for | Time for one frame of the full preview (720 × 1280, Intel UHD) |
 | --- | --- | --- |
-| **Rendah** | an old computer, or checking the words | about 50 ms |
-| **Sedang** | checking the story | about 60 ms |
-| **Tinggi** | the usual one, clean on a phone | about 110 ms |
-| **Ultra** | sharper edges, for a large screen | about 145 ms |
+| **Rendah** | an old computer, or checking the words | about 25 ms |
+| **Sedang** | checking the story | about 45 ms |
+| **Tinggi** | the usual one, clean on a phone | about 100 ms |
+| **Ultra** | sharper edges, for a large screen | about 135 ms |
 | **Sinematik** | the finest, and the slowest to export | about 210 ms |
 
-- **What an export costs.** On the same laptop one frame of 1080 × 1920 with two people took about 0.4 seconds at **Rendah**, 0.5 at **Tinggi** and 0.9 at **Sinematik**. **Tinggi** used about 1.2 GB of graphics memory and **Sinematik** about 2.2 GB, so the two finest levels draw one frame at a time.
+- **What an export costs.** On the same laptop one frame of 1080 × 1920 with two people took about 0.4 seconds at **Rendah**, 0.5 at **Tinggi** and 0.9 at **Sinematik**. **Tinggi** used about 1.2 GB of graphics memory and **Sinematik** about 2.3 GB, so the two finest levels draw one frame at a time.
 - **Sliders** under the levels change one part each: shade on the face, skin, eyes, shine and swing of hair, swing of cloth, lines, rim of light, softness of shade, shade under the feet and in creases, glow, exposure, blur of the background and colour. Shadow detail, edge smoothing and resolution follow the level until you choose them. **Kembali ke bawaan** clears everything.
 - **The light preview is a draft.** It keeps every choice about the look but never works harder than **Sedang**. Click **Penuh** to see what the export will draw.
 - **Bayangan tokoh** decides whose shadow falls where, for stories that play with shadows. A person can lose their shadow, stand outside the shade of others, or keep only the soft mark under their feet. The choice follows them into every clip. **Semua di klip ini** speaks for everyone in the selected clip.
 - Lines, eyes, hair, skin and the shade of faces belong to Kota Sakura, so the other styles show fewer sliders. Subtitles are never blurred or brightened by any of this.
 
+### Light, weather and places
+
+- **After the rain.** *Setelah hujan reda* or **Cuaca → Sehabis hujan** soaks the ground. Puddles and wet stones hold a real reflection of the people, the lamps, the trees and the sky. In the rain drops leave rings and small splashes.
+- **Sunlight** falls in shafts past branches and roofs in the morning and at dusk. Clouds have a lit and a shaded side, and mist lies in layers between far houses.
+- **Light that has touched the place.** Shade on people takes the colour of what is around them: green in a wood, pink in a cherry lane. It is worked out once for a place and kept with it.
+- **A lamp for the face.** In the styles with human actors the lamp of a close picture stands where the face is turned to, and whoever is outside the picture does not stand in its light.
+- **Streets that are lived in.** Windows lie deep in their walls, with sills, curtains, coolers and plants. Roofs carry tanks and aerials, stores have goods on their shelves, leaves and grass move, and a few people walk far down the road.
+- **Rendah** leaves out reflections and shafts of light. **Sinematik** draws them at their finest.
+
 ### How people move and react
 
-In Kota Sakura, Kota Kita and Malam Neon the camera mostly stands still and the people move.
+In the styles with human actors the camera mostly stands still and the people move.
 
-- **Walking is walking.** *Berjalan*, *berlari*, *pulang* and *masuk* take someone across the ground, toward the camera, past it or away. Sad people drag their feet, happy ones skip, frightened ones run or tiptoe. *Tiba*, *masuk* and *berhenti* make them arrive and stop.
+- **Walking is walking.** *Berjalan*, *berlari*, *pulang* and *masuk* take someone across the ground, toward the camera, past it or away. Sad people drag their feet, happy ones skip, frightened ones run or tiptoe. *Tiba*, *masuk* and *berhenti* make them arrive and stop. *Mereka berjalan* takes two people along side by side.
 - **Feelings come from the words.** *?!*, *hilang*, *menangis*, *hahaha*, *takut*, *malu*, *aku suka kamu* and similar words change the face, the posture, the breathing and the hands. A feeling chosen under **Tokoh** is used when the words say nothing special.
 - **Whoever listens reacts.** They look at the speaker, nod, worry or laugh along. *Tenang* or *jangan sedih* puts a hand on the other's shoulder.
 - **Things.** Rain gives people an umbrella, and two share one. A phone, letter, book, cup, tray, bag or rice ball that a line mentions appears in a hand.
 
 ### Kota Kita and Malam Neon
 
-The actors of Negeri Kabut in modern clothes, in places that are built from your story. Kota Kita is an everyday city. Malam Neon is the same city on a lit, late night. Plays are written the same way.
+People in modern clothes, in places that are built from your story. Kota Kita is an everyday city. Malam Neon is the same city on a lit, late night. Plays are written the same way.
 
-- **Main characters and everyone else.** Budi, Ani and other young leads are tall, with long legs, a small head and a careful haircut. Neighbours, vendors, parents and grandparents have ordinary builds, ages and faces. No two people in one story start in the same outfit.
+- **Main characters and everyone else.** Budi, Ani and other young leads are tall, about eight heads high, with long legs and a careful haircut. Neighbours, vendors, parents and grandparents have ordinary builds, ages and faces. Everyone is slim, usual, firm or full, and some are taller than others. No two people in one story start in the same outfit.
 - **Change a person.** Select a clip and open **Tokoh**. **Acak penampilan** makes someone new. **Ganti setelan** picks one of 18 outfits, such as a hoodie, a bomber or leather jacket, a batik shirt, a kebaya, or a coat. You can also choose between 16 haircuts, the hair colour and the main clothing colour. The change is made in every clip that person plays in.
 - **New names.** A name you have not cast is given a first guess from titles such as *Bu* or *Mas* and from common names. **Cowok** and **Cewek** correct it.
 - **Places.** The narrator moves the story: *di stasiun*, *ke atap gedung*, *di kafe*, *di pantai*. There are ten everyday kinds: shopping street, lane, café, rooftop, park, bedroom, beach, station, classroom and village. The places of Kota Sakura can be chosen too. Words inside dialogue do not move anyone.
 - **Acak bangunan dan warna** rearranges the place everywhere it appears. **Warna suasana** changes its palette and light. Hour and weather change the sky, the lamps, puddles and snow.
-- **Limits.** New pieces are combined from the closet, so a shape that is not in it, such as armour, cannot be asked for. Preparing a new person takes about ten seconds on a laptop with Intel UHD graphics. Only four lamps near the actors give real light.
+- **Limits.** New pieces are combined from the closet, so a shape that is not in it cannot be asked for. Preparing a new person takes about ten seconds on a laptop with Intel UHD graphics. Only four lamps near the actors give real light.
 
 The format of people and places is described in [graph.md](graph.md#people-and-places).
 
@@ -180,7 +202,7 @@ Write the name in a sentence and the character appears. Role words such as guru,
 
 > Mochi berlari ke sekolah. Dia terjatuh! Raja Surya tertawa di istana.
 
-There are 29 actions, from walking and sleeping to shrinking and drifting, and 22 places, including Earth orbit, a laboratory, under water and a forest of moss. Objects such as a letter, a satellite or a microscope are drawn when the story names them, or chosen under **Kamera → Benda sisipan**. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
+There are 29 actions, from walking and sleeping to shrinking and drifting, and 28 places, including Earth orbit, a laboratory, under water and a forest of moss. Objects such as a letter, a satellite or a microscope are drawn when the story names them, or chosen under **Kamera → Benda sisipan**. Matching is by keyword, so check each scene. The **Tokoh** tab changes who is present (up to three), their action, the place, hour, weather and style. The words, length, trim, lens and entrance stay. Changes made under **Semua properti** return to their defaults.
 
 ## Timeline
 
@@ -194,6 +216,7 @@ There are 29 actions, from walking and sleeping to shrinking and drifting, and 2
 | Reorder | Drag a clip | Alt with Left or Right |
 | Add or remove a transition | Diamond on the join | |
 | Undo and redo | Header arrows | Ctrl+Z, Ctrl+Y |
+| Preview over the whole screen | Button right of **Area** | F, and Esc to leave |
 
 Trimming and splitting never change the saved scene. Undo history lasts while the project stays open in the tab. A timeline holds up to 32 clips and 60 seconds.
 
@@ -207,6 +230,8 @@ Trimming and splitting never change the saved scene. Undo history lasts while th
 Each change saves a new scene revision. **Ringan** preview skips supersampling and depth of field to stay responsive. **Penuh** draws the stored settings, and export always does.
 
 ## Export
+
+Before it starts, **Ekspor MP4** lists names and places the story mentions that the studio did not know. **Tonton** in the queue plays the finished film inside the studio, with sound. Space plays and pauses, the arrows jump two seconds, F fills the screen, and **Ukuran HP** shows it as large as on a phone.
 
 **Ekspor MP4** renders 30 fps H.264 at 1080 × 1920, 1080 × 1080 or 1920 × 1080, with the sound chosen under **Suara**. Full size is slow. On a laptop with an Intel i3-1215U, a 30-second story took about three and a half minutes. Changing the ratio of an existing project keeps its layout, so captions composed for one shape may be cut off in another. The banner under the preview offers a new project composed from the original narration.
 

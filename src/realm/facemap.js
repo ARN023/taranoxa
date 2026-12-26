@@ -10,8 +10,10 @@ const N = 96, STEPS = 14, HEIGHT = .34;
 const bell = (x, w) => exp(-((x / w) ** 2));
 // An egg with a nose, soft cheeks and shallow sockets. a runs round the head, v is the height.
 const wide = v => { const k = (v - .012) / (v < .012 ? .1215 : .110); return .0885 * sqrt(max(.0004, 1 - k * k)); };
-const relief = (u, v) => .0100 * bell(u, .0072) * S(.002, -.040, v) * S(-.0585, -.0500, v) + .0042 * bell(abs(u) - .043, .021) * bell(v + .047, .021) - .0030 * bell(abs(u) - .036, .019) * bell(v + .014, .015) + .0026 * bell(u, .016) * bell(v + .094, .012) - .0016 * bell(u, .020) * bell(v + .080, .007);
-const far = (a, v) => wide(v) + relief(a * .09, v), point = (a, v, f = far) => { const r = f(a, v); return [sin(a) * r, v, cos(a) * r * 1.02]; };
+const relief = (u, v, {cheek = 0, nose = 0, old = 0} = {}) => .0100 * (1 + .22 * nose) * bell(u, .0072) * S(.002, -.040, v) * S(-.0585, -.0500, v) + .0042 * (1 + .55 * cheek) * bell(abs(u) - .043, .021) * bell(v + .047, .021) - .0020 * old * bell(abs(u) - .030, .010) * bell(v + .064, .016) - .0030 * bell(abs(u) - .036, .019) * bell(v + .014, .015) + .0026 * bell(u, .016) * bell(v + .094, .012) - .0016 * bell(u, .020) * bell(v + .080, .007);
+// The outline follows the jaw and the chin of the head it is for.
+const girth = (v, {jaw = 0, chin = 0} = {}) => wide(v / (1 + .05 * chin * S(-.05, -.10, v))) * (1 + .070 * jaw * S(-.018, -.064, v));
+const farOf = F => (a, v) => girth(v, F) + relief(a * .09, v, F), point = (a, v, f) => { const r = f(a, v); return [sin(a) * r, v, cos(a) * r * 1.02]; };
 function normal(a, v, f) { const e = .0035, p = point(a + e / .09, v, f), q = point(a - e / .09, v, f), s = point(a, v + e, f), t = point(a, v - e, f), x = [p[0] - q[0], p[1] - q[1], p[2] - q[2]], y = [s[0] - t[0], s[1] - t[1], s[2] - t[2]], n = [x[1] * y[2] - x[2] * y[1], x[2] * y[0] - x[0] * y[2], x[0] * y[1] - x[1] * y[0]], l = hypot(...n) || 1; return n.map(c => c / l); }
 // The distance of every cell to the nearest marked one, in two sweeps along rows and columns.
 function distances(mark) {
@@ -21,8 +23,9 @@ function distances(mark) {
   for (let y = 0; y < N; y++) { for (let x = 0; x < N; x++) line[x] = d[y * N + x]; pass(); for (let x = 0; x < N; x++) d[y * N + x] = out[x]; }
   return d.map(sqrt);
 }
-export function faceMap() {
-  const at = Array.from({length: N * N}, (_, i) => [((i % N + .5) / N - .5) * SPAN[0] / .09, LOWEST + (Math.floor(i / N) + .5) / N * SPAN[1]]), rough = at.map(([a, v]) => normal(a, v, far)), spot = at.map(([a, v]) => point(a, v)), calm = at.map(([a, v]) => normal(a, v, (_, y) => wide(y)));
+export function faceMap(features = {}) {
+  const far = farOf(features ?? {});
+  const at = Array.from({length: N * N}, (_, i) => [((i % N + .5) / N - .5) * SPAN[0] / .09, LOWEST + (Math.floor(i / N) + .5) / N * SPAN[1]]), rough = at.map(([a, v]) => normal(a, v, far)), spot = at.map(([a, v]) => point(a, v, far)), calm = at.map(([a, v]) => normal(a, v, (_, y) => girth(y, features ?? {})));
   // Lit masks, for a lamp that goes round from the front to the back. What is dark once stays dark.
   const masks = []; let last = new Uint8Array(N * N).fill(1);
   for (let k = 1; k < STEPS; k++) {
