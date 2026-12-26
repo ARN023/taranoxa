@@ -52,7 +52,7 @@ The body shapes come from MakeHuman's CC0 data. The town, clothes, faces, names 
 
 ### Kota Sakura
 
-A gentle small town in the manner of Japanese animated films. People are slender, with large painted eyes, a small chin, smooth moulded hair and clothes that hang cleanly, so a feeling can be as big as the story needs: arched eyes for laughter, tears that run, a jump, a stamp of the foot. Small comic signs pop up beside a head.
+A gentle small town in the manner of Japanese animated films. People are slender, with large painted eyes, a short chin, small ears, hair moulded in soft locks and clothes that hang cleanly, so a feeling can be as big as the story needs: arched eyes for laughter, tears that run, a jump, a stamp of the foot. Small comic signs pop up beside a head.
 
 - **Places.** Words lead to a lane of cherry trees, a covered shopping lane, a small shrine (*kuil*), a room with straw mats (*kamar*), a bright little store (*minimarket*) and a police post (*pos polisi*). Petals fall on dry days.
 - **Everything else** works as in Kota Kita: plays, shuffling a person, outfits, haircuts, places and colours.

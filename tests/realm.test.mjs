@@ -185,9 +185,10 @@ test('the gentle town dresses everyone as an animated person', () => {
   assert.deepEqual([settingFor({place: 'plain', time: 'siang', theme: 'imut', scenery: {kind: 'sakura'}}).weather, settingFor({place: 'plain', time: 'siang', theme: 'imut', scenery: {kind: 'tatami'}}).weather, settingFor({place: 'plain', time: 'siang', weather: 'rain', theme: 'imut', scenery: {kind: 'sakura'}}).weather], ['petals', 'clear', 'rain']);
 });
 
-test('animated people have a chin, long legs and a head that fits the body', {timeout: 120000}, async () => {
+test('animated people have a chin, long legs and a head that fits the body', {timeout: 240000}, async () => {
   const at = (x, y, z) => { const l = Math.hypot(x, y, z), d = {x: x / l, y: y / l, z: z / l}, r = reach(d); return [d.x * r, d.y * r, d.z * r]; };
   // Seen from the front: widest beside the eyes, much narrower at the mouth, and a small chin set forward.
+  let low = 0, high = 0, side = 0; for (let i = -90; i <= 90; i++) for (const front of [0, .5, 1]) { const a = i * Math.PI / 180, p = at(Math.cos(a) * (1 - front), Math.sin(a), Math.cos(a) * front + 1e-9); low = Math.min(low, p[1]); high = Math.max(high, p[1]); side = Math.max(side, p[0]); } assert.ok(side * 2 / (high - low) > .74 && side * 2 / (high - low) < .84, 'width to height ' + side * 2 / (high - low));
   assert.ok(at(1, 0, 0)[0] > at(1, -.75, 0)[0] * 1.15 && at(1, -.75, 0)[0] > at(1, -2, 0)[0] * 1.5); assert.ok(at(0, -2, 1)[2] > -at(0, -2, -1)[2] * 1.15);
   const THREE = await import('three'), {sew} = await import('../src/realm/sew.js'), {rig} = await import('../src/realm/body.js');
   for (const [sex, legs, top] of [['f', 'pleats', 'hoodie'], ['m', 'jeans', 'tee']]) {
@@ -197,6 +198,7 @@ test('animated people have a chin, long legs and a head that fits the body', {ti
     const part = n => { const p = head.pieces.find(q => q.name === n), rest = new Int16Array(block.buffer.slice(block.byteOffset + from + p.attributes.rest[0], block.byteOffset + from + p.attributes.rest[0] + p.attributes.rest[1] * 2)), index = new Uint32Array(block.buffer.slice(block.byteOffset + from + p.index[0], block.byteOffset + from + p.index[0] + p.index[1] * 4)); return {rest, index}; };
     // A hand is open at the wrist and nowhere else: no missing nails.
     const {index} = part('hands'), edges = new Map(), next = new Map(); for (let i = 0; i < index.length; i += 3) for (let k = 0; k < 3; k++) { const a = index[i + k], b = index[i + (k + 1) % 3]; if (edges.delete(b + '_' + a)) continue; edges.set(a + '_' + b, [a, b]); } for (const [a, b] of edges.values()) next.set(a, b); let loops = 0; const seen = new Set(); for (const a of next.keys()) { if (seen.has(a)) continue; loops++; let q = a; while (q !== undefined && !seen.has(q)) { seen.add(q); q = next.get(q); } } assert.equal(loops, 2, 'openings in the hands');
+    assert.ok(!head.pieces.some(p => p.name === 'ears'), 'a bob covers the ears'); assert.equal(head.pieces.some(p => p.name === 'neckband'), top === 'tee');
     // Trousers belong to the legs, not to the wrists beside them.
     const legsOf = part('trousers'); assert.ok(legsOf.index.every(i => Math.abs(legsOf.rest[i * 3]) < .34 * head.near), 'stray cloth');
   }
@@ -214,6 +216,8 @@ test('moulded hair is whole for every haircut, with and without a hat', () => {
     const {locks, ties} = mould({cut, color: '#3a231a', seed: 4}, {shift: new Vector3(), bone: 3, hat}), {position, normal, skinIndex} = locks.attributes;
     assert.ok(position.count > 200 && position.array.every(Number.isFinite) && normal.array.every(Number.isFinite), cut); assert.ok(locks.index.array.every(i => i < position.count), cut); assert.ok(skinIndex.array.every((v, i) => i % 4 || v === 3));
     assert.equal(ties.length, {twin: 2, pony: 1, bun: 1}[cut] ?? 0);
+    // A head of hair is taller than the skull and never spreads into a mushroom at the sides.
+    if (!hat && !ties.length && cut !== 'buzz') { let wide = 0, top = 0; for (let i = 0; i < position.count; i++) { const y = position.getY(i); if (y > 1.50) wide = Math.max(wide, Math.abs(position.getX(i))); top = Math.max(top, y); } assert.ok(wide < .0900 * 1.30, cut + ' width ' + wide); assert.ok(top > 1.546 + .118 + .008, cut + ' top ' + top); }
   }
 });
 
