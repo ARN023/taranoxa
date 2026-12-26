@@ -55,6 +55,28 @@ test('requests to the workshop name only known people and tidy acts', () => {
   assert.equal(nameOf(needsOf({params: {seconds: 2}, graph: {layers: [calm]}})[1]), nameOf(drape));
 });
 
+test('Ara uses a single offline rig for portraits and moving full shots', async () => {
+  const lead = {base: 'man', name: 'Raka', action: 'walk'};
+  const make = (actors, shot, ratio) => compose('Raka di kota.', {actors, ratio, style: 'ara', index: 1, place: 'city', silent: true, shot}).scene;
+  const body = {kind: 'body', who: 'raka'};
+  for (const ratio of ['9:16', '1:1', '16:9']) for (const action of ['idle', 'walk', 'run']) {
+    const scene = make([{...lead, action}], action === 'idle' ? 'close' : 'full', ratio), layer = layerOf(scene);
+    assert.equal(layer.cast[0].who, 'raka');
+    assert.equal(layer.camera[0].of, 0);
+    assert.equal(Boolean(layer.cast[0].walk), action !== 'idle');
+    assert.deepEqual(needsOf(scene), [body]);
+  }
+  const duo = make([lead, {base: 'woman', name: 'Ani', action: 'idle'}], 'full', '16:9');
+  assert.ok(layerOf(duo).cast[1].person);
+  assert.deepEqual(needsOf(duo).map(n => n.kind), ['body', 'body', 'drape']);
+  assert.throws(() => checkNeed({...body, kind: 'drape', seconds: 1, place: 'photo', act: {at: [0, 0, 0]}}));
+  const bytes = await workshop(tmpdir()).get(checkNeed(body));
+  assert.equal(bytes.toString('ascii', 0, 4), 'glTF');
+  const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  assert.deepEqual(gltf.animations.map(c => c.name).sort(), ['Idle', 'Run', 'Walk']);
+  assert.ok([...gltf.buffers, ...gltf.images].every(item => !item.uri));
+});
+
 test('a play is read line by line, with speakers and notices', () => {
   const lines = script(play_, split);
   assert.deepEqual(lines.slice(1, 4).map(l => [l.speaker, l.text, l.label]), [['Ibu', 'Beli telur di warung!', null], ['Ibu', 'Setengah kilo.', 'MISI BARU | Beli Telur | Kesabaran +1'], [null, 'Ia tiba di gerbang kota.', null]]);

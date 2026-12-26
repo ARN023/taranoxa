@@ -43,6 +43,22 @@ try {
   await page.locator('[data-act="reroll"]').first().click(); await idle(); const other = await look(40); assert.notEqual(other.url, plain.url, 'someone new'); await shot('orang-baru');
   await page.locator('[data-act="redecorate"]').click(); await idle(); const moved = await look(40); assert.notEqual(moved.url, other.url, 'a new station'); const cuts = page.locator('[data-dress="cut"]').first(), cut = await cuts.inputValue() === 'bob' ? 'pony' : 'bob'; await cuts.selectOption(cut); await idle(); assert.notEqual((await look(40)).url, moved.url, 'a new haircut');
   assert.equal(await page.locator('[data-dress="cut"]').first().inputValue(), cut); assert.deepEqual(errors, []); await shot('tempat-baru');
+  // The bundled rig must also load under the studio's network policy.
+  await act('[data-act="home"]');
+  await page.locator('#idea').waitFor();
+  await settle();
+  await act('[data-act="pickStyle"][data-arg="ara"]');
+  await page.locator('#idea').fill('Raka berjalan di jalan kota.');
+  await act('[data-act="create"]');
+  await page.locator('#canvas').waitFor({timeout: 120000});
+  await settle();
+  assert.ok(await page.evaluate(() => window.Taranoxa.hasResource('body-raka')));
+  const portrait = await look(30), stride = await look(44);
+  assert.ok(portrait.spread > 90);
+  assert.notEqual(stride.url, portrait.url);
+  assert.equal((await look(30)).url, portrait.url);
+  assert.deepEqual(errors, []);
+  await shot('ara');
   await page.close();
   // The same path as the export button, for one frame at full size.
   const shelf = catalog(root, async () => ({}), () => {}, () => ({})), made = await shelf.action({op: 'narrate', text: 'Pengembara: Ibu.', style: 'kabut', ratio: '9:16', look: 'ochre', cast: [], format: 'none'}), pid = made.id ?? made.pid, {clips} = await shelf.action({op: 'clips', pid}), folder = join(root, pid), lib = new SceneLibrary(folder), plan = planProject(lib, [clips[0].ref], null); lib.close();

@@ -114,6 +114,20 @@ function perform({who, action, mood}, {from, to, speaking, seed, eggs, prize, te
 }
 const things = /\b(telur|keranjang|belanja\w*|roti|buah|apel|jeruk)\b/i, prized = /\b(akhirnya|harta|langka|berharga|berhasil|didapat|dapat)\b/i;
 
+// The lead wears a fixed Ara costume. Other roles still use the city's wardrobe.
+export function castRaka(layer, shot) {
+  const {at, walk, mood, seed} = layer.cast[0];
+  layer.cast[0] = {who: 'raka', at, ...(walk ? {walk} : {}), mood, seed};
+  if (layer.cast.length > 1) return;
+  // Follow the root so a full stride fits on screen even in landscape projects.
+  if (shot === 'full' || shot === 'stage') {
+    layer.camera = [{t: 0, of: 0, eye: [0, -.50, 3.85], look: [0, walk ? -.73 : -.77, 0], fov: 32, soft: .36, focus: 0}];
+  } else if (shot === 'close' || shot === 'eyes') {
+    const tight = shot === 'eyes', turn = at[2] + .22;
+    layer.camera = [{t: 0, of: 0, eye: [1.7 * Math.sin(turn), 0, 1.7 * Math.cos(turn)], look: [0, tight ? -.015 : -.105, 0], fov: tight ? 12 : 22, soft: .85, focus: 0}];
+  }
+}
+
 export function stageRealm({actors: given, part, sentence = part, place: named, shot, move, angle = 0, seed = 1, seconds, inset, frames, start = 0, said = null, spoken, speaker = null, ratio, silent, theme = null, scenery = null, time = 'siang', weather = 'clear'}) {
   // A described place has its own marks. Old names below only say how people may move there.
   if (theme) return stageTroupe({people: castRealm(given.length ? given : [{base: 'boy', name: 'Ia', action: 'walk', mood: 'calm'}], theme), part, sentence, place: named, shot, move, angle, seed, seconds, inset, start, said, spoken, speaker, ratio, silent, theme, scenery, time, weather});

@@ -1,0 +1,59 @@
+{
+  "$schema": "https://ara3dgen.com/schemas/character.v1.json",
+  "kind": "ara-character",
+  "version": 1,
+  "preset": "The Getaway Driver",
+  "params": {
+    "name": "Raka",
+    "vehicle": "none",
+    "accessories": [
+      "tactical_vest",
+      "watch_silver",
+      "utility_belt",
+      "sport_gloves",
+      "earpiece"
+    ],
+    "hair": "crop_taper",
+    "facialHair": "none",
+    "hairTint": "#241913",
+    "beardColor": "#291911",
+    "eyes": "brown",
+    "eyebrows": "eyebrow008",
+    "gender": 1,
+    "age": 0.49,
+    "asian": 0.51,
+    "african": 0.19,
+    "caucasian": 0.3,
+    "height": 0.55,
+    "muscle": 0.39,
+    "weight": 0.48,
+    "proportions": 0.75,
+    "garmentStyles": {
+      "techwear_jacket": {
+        "pattern": "solid",
+        "color": "#375354",
+        "color2": "#db752c"
+      },
+      "techwear_pants": {
+        "pattern": "solid",
+        "color": "#293039",
+        "color2": "#262a2e"
+      },
+      "tactical_vest": {
+        "pattern": "solid",
+        "color": "#323236",
+        "color2": "#31383e"
+      },
+      "sport_gloves": {
+        "pattern": "nappa",
+        "color": "#181920",
+        "color2": "#505050"
+      }
+    },
+    "skin": "young_asian_male",
+    "top": "techwear_jacket",
+    "jacket": "none",
+    "bottom": "techwear_pants",
+    "shoes": "combat_boots"
+  }
+}

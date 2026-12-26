@@ -16,7 +16,7 @@ The studio picks a picture by matching Indonesian and English keywords. It does 
 
 ## Styles
 
-Twenty-five styles draw the same story: Kota Sakura (3D anime people), Kota Kita, Malam Neon and Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+Twenty-six styles draw the same story. Choose from Kota Sakura (3D anime people), Ara · Raka, Kota Kita, Malam Neon and Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
 
 All shapes are drawn for this project from graph primitives. Balok and Di kota ini are original block designs. They are not affiliated with Roblox, Minecraft or any other game.
 
@@ -84,6 +84,12 @@ In Kota Sakura, Kota Kita and Malam Neon the camera mostly stands still and the 
 - **Feelings come from the words.** *?!*, *hilang*, *menangis*, *hahaha*, *takut*, *malu*, *aku suka kamu* and similar words change the face, the posture, the breathing and the hands. A feeling chosen under **Tokoh** is used when the words say nothing special.
 - **Whoever listens reacts.** They look at the speaker, nod, worry or laugh along. *Tenang* or *jangan sedih* puts a hand on the other's shoulder.
 - **Things.** Rain gives people an umbrella, and two share one. A phone, letter, book, cup, tray, bag or rice ball that a line mentions appears in a hand.
+
+### Ara · Raka
+
+Pick **Ara · Raka** and try `Raka berjalan di jalan kota.` For a single actor, the full shot follows his stride and the close shot frames his face. The city, time of day, weather and supporting cast use the same controls as Kota Kita.
+
+Raka plays the first role in each shot. His field jacket, tactical vest, gloves and boots are part of his rig. The actor panel identifies this fixed costume. He walks, runs and idles, blinks and uses facial expressions and speech cues. Other actions use the standing performance. The rig has no handheld props or separate gesture clips. The [Ara build notes](../tools/ara/README.md) explain how to change the character.
 
 ### Kota Kita and Malam Neon
 

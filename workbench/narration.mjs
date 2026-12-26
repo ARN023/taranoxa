@@ -10,7 +10,7 @@ import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
 import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
 import {sentences} from './speech.mjs';
-import {cards, dramatize, letterRealm, script, stageRealm} from './realm.mjs';
+import {cards, castRaka, dramatize, letterRealm, script, stageRealm} from './realm.mjs';
 import {code, dressCast, kinds as spots, local, readScenery} from './wardrobe.mjs';
 import {direct as shoot, handle, joins, motion, moves, shots} from './shots.mjs';
 
@@ -413,6 +413,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   if (style.realm) {
     // People, clothes and the town are drawn by the realm. Only lettering is added here.
     const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent, theme: style.theme ?? null, scenery: style.theme ? readScenery(scenery) : null, time, weather});
+    if (styleId === 'ara') castRaka(layer, shot);
     // Shadows can be part of the story: each person, or everyone in the scene, may lose or keep them.
     if (shades) { if (shades.all) layer.shades = shades.all; layer.cast.forEach((a, i) => { const own = shades.people?.[actors[i]?.name]; if (own) a.shades = own; }); }
     const nodes = [...letterRealm({theme: style.theme ?? null, part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];

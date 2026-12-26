@@ -6,6 +6,7 @@ import {actor, lips, play} from './acts.js';
 import {S} from './body.js';
 import {shapes} from './feel.js';
 import {Person, open} from './cast.js';
+import {Raka} from './raka.js';
 import {grounds, lanes, local} from './grounds.js';
 import {builders} from './places.js';
 import {scenery} from './scenery.js';
@@ -44,7 +45,18 @@ function arrange(canvas, layer, resources) {
   const count = {}, crew = [], feet = [], quiet = [];
   for (const [i, a] of cast.entries()) {
     const id = identity(a), body = resources.get('body-' + id); if (!body) continue;
-    const slot = id + (layer.drawn ? '~' : '') + '#' + (count[id] = (count[id] ?? 0) + 1), P = keep(people, slot, () => new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
+    const slot = id + (layer.drawn ? '~' : '') + '#' + (count[id] = (count[id] ?? 0) + 1);
+    const P = keep(people, slot, () => id === 'raka' ? new Raka(body) : new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group));
+    if (id === 'raka') {
+      const shades = shadesOf(layer, a), face = feel(a.mood ?? [], t);
+      Object.assign(face, lips((layer.words ?? []).filter(q => q[0] === i)).face(t));
+      const blink = lid(a.blink ?? flutter({...a, seconds: layer.seconds}), t, a.mood);
+      const eyes = P.show(a, t, ground, face, blink, shades, feet);
+      if (!shades.ao) quiet.push([eyes.x, .05, eyes.z, .75]);
+      crew[i] = {P, eyes};
+      continue;
+    }
+    const need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
     const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[level])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i), !!(layer.drawn && P.drawn));
     P.hold(a.prop); P.give(a.hold, a.glow); P.both = !a.prop; P.dye(a.dye); P.carry(a.thing); P.group.position.set(a.at[0], 0, a.at[1]); P.group.rotation.y = a.at[2]; const down = glide(a.lie, t, 0), flat = glide(a.thin, t, 1); P.group.rotation.x = -Math.PI / 2 * down; P.group.position.y = .012 * down; P.group.scale.z = flat;
     // Whoever lies down or turns flat does so around their own feet, wherever they have walked to.
@@ -62,11 +74,11 @@ function arrange(canvas, layer, resources) {
   }
   const cut = layer.camera.findLast(c => c.t <= t + 1e-6) ?? layer.camera[0], next = layer.camera[layer.camera.indexOf(cut) + 1]?.t ?? layer.seconds, along = min(1, max(0, (t - cut.t) / max(.5, next - cut.t))), base = crew[cut.of]?.eyes ?? V(), push = cut.push ?? [0, 0, 0], eye = V(...cut.eye).add(V(...push).multiplyScalar(along)).add(base), look = V(...cut.look).add(crew[cut.aim]?.eyes ?? base);
   const {zoom = 1, roll = 0} = layer.lens ?? {}; camera.fov = 2 * Math.atan(Math.tan(cut.fov * Math.PI / 360) / zoom) * 180 / Math.PI; camera.aspect = w / h; camera.position.copy(eye); camera.lookAt(look); if (roll || cut.roll) camera.rotateZ(roll + (cut.roll ?? 0)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  stage.add(W.root); const marks = []; for (const [i, c] of crew.entries()) if (c) { stage.add(c.P.group); if (cast[i].emote) marks.push(...c.P.signal(cast[i].emote, t, camera)); } stage.fog = W.fog; W.time.value = t; patch.snow.value = W.snow ?? 0; if (W.hero) W.hero.value = crew.find(Boolean)?.eyes.z ?? 0; W.tick?.(t);
+  stage.add(W.root); const marks = []; for (const [i, c] of crew.entries()) if (c) { stage.add(c.P.group); if (cast[i].emote && c.P.signal) marks.push(...c.P.signal(cast[i].emote, t, camera)); } stage.fog = W.fog; W.time.value = t; patch.snow.value = W.snow ?? 0; if (W.hero) W.hero.value = crew.find(Boolean)?.eyes.z ?? 0; W.tick?.(t);
   // The key light is tight around whoever is seen, so its shadows stay sharp.
   const air = W.air, L = {...(air ? {key: [2.2, 1.9, 3.5], rim: air.side ?? [-2.4, 4.2, -5], power: air.key[1], rimPower: air.rim[1], fill: air.fill[2], env: air.env} : looks[place]), ...layer.light}; key.color.set(air?.key[0] ?? '#fff0dc'); rim.color.set(air?.rim[0] ?? '#ffb070'); fill.color.set(air?.fill[0] ?? '#9fb6c6'); fill.groundColor.set(air?.fill[1] ?? '#5a5338'); const middle = crew[cut.of] ? base.clone().add(V(0, -.75, 0)) : look.clone().setY(.9), kd = V(...(L.key ?? [-2, 1.6, 3.4])), rd = V(...(L.rim ?? [1.9, 4.6, -8])), wide = L.reach ?? 1.6, size = (l, box, near, far) => { Object.assign(l.shadow.camera, {left: -box, right: box, top: box, bottom: -box, near, far}); l.shadow.camera.updateProjectionMatrix(); };
   key.position.copy(middle).add(kd); key.target.position.copy(middle); key.intensity = L.power ?? 3; size(key, wide, max(.3, kd.length() - (wide > 2 ? 5 : 1.55)), kd.length() + 8); rim.position.copy(middle).add(rd); rim.target.position.copy(middle); rim.intensity = L.rimPower ?? 4.2; size(rim, 4.6, .3, 40); fill.intensity = L.fill ?? .85; for (const l of [key, rim]) l.target.updateMatrixWorld(); stage.environment = W.env ?? skies[!!L.back]; stage.environmentIntensity = L.env ?? .40;
-  const drawn = !!layer.drawn && crew.some(c => c?.P.drawn); if (drawn) { mix(key, fill, rim, F); for (const c of crew) c?.P.aim(kd, camera); }
+  const drawn = !!layer.drawn && crew.some(c => c?.P.drawn); if (drawn) { mix(key, fill, rim, F); for (const c of crew) c?.P.aim?.(kd, camera); }
   const view = keep(lenses, w + 'x' + h + 'x' + F.samples, () => lens(R, stage, camera, w, h, F), 2, v => v.free()), focus = Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
   const mist = W.fog?.color; return {view, finish: F, feet, quiet, ...(mist ? {mist: V(mist.r, mist.g, mist.b)} : {}), focus, blur: cut.soft ?? .5, time: t, grade: air, drawn, creases: drawn ? .9 : crew.some(c => c?.P.meta.cute) ? .42 : 1, W, marks, people: crew.filter(Boolean).map(c => c.P)};
 }

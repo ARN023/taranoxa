@@ -5,13 +5,17 @@ import {loadModel} from './load-model.js';
 import {drawMatte} from './matte/render.js';
 import {aim} from './journey.js';
 import {drawRelief} from './matte/relief.js';
+import {openRaka} from '../realm/raka.js';
 import {drawRealm,openRealm,warmRealm} from '../realm/stage.js';
 
 const resources=new Map();
 
 export async function installResource(hash,kind,base64) {
   if (resources.has(hash)) return;
-  if (kind==='realm') resources.set(hash,openRealm(typeof base64==='string'?Uint8Array.from(atob(base64),c=>c.charCodeAt(0)):base64));
+  if (kind==='realm') {
+    const bytes=typeof base64==='string'?Uint8Array.from(atob(base64),c=>c.charCodeAt(0)):base64;
+    resources.set(hash,hash==='body-raka'?await openRaka(bytes):openRealm(bytes));
+  }
   else if (kind==='model') {
     const bytes=Uint8Array.from(atob(base64),c=>c.charCodeAt(0));
     resources.set(hash,await loadModel(bytes));
