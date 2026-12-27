@@ -7,8 +7,9 @@ import {availableParallelism} from 'node:os';
 import {join} from 'node:path';
 import {Worker} from 'node:worker_threads';
 import {nameOf} from './spec.js';
+import {araOf} from './roster.js';
 
-export const used = {body: ['sew', 'tailor', 'cloth', 'hair', 'knit', 'mix', 'garments', 'drape', 'people', 'look', 'closet', 'style', 'mould', 'doll'], drape: ['sew', 'tailor', 'cloth', 'knit', 'mix', 'people', 'look', 'closet', 'rehearse', 'acts', 'life', 'feel', 'body', 'garments', 'drape', 'grounds', 'spec', 'sway', 'doll']};
+export const used = {body: ['sew', 'tailor', 'cloth', 'hair', 'knit', 'mix', 'garments', 'drape', 'people', 'look', 'closet', 'style', 'mould', 'doll'], drape: ['sew', 'tailor', 'cloth', 'knit', 'mix', 'people', 'look', 'closet', 'rehearse', 'acts', 'life', 'feel', 'body', 'garments', 'drape', 'grounds', 'spec', 'roster', 'sway', 'doll']};
 // Results belong to the code that made them. New code makes new results.
 const stamps = Object.fromEntries(Object.entries(used).map(([kind, files]) => { const h = createHash('sha256'); for (const f of files) h.update(readFileSync(new URL(f + '.js', import.meta.url))); h.update(readFileSync(new URL('bodies.bin', import.meta.url))); return [kind, h.digest('hex').slice(0, 12)]; }));
 export const stamp = stamps.body + stamps.drape;
@@ -35,7 +36,8 @@ export function workshop(folder, options) { if (!shops.has(folder)) shops.set(fo
 function build(folder, {most = 1.5e9} = {}) {
   const making = new Map();
   async function make(need, signal) {
-    if (need.kind === 'body' && need.who === 'raka') return readFile(new URL('./raka.glb', import.meta.url), {signal});
+    const model = araOf(need.who);
+    if (need.kind === 'body' && model) return readFile(new URL('./' + model.id + '.glb', import.meta.url), {signal});
     const file = join(folder, nameOf(need) + '-' + stamps[need.kind] + '.realm');
     const found = await readFile(file).catch(() => null);
     if (found) { const now = new Date(); utimes(file, now, now).catch(() => {}); return found; }

@@ -6,7 +6,8 @@ import {actor, lips, play} from './acts.js';
 import {S} from './body.js';
 import {shapes} from './feel.js';
 import {Person, open} from './cast.js';
-import {Raka} from './raka.js';
+import {AraActor} from './ara.js';
+import {araOf} from './roster.js';
 import {grounds, lanes, local} from './grounds.js';
 import {builders} from './places.js';
 import {scenery} from './scenery.js';
@@ -26,11 +27,17 @@ function begin() {
 }
 // The least recently used go first.
 const keep = (map, name, make, most, free) => { let v = map.get(name); if (v) map.delete(name); else v = make(); map.set(name, v); while (map.size > most) { const [old, gone] = map.entries().next().value; map.delete(old); free?.(gone); } return v; };
-const clear = root => root.traverse(o => { o.geometry?.dispose(); });
+const clear = root => root.traverse(o => {
+  o.geometry?.dispose();
+  if (o.material?.userData.localSign) {
+    o.material.map?.dispose();
+    o.material.dispose();
+  }
+});
 // Reflections for a described place: its own sky, its sun on one side and its lamps on the other.
 function gleam({top, low, sun, lamps, fill}) { const dome = new THREE.Scene(), v = a => new THREE.Vector3(...a), ground = new THREE.Color(fill[1]), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, uniforms: {top: {value: v(top)}, low: {value: v(low)}, sun: {value: v(sun)}, base: {value: new THREE.Vector3(ground.r, ground.g, ground.b)}, k: {value: lamps}}, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 top,low,sun,base;uniform float k;void main(){vec3 n=normalize(d);vec3 c=mix(base*.55,low*.8+.06,smoothstep(-.30,.12,n.y));c=mix(c,top*1.1+.05,smoothstep(.15,.8,n.y));c+=sun*.8*pow(max(0.,dot(n,normalize(vec3(-.45,.35,-.82)))),9.);c+=vec3(1.5,1.15,.8)*(.35+.65*k)*pow(max(0.,dot(n,normalize(vec3(.62,.42,.66)))),7.);gl_FragColor=vec4(c,1.);}'})); dome.add(ball); const maker = new THREE.PMREMGenerator(R), t = maker.fromScene(dome, .02).texture; maker.dispose(); ball.geometry.dispose(); ball.material.dispose(); return t; }
 const keyOf = place => typeof place === 'object' ? JSON.stringify(place) : place;
-function placeOf(place) { return keep(places, keyOf(place), () => { const scene = new THREE.Scene(), info = typeof place === 'object' ? scenery(scene, place) : builders[place](scene); if (info.air) info.env = gleam(info.air); info.root = new THREE.Group(); info.fog = scene.fog; info.root.add(...scene.children); return info; }, 3, p => { clear(p.root); p.env?.dispose(); }); }
+function placeOf(place, detailed) { return keep(places, (detailed ? 'ara:' : '') + keyOf(place), () => { const scene = new THREE.Scene(), info = typeof place === 'object' ? scenery(scene, place, detailed) : builders[place](scene); if (info.air) info.env = gleam(info.air); info.root = new THREE.Group(); info.fog = scene.fog; info.root.add(...scene.children); return info; }, 3, p => { clear(p.root); p.env?.dispose(); }); }
 const feel = (list, t) => { const out = {}; list.forEach(([at, mood], i) => { const from = i ? S(at, at + .35, t) : 1, next = list[i + 1], left = next ? 1 - S(next[0], next[0] + .35, t) : 1; if (from * left > 0) for (const [k, v] of Object.entries(moods[mood])) { if (!shapes[k]) { out[k] = (out[k] ?? 0) + v * from * left; continue; } for (const s of shapes[k].includes('?') ? ['left', 'right'] : ['']) { const name = shapes[k].replace('?', s); out[name] = (out[name] ?? 0) + v * from * left; } } }); return out; };
 // A value that glides from key to key: how flat, how dark or how far down someone is.
 const glide = (list, t, idle) => { if (!list) return idle; let v = list[0][1]; for (const [i, [at, to]] of list.entries()) if (i) v += (to - v) * S(at, at + .7, t); return v; };
@@ -38,7 +45,7 @@ const looks = {forest: {}, home: {key: [2.2, 2.0, 3.2], rim: [-2.5, 4.0, -5]}, g
 
 function arrange(canvas, layer, resources) {
   R ?? begin();
-  const {time: t, place, cast} = layer, W = placeOf(place), level = levelOf(place), ground = grounds[level], F = finishOf(layer, canvas.width, canvas.height), w = Math.round(canvas.width * F.scale), h = Math.round(canvas.height * F.scale);
+  const {time: t, place, cast} = layer, W = placeOf(place, cast.some(a => araOf(a.who))), level = levelOf(place), ground = grounds[level], F = finishOf(layer, canvas.width, canvas.height), w = Math.round(canvas.width * F.scale), h = Math.round(canvas.height * F.scale);
   if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
   // A light changes the size of its shadow picture only when the finish asks for another one.
   for (const [l, size] of [[key, F.shadow], [rim, Math.round(F.shadow * .75)]]) { if (l.shadow.mapSize.x !== size) { l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); l.shadow.map = null; } l.shadow.radius = F.soft; }
@@ -46,12 +53,13 @@ function arrange(canvas, layer, resources) {
   for (const [i, a] of cast.entries()) {
     const id = identity(a), body = resources.get('body-' + id); if (!body) continue;
     const slot = id + (layer.drawn ? '~' : '') + '#' + (count[id] = (count[id] ?? 0) + 1);
-    const P = keep(people, slot, () => id === 'raka' ? new Raka(body) : new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group));
-    if (id === 'raka') {
+    const model = araOf(id);
+    const P = keep(people, slot, () => model ? new AraActor(body, model) : new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group));
+    if (model) {
       const shades = shadesOf(layer, a), face = feel(a.mood ?? [], t);
       Object.assign(face, lips((layer.words ?? []).filter(q => q[0] === i)).face(t));
       const blink = lid(a.blink ?? flutter({...a, seconds: layer.seconds}), t, a.mood);
-      const eyes = P.show(a, t, ground, face, blink, shades, feet);
+      const eyes = P.show(a, t, ground, face, blink, shades, feet, F);
       if (!shades.ao) quiet.push([eyes.x, .05, eyes.z, .75]);
       crew[i] = {P, eyes};
       continue;

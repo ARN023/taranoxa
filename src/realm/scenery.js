@@ -1,5 +1,6 @@
 // Builds a place from a setting. The same words and number always build the same place.
 import * as THREE from 'three';
+import {dressSet} from './dress-set.js';
 import {east} from './east.js';
 import {fabric} from './fabric.js';
 import {airOf, inside} from './setting.js';
@@ -41,7 +42,7 @@ const palettes = {
 };
 const names = {cafe: ['KOPI SENJA', 'KEDAI TITIK', 'RUANG KOPI'], food: ['MIE BANG JO', 'WARUNG TEPI', 'BAKSO AMAN', 'NASI UDUK'], shop: ['TOKO BUKU', 'LAUNDRY KILAT', 'BUNGA RIA', 'FOTO KITA', 'JAHIT RAPI', 'MINIMARKET'], station: ['STASIUN KOTA', 'STASIUN TIMUR'], school: ['Hari ini', 'Bahas mimpi']};
 
-export function scenery(SC, s) {
+export function scenery(SC, s, detailed = false) {
   let n = (s.seed ?? 1) * 7919 % 2147483646 + 1; const r = () => (n = n * 48271 % 2147483647) / 2147483647; for (let i = 0; i < 6; i++) r(); const pick = l => l[floor(r() * l.length) % l.length], air = airOf(s), K = kit(SC), {box, mesh, many, G} = K, full = s.full ?? .6, night = s.hour === 'night', wet = air.wet ? 1 : 0, L = air.lamps, warm = [1.55 * L, .92 * L, .42 * L], signs = [...(s.signs ?? [])], word = list => signs.shift() ?? pick(list), ticks = [];
   const hue = r(), set = pick(palettes[s.mood ?? 'plain']), turn_ = floor(r() * 6), nudge = c => { const k = new THREE.Color(c), q = k.getHSL({}); return hsl(q.h + (r() - .5) * .03, q.s * (.85 + .3 * r()), min(.92, q.l * (.93 + .14 * r()))); }, walls = set[0].map((_, i) => i === 0 && s.wall ? s.wall : nudge(set[0][(i + turn_) % 6])), accents = set[1].map((_, i) => i === 0 && s.accent ? s.accent : nudge(set[1][(i + turn_) % 5])), wall = i => walls[((i % 6) + 6) % 6], accent = i => accents[((i % 5) + 5) % 5], neon = i => ['#ff3f9a', '#36d6ff', '#ffd23f', '#9d6bff', '#4dffb0'][((i % 5) + 5) % 5];
   const paint = (c, rough = .5) => tinted(stuff.paint(rough), c), timber = c => tinted(stuff.timber(), c), concrete = c => tinted(stuff.concrete(), c), dark = '#26282d', steel = '#8c9096';
@@ -85,9 +86,10 @@ export function scenery(SC, s) {
   }, planterAt = (g, x, z) => { box(.70, .34, .34, timber('#6d4c34'), x, .17, z, g); K.leaves(g, x, .32, z, 16, .20, .42, '#4a6a35'); };
   const cables = (z0, z1, x) => { for (let i = 0; i < 4; i++) tube(Array.from({length: 7}, (_, k) => [x + .05 * i, 5.0 + .16 * i - .35 * 4 * (k / 6) * (1 - k / 6), z0 + (z1 - z0) * k / 6]), .008, paint('#17181b', .8), G, 40); };
 
+  let sidewalk;
   const make = {
     street() {
-      const road_ = r() < .45, D = road_ ? 4.5 : 3.7, u = D - 1.70; slab(9.4, 44, road_ ? stuff.asphalt(wet) : stuff.paver(wet, r() < .5), 0, -10); for (const q of [-1, 1]) { slab(2.0, 44, stuff.paver(wet, false), q * (u + .98), -10, .10); box(.14, .16, 44, concrete('#a8a49b'), q * u, .04, -10, G); } if (road_) for (let z = 6; z > -30; z -= 2.4) plane(.10, 1.2, paint('#d9d6cc', .8), 0, .004, z);
+      const road_ = r() < .45, D = road_ ? 4.5 : 3.7, u = D - 1.70; sidewalk = u; slab(9.4, 44, road_ ? stuff.asphalt(wet) : stuff.paver(wet, r() < .5), 0, -10); for (const q of [-1, 1]) { slab(2.0, 44, stuff.paver(wet, false), q * (u + .98), -10, .10); box(.14, .16, 44, concrete('#a8a49b'), q * u, .04, -10, G); } if (road_) for (let z = 6; z > -30; z -= 2.4) plane(.10, 1.2, paint('#d9d6cc', .8), 0, .004, z);
       let i = 0; for (const q of [-1, 1]) { let z = 7.4; while (z > -27) { const w = 4.4 + 1.6 * r(); shopfront(z - w / 2, q, w - .04, i++, D); z -= w; } } for (const [x, h, z] of [[-7.5, 9, -33], [6.5, 13, -37], [-1.0, 6, -44], [13, 20, -48], [-15, 17, -46]]) box(7, h, 6, tinted(stuff.facade(1.9, 1.7), wall(floor(x) + 12), warm.map(v => v * (night ? 1.1 : .25))), x, h / 2, z, G);
       for (let z = 2.8, k = 0; z > -22; z -= 5.2, k++) { lamp((k % 2 ? 1 : -1) * (u + .25), z); if (r() < full) tree(K, (k % 2 ? -1 : 1) * (u + .55), z - 1.6, .55, 3.2); } const put = [() => bench(-u - .75, -3.4, PI / 2), () => bike(u + .55, -5.6, .35), () => vending(D - .36, 1.0, -PI / 2), () => planter(-u - .5, 1.0), () => planter(u + .5, -9.5), () => bin(-u - .3, -6.4), () => bench(u + .75, -12.2, -PI / 2), () => vending(-D + .36, -9.4, PI / 2), () => bike(-u - .5, -11.2, 2.8), () => { box(.6, .95, .05, timber('#4a3526'), -u - .1, .47, -1.3, G, [-.18, .7, 0]); mesh(new THREE.PlaneGeometry(.5, .72), board([pick(['KOPI', 'PROMO', 'ES TEH']), pick(['hari ini', 'diskon', 'segar'])], .5, .72, {ink: '#f2ead8', back: '#22302c', glow: .05}), -u - .08, .50, -1.265, G, [-.18, .7, 0]); }]; for (const f of put) if (r() < .35 + .6 * full) f();
       if (r() < .7) for (let z = 1.5; z > -16; z -= 4.6) bulbs([-D + .1, 4.1, z], [D - .1, 4.3, z - 1.4 + 2 * r()]); else { cables(6, -26, -D + .4); cables(6, -26, D - .5); } if (r() < .5) for (let i_ = 0; i_ < 11; i_++) cloth(.26, .34, accent(i_), -2.6 + i_ * .52, 4.35 - .4 * sin(PI * i_ / 10), -7.4);
@@ -142,6 +144,13 @@ export function scenery(SC, s) {
   const backdrop = () => { for (const [z, y, k, w] of [[-70, 5.2, .62, .07], [-58, 2.6, .44, .11]]) { const g = new THREE.PlaneGeometry(170, 16, 160, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { const x = p.getX(i); p.setY(i, y + 3.0 * sin(x * w + hue * 6) + 1.5 * sin(x * w * 2.7 + 2)); } mesh(g, new THREE.MeshBasicMaterial({color: new THREE.Color(...air.low.map((q, i) => q * k * [.80, 1.0, .98][i] + air.top[i] * (.75 - k) * [.8, 1.05, 1][i])), fog: false}), 0, 0, z).castShadow = false; } for (let i = 0; i < 7; i++) { const h = 2.6 + 2.6 * r(), x = -15 + i * 5 + 2 * r(); if (abs(x) < 1.6) continue; box(4.2, h, 3.4, tinted(stuff.facade(1.5, 1.4), wall(i), warm.map(v => v * (night ? 1 : .20))), x, h / 2, -33 - 6 * r(), G); } };
   if (!make[s.kind]) Object.assign(make, east({box, mesh, many, G, K, group, tube, plane, slab, stuff, tinted, paint, timber, concrete, board, word, light, bulbs, lamps, pick, r, rs, wall, accent, warm, L, night, wet, full, cloth, shelf, vending, bike, planter, bench, poster, front, cups, cables, blossoms, bin, ticks, backdrop, tree, grass, lamp}));
   make[s.kind]();
+  if (detailed) {
+    dressSet(s, {K, air, sidewalk, group, light, tube, board, paint, timber, concrete, lamps});
+    // Protect skin highlights in mixed lighting, especially under roof lamps.
+    air.expo *= night ? .78 : .91;
+    air.key[1] *= .90;
+    air.rim[1] *= .87;
+  }
   G.updateMatrixWorld(true); const shining = asked.map(l => { const at = V(l.x, l.y, l.z).applyMatrix4(l.into.matrixWorld); return {...l, at, worth: l.k / (1 + at.distanceToSquared(V(0, 1.4, inside(s) ? 0 : -1.4)) * .10)}; }).sort((a, b) => b.worth - a.worth).slice(0, 4); while (shining.length < 4) shining.push({at: V(0, 3, -8), k: 0, color: '#ffffff', reach: 1}); for (const {at, k, color, reach} of shining) { const l = new THREE.PointLight(color, .9 * k, reach, 1.8); l.position.copy(at); SC.add(l); }
 
   // What falls from the sky.

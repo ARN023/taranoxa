@@ -11,6 +11,7 @@ import {SceneLibrary} from '../src/scene/library.js';
 import {compileProject, frameKey, sourcesAt} from '../src/scene/project.js';
 import {video} from '../src/scene/spec.js';
 import {nameOf, needsOf} from '../src/realm/spec.js';
+import {araOf} from '../src/realm/roster.js';
 import {stamp, workshop} from '../src/realm/workshop.js';
 import {browserPath, canvasFlags, encode, installImage, installGraph, installRealm, sampleFrame, withCanvas} from './canvas-render.mjs';
 import {bundleCanvas} from './scene-bundle.mjs';
@@ -96,7 +97,11 @@ async function produce(plan, project, target, {frame, full = false, signal, onPr
   await withCanvas(bundle, async (page, browser, open) => {
     report.browser = browser;
     report.renderer = await rendererID(page, browser, bundle,graphs.some(s=>s.scene.graph.layers.some(l=>['3d','matte','realm'].includes(l.space)||l.relief)),size);
-    if (realm.size) report.renderer = sha256(report.renderer + stamp);
+    if (realm.size) {
+      // An edited cast model must invalidate cached frames even if the script is unchanged.
+      const models = [...wanted].filter(([, need]) => araOf(need.who)).map(([name]) => sha256(realm.get(name)));
+      report.renderer = sha256(report.renderer + stamp + models.sort().join(''));
+    }
     const cache = full ? null : new FrameCache(project,cacheMiB);
     const resources=new Map([...plan.assets].map(([hash,{bytes}])=>[hash,bytes]));
     const pages=[page];

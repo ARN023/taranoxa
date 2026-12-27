@@ -3,12 +3,13 @@
 import {AnimationMixer, LoadingManager, TextureLoader, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
+import {surface} from './weave.js';
 import {paces} from './spec.js';
 
-export async function openRaka(bytes) {
+export async function openAra(bytes) {
   const manager = new LoadingManager();
   manager.setURLModifier(url => {
-    if (!url.startsWith('blob:')) throw Error('Raka requires embedded textures');
+    if (!url.startsWith('blob:')) throw Error('Ara requires embedded textures');
     return url;
   });
   const loader = new GLTFLoader(manager);
@@ -34,8 +35,10 @@ for (const side of ['Left', 'Right']) {
   facial['noseSneer' + side] = 'nose-' + s + '-elevation';
 }
 
-export class Raka {
-  constructor({scene, animations}) {
+export class AraActor {
+  constructor({scene, animations}, model) {
+    this.height = model.eyes;
+    this.scale = model.eyes / 1.67;
     this.group = clone(scene);
     this.meta = {};
     this.parts = [];
@@ -43,6 +46,7 @@ export class Raka {
       if (o.isSkinnedMesh) {
         o.frustumCulled = false;
         this.parts.push(o);
+        o.userData.finishMaterial = surface(o.material);
       }
     });
     this.eye = this.group.getObjectByName('LeftEye');
@@ -51,7 +55,7 @@ export class Raka {
     this.clips = Object.fromEntries(animations.map(c => [c.name, this.mixer.clipAction(c).play()]));
   }
   eyes() { return this.eye.getWorldPosition(new Vector3()); }
-  show({at: [x, z, yaw], walk}, t, ground, face, blink, shades, feet) {
+  show({at: [x, z, yaw], walk}, t, ground, face, blink, shades, feet, finish) {
     // Sample absolute clip times so seeking and out-of-order exports agree.
     // One walk cycle covers 1.55 metres. The clips themselves stay in place.
     const pace = walk && paces[walk.pace], speed = pace ? pace.len / pace.time : 0;
@@ -65,11 +69,12 @@ export class Raka {
     Idle.setEffectiveWeight(1 - motion);
     Idle.time = t % Idle.getClip().duration;
     for (const clip of [Walk, Run]) {
-      const cycles = distance / (clip === Walk ? 1.55 : 2.3);
+      const cycles = distance / (this.scale * (clip === Walk ? 1.55 : 2.3));
       clip.time = (cycles - Math.floor(cycles)) * clip.getClip().duration;
     }
     this.mixer.update(0);
     for (const mesh of this.parts) {
+      mesh.userData.finishMaterial(finish);
       mesh.castShadow = shades.cast && !mesh.material.transparent;
       mesh.receiveShadow = shades.receive;
       const weights = mesh.morphTargetInfluences, index = mesh.morphTargetDictionary;
@@ -84,9 +89,9 @@ export class Raka {
     this.group.updateMatrixWorld(true);
     if (shades.contact) for (const foot of this.feet) {
       const p = foot.getWorldPosition(new Vector3()), y = ground(p.x, p.z);
-      feet.push({x: p.x, y, z: p.z, yaw, wide: .09, long: .17, k: Math.max(0, 1 - (p.y - y - .1) * 6)});
+      feet.push({x: p.x, y, z: p.z, yaw, wide: .10 * this.scale, long: .185 * this.scale, k: Math.max(0, 1 - ((p.y - y) / this.scale - .1) * 6)});
     }
     // Track the root at standing eye level, keeping the natural sway in the pose.
-    return new Vector3(x, this.group.position.y + 1.67 - .045 * motion, z);
+    return new Vector3(x, this.group.position.y + this.height - .045 * motion * this.scale, z);
   }
 }

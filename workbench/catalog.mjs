@@ -18,6 +18,7 @@ import {dependencies} from '../src/graph/schema.js';
 import {editor,change} from './editor.mjs';
 import * as Director from './directed.mjs';
 import {planProject,ratios,readClips,recast,restyle} from './timeline.mjs';
+import {roster} from '../src/realm/roster.js';
 import {castRealm} from './realm.mjs';
 import {checkLook} from '../src/realm/look.js';
 import {checkFinish,checkShades,knobs,levels,maps,smoothing} from '../src/realm/finish.js';
@@ -184,7 +185,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
       if(user)throw Error('Rekaman ini masih dipakai proyek “'+user.title+'”.');
       return takes.drop(q.id);
     }
-    if(q.op==='studioKit')return {styles:styles.map(({id,name,about,look,big,picture,theme})=>({id,name,about,look,...(big?{big}:{}),...(theme?{theme}:{}),...(picture?{picture}:{})})),outfits:outfits.map(({id,name,sex})=>({id,name,sex})),cuts:Object.keys(cuts).map(id=>({id,name:cutNames[id]})),spots:Object.keys(kinds).map(id=>({id,name:spotNames[id]})),airs:Object.keys(airNames).map(id=>({id,name:airNames[id]})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,finish:{levels:Object.keys(levels),knobs,shadows:Object.keys(maps),smoothing},personas:personas(),
+    if(q.op==='studioKit')return {roster,styles:styles.map(({id,name,about,look,big,picture,theme})=>({id,name,about,look,...(big?{big}:{}),...(theme?{theme}:{}),...(picture?{picture}:{})})),outfits:outfits.map(({id,name,sex})=>({id,name,sex})),cuts:Object.keys(cuts).map(id=>({id,name:cutNames[id]})),spots:Object.keys(kinds).map(id=>({id,name:spotNames[id]})),airs:Object.keys(airNames).map(id=>({id,name:airNames[id]})),actions,places,times,weathers,moods,shots,moves,joins,inserts,stories,formats,finish:{levels:Object.keys(levels),knobs,shadows:Object.keys(maps),smoothing},personas:personas(),
       characters:characters.map(({id,label,name,group,look:{skin,hair,top,bottom}})=>({id,label,name,group,colors:{skin,hair,top,bottom}}))};
     if(q.op==='castPreview'){
       // Small sample scenes that the page draws itself as pictures for its pickers.

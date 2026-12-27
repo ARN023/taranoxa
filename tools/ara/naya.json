@@ -1,0 +1,32 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "gender": 0,
+    "ageYears": 26,
+    "height": 0.58,
+    "african": 0.1,
+    "asian": 0.69,
+    "caucasian": 0.21,
+    "muscle": 0.33,
+    "weight": 0.47,
+    "proportions": 0.67,
+    "eyes": "darkbrown",
+    "eyebrows": "eyebrow008",
+    "hair": "long01",
+    "hairTint": "#321f1c",
+    "skin": "young_asian_female",
+    "outfit": "toigo_female_double-breasted_suit",
+    "jacket": "none",
+    "shoes": "loafers",
+    "facialHair": "none",
+    "earrings": "studs",
+    "top": "none",
+    "bottom": "none",
+    "accessories": [
+      "watch_gold"
+    ],
+    "garmentStyles": {},
+    "name": "naya"
+  }
+}

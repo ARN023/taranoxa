@@ -10,7 +10,9 @@ import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
 import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
 import {sentences} from './speech.mjs';
-import {cards, castRaka, dramatize, letterRealm, script, stageRealm} from './realm.mjs';
+import {roleOf, roster} from '../src/realm/roster.js';
+import {spotIn} from './wardrobe.mjs';
+import {cards, castAra, dramatize, letterRealm, script, stageRealm} from './realm.mjs';
 import {code, dressCast, kinds as spots, local, readScenery} from './wardrobe.mjs';
 import {direct as shoot, handle, joins, motion, moves, shots} from './shots.mjs';
 
@@ -346,6 +348,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
   const style = styleOf(styleId);
   actors = readActors(actors);
+  if (styleId === 'ara' && actors.length) actors[0].ara = roleOf(actors[0]).id;
   if (!isPlace(place)) throw Error('Pilih tempat yang tersedia.');
   if (!times.some(x => x.id === time) || !weathers.some(x => x.id === weather)) throw Error('Pilih waktu dan cuaca yang tersedia.');
   if (shot !== 'stage' && !shots.some(x => x.id === shot) || !moves.some(x => x.id === move)) throw Error('Pilih shot dan gerak kamera yang tersedia.');
@@ -413,7 +416,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   if (style.realm) {
     // People, clothes and the town are drawn by the realm. Only lettering is added here.
     const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent, theme: style.theme ?? null, scenery: style.theme ? readScenery(scenery) : null, time, weather});
-    if (styleId === 'ara') castRaka(layer, shot);
+    if (styleId === 'ara') castAra(layer, actors, shot, seconds);
     // Shadows can be part of the story: each person, or everyone in the scene, may lose or keep them.
     if (shades) { if (shades.all) layer.shades = shades.all; layer.cast.forEach((a, i) => { const own = shades.people?.[actors[i]?.name]; if (own) a.shades = own; }); }
     const nodes = [...letterRealm({theme: style.theme ?? null, part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
@@ -506,6 +509,14 @@ export function clauses({words, seconds}) {
 }
 
 export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null, series = null} = {}) {
+  if (style === 'ara') {
+    cast = readCast(cast);
+    for (const {id, name, base} of roster) {
+      if (cast.length < 6 && !cast.some(p => p.name.toLowerCase() === id) && new RegExp('\\b' + id + '\\b', 'i').test(text)) {
+        cast.push({name, base, ara: id});
+      }
+    }
+  }
   const told_ = styleOf(style).realm && !speech ? script(text, split) : null, clocks = speech && clauses(speech), parts = clocks ? clocks.map(c => c.text) : told_ ? told_.map(l => l.text) : split(text), seconds = clocks ? clocks.map(c => (c.to - c.at) / 30) : durations(parts);
   if (parts.length > room) throw Error('Lini masa maksimal 32 klip.');
   // "Hari 3" in the narration sets the counter. Without any, each sentence is a day.
@@ -517,6 +528,20 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
   const cosmicOnly = style === 'kosmik' && !cast.length && format === 'none';
   const read = cosmicOnly ? parts.map(() => ({place: 'space', time: 'malam', weather: 'clear', actors: []})) : direct(told_ ? told_.map(l => l.speaker ? l.speaker + ' berkata: ' + l.text : l.text) : parts, cast, {voiceover: !!clocks || !!styleOf(style).matte});
   const drama = styleOf(style).realm, steps = drama ? dramatize(told_ ?? parts.map(text => ({text, speaker: null})), read, readCast(cast), styleOf(style).theme) : read;
+  if (style === 'ara') {
+    const chosen = new Map(cast.filter(a => a.ara).map(a => [a.name.toLowerCase(), a.ara]));
+    const explicit = parts.some(p => spotIn(p) || /\b(kota|jalan|street|city)\b/i.test(p));
+    const when = /\b(pagi|siang|malam|sore|senja|morning|night|dusk|day)\b/i.test(text);
+    const home = roleOf(steps[0]?.actors[0]);
+    for (const step of steps) {
+      step.actors.forEach((a, i) => {
+        const id = chosen.get(a.name.toLowerCase()) ?? roleOf(a, i)?.id;
+        if (id) a.ara = id;
+      });
+      if (!explicit) step.place = home.kind;
+      if (!when) step.time = home.time;
+    }
+  }
   if (!cosmicOnly && !drama) for (const [i, step] of steps.entries()) {
     if (style === 'kosmik' && step.place === 'park') step.place = 'space';
     // Some styles have a home. It stands in wherever the text names no other place.
@@ -560,7 +585,12 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
     const {theme} = styleOf(style), entered = new Set(), own = code(parts.join(' ')) % 9000, dressed = theme ? dressCast([...readCast(cast), ...list.flatMap(s => s.actors ?? [])], theme) : null; let line = -1;
     for (const shot of list) {
       // The new places have names of their own. One story keeps one number, so a place looks the same each time.
-      if (theme) { shot.scenery = {kind: local(shot.place, theme), seed: own + Object.keys(spots).indexOf(shot.place)}; shot.place = 'plain'; shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)})); }
+      if (theme) {
+        shot.scenery = {kind: local(shot.place, theme), seed: own + Object.keys(spots).indexOf(shot.place)};
+        if (style === 'ara') Object.assign(shot.scenery, {full: .94, mood: roleOf(shot.actors[0]).mood});
+        shot.place = 'plain';
+        shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)}));
+      }
       const first = shot.sentence !== line, {speaker, label} = told_?.[shot.sentence] ?? {}; line = shot.sentence;
       // People who are talking are cut like a conversation: nothing dissolves between two lines.
       const before = list[list.indexOf(shot) - 1]; if (speaker && before && told_[before.sentence]?.speaker && JSON.stringify(before.scenery ?? before.place) === JSON.stringify(shot.scenery ?? shot.place) && before.time === shot.time) shot.via = 'cut';

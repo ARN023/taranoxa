@@ -1,0 +1,45 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "gender": 1,
+    "ageYears": 25,
+    "height": 0.52,
+    "african": 0.26,
+    "asian": 0.54,
+    "caucasian": 0.2,
+    "muscle": 0.44,
+    "weight": 0.55,
+    "proportions": 0.67,
+    "eyes": "darkbrown",
+    "eyebrows": "eyebrow008",
+    "hair": "crop_taper",
+    "hairTint": "#1a1410",
+    "skin": "young_asian_male",
+    "outfit": "none",
+    "jacket": "none",
+    "shoes": "sneakers",
+    "facialHair": "none",
+    "top": "techwear_jacket",
+    "bottom": "baggy_jeans",
+    "accessories": [],
+    "garmentStyles": {
+      "techwear_jacket": {
+        "pattern": "solid",
+        "color": "#772935",
+        "color2": "#4c1520"
+      },
+      "baggy_jeans": {
+        "pattern": "denim",
+        "color": "#23262d",
+        "color2": "#10141f"
+      },
+      "sneakers": {
+        "pattern": "workwear",
+        "color": "#d6d7cc",
+        "color2": "#382923"
+      }
+    },
+    "name": "jati"
+  }
+}

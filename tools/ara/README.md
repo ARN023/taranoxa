@@ -1,40 +1,36 @@
-# Raka
+# Ara cast
 
-The studio reads `src/realm/raka.glb` locally. It needs no generator, remote
-textures or Blender installation. The fixed outfit is skinned to the same
-skeleton as the body. The studio thumbnail is a close-up of this model.
+The studio loads rigged GLBs on demand from `src/realm/`. Each has embedded textures, a skeleton, face controls and three motion clips (Idle, Walk and Run). It works offline and needs no Blender installation. Each JPEG in `workbench/press/realm/` is a portrait from its matching rig. The roster in `src/realm/roster.js` maps the permanent asset IDs to names, costumes, eye heights and locations.
+
+| ID | Wardrobe | Default setting |
+| --- | --- | --- |
+| raka | Field jacket and vest | City street at dusk |
+| naya | Double-breasted suit and loafers | Morning café |
+| bimo | Football jersey, shorts and socks, age 12 | Park with a goal |
+| dimas | Lintas shirt, baggy denim, headphones and sunglasses | Shops at dusk |
+| jati | Maroon hoodie with lined hood, laces and pocket | Rooftop at night |
+| surya | Worn overcoat and shirt | Residential lane at dusk |
+| dita | Striped blouse and skirt | Morning railway platform |
 
 ## Sources
 
-The [Ara CLI](https://github.com/olatunde85/3d-gen) version 0.34.0 produced
-the character from [raka.json](raka.json) using the Getaway Driver preset
-with custom proportions, hair, clothing, colors and accessories. Ara credits
-CC0 MakeHuman character data and the CMU Graphics Lab Motion Capture Database.
-The motion data used in this project was obtained from
-[mocap.cs.cmu.edu](https://mocap.cs.cmu.edu/). The database was created with
-funding from NSF EIA-0196217. The clips were supplied through Ara.
+[Ara CLI](https://github.com/olatunde85/3d-gen) 0.34.0 generated the base characters from the matching JSON files here. Raka uses the Getaway Driver preset. The other six use explicit parameters. Additional clothing geometry, the Lintas print and fitting adjustments are in `wardrobe.mjs`. Ara credits CC0 MakeHuman data and the CMU Graphics Lab Motion Capture Database. The motion data used in this project was obtained from [mocap.cs.cmu.edu](https://mocap.cs.cmu.edu/) through Ara. The database was created with funding from NSF EIA-0196217. Use these clips with the character and avoid reselling motion capture data separately.
 
-## Rebuilding the model
+## Build or customize a character
 
-Copy `raka.json` and `pack.mjs` to an empty working folder. In that folder run
+Copy the JSON recipe, `wardrobe.mjs` and `pack.mjs` to a separate working directory. The following example builds Dimas.
 
 ```sh
 npm init -y
-npm install --ignore-scripts ara3d@0.34.0 @gltf-transform/core@4.5.1 @gltf-transform/extensions@4.5.1 @gltf-transform/functions@4.5.1
-npx ara3d export --params raka.json --animations walk,idle,run --formats glb --out actor --detail high
-node pack.mjs actor/Raka.glb raka.glb
+npm install --ignore-scripts ara3d@0.34.0 @gltf-transform/core@4.5.1 @gltf-transform/extensions@4.5.1 @gltf-transform/functions@4.5.1 three@0.187.0 sharp@0.35.6
+npx ara3d export --params dimas.json --animations walk,idle,run --formats glb --out actor --detail high
+node pack.mjs actor/dimas.glb dimas.glb
 ```
 
-The generator fetches its character data on first use. The packer compacts
-the vertex buffers, separates clothing from facial morphs, keeps 20 facial
-controls for the studio and softens fabric normals. Inspect the new GLB
-before replacing the bundled model. Run `npm test` and `npm run test:realm`
-from the project root. A change in scale or stride may require adjusting
-the camera and the distances in `src/realm/raka.js`.
+Use the name in the recipe for the raw file, including the capital R in `actor/Raka.glb`. The first export downloads the generator's data. The packer separates facial morphs from clothing, keeps 20 controls, compacts the vertex buffers and attaches the extra garments in bind space. The custom fit and lettering depend on the source mesh and the build machine's fonts. Check the fit again after changing body proportions.
 
-## Bundled SHA-256 hashes
+To add a new character, give it a unique lowercase ID, add the packed GLB, portrait and recipe, then register its entry in the roster. Use the bind pose eye height in metres. Check the close shot, walking and running in the editor and use `npm test` and `npm run test:realm` for regression testing. Imported files continue to use the normal model validator.
 
-| File | SHA-256 |
-| --- | --- |
-| `src/realm/raka.glb` | `e1b693c75385bbb98fac9a1cf52e0172a57ba8dfe99a573d3222ddaefed3499b` |
-| `workbench/press/realm/raka.jpg` | `d5ad323a32f2542437105d90f8207b0dece42edc7fcd9f9298fae9daa3270f54` |
+## Integrity
+
+[SHA256SUMS](SHA256SUMS) lists the bundled models and portraits relative to the project root.

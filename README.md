@@ -35,7 +35,7 @@ These features are on `main` and are newer than the last tagged release. The [ch
 
 ![Six built-in stories: a galaxy, a toy classroom without gravity, a cat in the rain, a water bear in moss, a runner drawn as a comic, and a paper cut-out living room](docs/studio-styles.jpg)
 
-- **26 styles** range from painted science documentary to stickman, comic, clay, pixel art and a block town. Five use 3D actors, including [Ara · Raka](docs/studio.md#ara--raka), a small town of cherry trees with large-eyed animated people, a modern city, a neon night and a misty fantasy town. Switch the whole story to another style at any time.
+- **26 styles** range from painted science documentary to stickman, comic, clay, pixel art and a block town. Five use 3D actors, including [Ara with seven reusable characters](docs/studio.md#ara-characters), a small town of cherry trees with large-eyed animated people, a modern city, a neon night and a misty fantasy town. Switch the whole story to another style at any time.
 - **51 characters, 22 places and 62 story templates**, plus characters you save yourself. Twelve feelings change faces, movement, light and music.
 - **32 transitions**, chosen to fit the story. Most keep the picture still, and camera moves are used sparingly.
 - **Sound made on your computer**: a score, the air of each place and effects in time with the picture.

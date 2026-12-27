@@ -1,4 +1,5 @@
-// Build Raka.glb from a high-detail Ara walk,idle,run export.
+// Build a skinned character from a high-detail Ara walk,idle,run export.
+import {tailor} from './wardrobe.mjs';
 import {NodeIO} from '@gltf-transform/core';
 import {KHRMeshQuantization} from '@gltf-transform/extensions';
 import {compactPrimitive, dedup, prune, quantize, sparse} from '@gltf-transform/functions';
@@ -28,5 +29,6 @@ root.listScenes()[0].addChild(doc.createNode('Gear').setMesh(body).setSkin(node.
 for (const mat of root.listMaterials()) {
   if (/Techwear|Tactical/.test(mat.getName())) mat.setNormalScale(.16);
 }
+await tailor(doc, body, node.getName().toLowerCase());
 await doc.transform(prune(), dedup(), quantize({pattern: /^(NORMAL|TEXCOORD_0|WEIGHTS_0)$/}), sparse({ratio: .2}));
 await io.write(process.argv[3], doc);

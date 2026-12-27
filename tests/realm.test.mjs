@@ -77,6 +77,44 @@ test('Ara uses a single offline rig for portraits and moving full shots', async 
   assert.ok([...gltf.buffers, ...gltf.images].every(item => !item.uri));
 });
 
+test('Ara offers named, reusable offline actors with consistent wardrobe and location choices', async () => {
+  const {roster} = await import('../src/realm/roster.js');
+  const {finishOf} = await import('../src/realm/finish.js');
+  const ids = new Set();
+  for (const model of roster) {
+    assert.ok(!ids.has(model.id));
+    ids.add(model.id);
+    const plan = storyboard(model.name + ' berjalan.', {style: 'ara'});
+    for (const {scene} of plan.scenes) {
+      const layer = layerOf(scene);
+      assert.equal(layer.cast[0].who, model.id);
+      assert.equal(layer.place.kind, model.kind);
+      assert.deepEqual(needsOf(scene), [{kind: 'body', who: model.id}]);
+      assert.equal(finishOf(layer).aa, 'fine');
+      assert.equal(finishOf({...layer, draft: true}).aa, 'fast');
+      assert.equal(finishOf({...layer, finish: {aa: 'off'}}).samples, 0);
+    }
+    const bytes = await workshop(tmpdir()).get(checkNeed({kind: 'body', who: model.id}));
+    const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    assert.deepEqual(gltf.animations.map(a => a.name).sort(), ['Idle', 'Run', 'Walk']);
+    assert.ok([...gltf.buffers, ...gltf.images].every(item => !item.uri));
+    for (const joint of ['LeftEye', 'LeftFoot', 'RightFoot']) assert.ok(gltf.nodes.some(n => n.name === joint));
+    assert.equal(gltf.meshes[0].extras.targetNames.length, 20);
+    if (model.id === 'jati') assert.ok(gltf.materials.some(m => m.name === 'Fleece'));
+    if (model.id === 'dimas') assert.ok(gltf.textures.length && gltf.materials.some(m => m.name === 'Oversized tee'));
+    assert.ok((await readFile(new URL('../workbench/press/realm/' + model.id + '.jpg', import.meta.url))).length > 1000);
+  }
+  const duo = storyboard('Dimas dan Jati berjalan di taman pagi hari.', {style: 'ara'}).scenes[0].scene;
+  assert.deepEqual(layerOf(duo).cast.map(a => a.who), ['dimas', 'jati']);
+  assert.equal(layerOf(duo).place.kind, 'park');
+  assert.equal(layerOf(duo).place.hour, 'morning');
+  const actors = ['naya', 'bimo', 'surya'].map((ara, i) => ({base: 'man', name: 'A' + i, ara, action: 'idle'}));
+  const trio = compose('Tiga orang.', {actors, style: 'ara', shot: 'full'}).scene;
+  assert.deepEqual(layerOf(trio).cast.map(a => a.who), actors.map(a => a.ara));
+  assert.throws(() => compose('A', {actors: [{...actors[0], ara: '../missing'}], style: 'ara'}));
+  assert.throws(() => checkNeed({kind: 'body', who: '../naya'}));
+});
+
 test('a play is read line by line, with speakers and notices', () => {
   const lines = script(play_, split);
   assert.deepEqual(lines.slice(1, 4).map(l => [l.speaker, l.text, l.label]), [['Ibu', 'Beli telur di warung!', null], ['Ibu', 'Setengah kilo.', 'MISI BARU | Beli Telur | Kesabaran +1'], [null, 'Ia tiba di gerbang kota.', null]]);

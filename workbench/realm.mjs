@@ -1,6 +1,8 @@
 // Negeri Kabut: the same reading of a story, played by people in a misty fantasy town. The
 // studio decides who is here, what they feel and how close the camera is. This file turns
 // that into marks on the ground, gestures, looks and lens numbers for the realm layer.
+import {roleOf} from '../src/realm/roster.js';
+import {stageOf} from '../src/realm/setting.js';
 import {moods, paces} from '../src/realm/spec.js';
 import {direct, persona} from './cast.mjs';
 import {phrasesOf} from './plates.mjs';
@@ -46,7 +48,7 @@ const aloud = ['point', 'scold', 'wave', 'cheer', 'think', 'love', 'hug', 'sad',
 const leaving = /\b(pulang|keluar|berjalan|jalan kaki|berlari|bergegas|pergi ke|walk\w*|leaves?|heads? home)\b/i;
 export function dramatize(lines, steps, cast, theme = null) {
   const named = new Map(), meet = name => { const key = name.toLowerCase(); if (!named.has(key)) { const own = cast.find(p => p.name.toLowerCase() === key || p.name.toLowerCase().split(' ').includes(key)), seen = own ?? direct([name + ' berkata: halo'], [])[0].actors[0]; named.set(key, {...(seen ? {base: seen.base, ...(seen.colors ? {colors: seen.colors} : {})} : persona(theme ? guess(name) : 'traveler')), name: name[0].toUpperCase() + name.slice(1)}); } return named.get(key); };
-  const speakers = lines.map(l => l.speaker && meet(l.speaker)), clear = lines.map((l, i) => { if (l.speaker) return []; const found = direct([l.text], [])[0].actors, here = theme ? cast.filter(p => new RegExp('(^|[^\\p{L}])' + p.name.replace(/[^\p{L} ]/gu, '.') + '(?!\\p{L})', 'iu').test(l.text)) : [], own = theme ? [...here.map(p => meet(p.name)), ...namesIn(l.text).filter(n => !cast.some(p => p.name.toLowerCase() === n.toLowerCase()) && !found.some(a => a.name === n)).map(meet)] : []; return own.length ? [...found.filter(a => !own.some(o => o.name === a.name) && new RegExp('\\b' + a.name + '\\b', 'i').test(l.text)), ...own].sort((x, y) => l.text.toLowerCase().indexOf(x.name.toLowerCase()) - l.text.toLowerCase().indexOf(y.name.toLowerCase())).slice(0, 2).map((a, k) => ({...a, action: k ? 'idle' : steps[i].actors[0]?.action ?? 'idle', mood: steps[i].actors[0]?.mood ?? 'calm', own: true})) : found; }), told = clear.flat()[0], rename = a => { const known = [...named.values()].find(p => p.base === a.base); return known ? {...a, name: known.name} : a; };
+  const speakers = lines.map(l => l.speaker && meet(l.speaker)), clear = lines.map((l, i) => { if (l.speaker) return []; const found = direct([l.text], [])[0].actors, here = theme ? cast.filter(p => new RegExp('(^|[^\\p{L}])' + p.name.replace(/[^\p{L} ]/gu, '.') + '(?!\\p{L})', 'iu').test(l.text)) : [], own = theme ? [...here.map(p => meet(p.name)), ...namesIn(l.text).filter(n => !cast.some(p => p.name.toLowerCase() === n.toLowerCase()) && !found.some(a => a.name === n)).map(meet)] : []; return own.length ? [...found.filter(a => !own.some(o => o.name === a.name) && new RegExp('\\b' + a.name + '\\b', 'i').test(l.text)), ...own].sort((x, y) => l.text.toLowerCase().indexOf(x.name.toLowerCase()) - l.text.toLowerCase().indexOf(y.name.toLowerCase())).slice(0, 2).map((a, k) => ({...a, action: k ? 'idle' : steps[i].actors[0]?.action ?? 'idle', mood: steps[i].actors[0]?.mood ?? 'calm', own: true})) : found; }), told = clear.flat()[0], rename = a => { const known = named.get(a.name?.toLowerCase()) ?? [...named.values()].find(p => p.base === a.base); return known ? {...a, name: known.name} : a; };
   const lead = rename(cast[0] ?? speakers.find(p => p?.base === 'traveler') ?? (told && {base: told.base, name: told.name}) ?? persona(theme ? 'boy' : 'traveler'));
   let place = null, spoke = null, met = null, air = null;
   return steps.map((step, i) => {
@@ -55,7 +57,7 @@ export function dramatize(lines, steps, cast, theme = null) {
     const {speaker, text} = lines[i], mine = step.actors[0];
     if (speaker) {
       const who = speakers[i], was = place; place = theme ? place ?? spotIn(text) ?? spotOf(step.place === 'park' ? 'city' : step.place) : homes[who.base] ?? place ?? 'house'; if (place !== was) spoke = null;
-      const other = spoke && spoke.base !== who.base ? spoke : who.base === lead.base ? null : lead; spoke = who; if (who.base !== lead.base) met = who;
+      const other = spoke && spoke.name !== who.name ? spoke : who.name === lead.name ? null : lead; spoke = who; if (who.name !== lead.name) met = who;
       return {...step, place, actors: [{...who, action: aloud.includes(mine?.action) ? mine.action : 'talk', mood: mine?.mood ?? 'calm'}, ...(other ? [{base: other.base, name: other.name, ...(other.colors ? {colors: other.colors} : {}), action: 'idle', mood: 'calm'}] : [])]};
     }
     spoke = null; const wanted = theme ? spotIn(text) ?? (step.place === 'park' ? place ?? 'street' : spotOf(step.place)) : placeFor(text, step.place), before = i ? steps[i - 1].place : null; place = theme ? leaving.test(text) && !spotIn(text) && ['cafe', 'room', 'school', 'rooftop'].includes(place) ? 'street' : !spotIn(text) && step.place === before && place ? place : wanted : i && step.place === before && wanted === step.place && place ? place : wanted === 'park' ? 'forest' : wanted;
@@ -114,14 +116,46 @@ function perform({who, action, mood}, {from, to, speaking, seed, eggs, prize, te
 }
 const things = /\b(telur|keranjang|belanja\w*|roti|buah|apel|jeruk)\b/i, prized = /\b(akhirnya|harta|langka|berharga|berhasil|didapat|dapat)\b/i;
 
-// The lead wears a fixed Ara costume. Other roles still use the city's wardrobe.
-export function castRaka(layer, shot) {
-  const {at, walk, mood, seed} = layer.cast[0];
-  layer.cast[0] = {who: 'raka', at, ...(walk ? {walk} : {}), mood, seed};
-  if (layer.cast.length > 1) return;
-  // Follow the root so a full stride fits on screen even in landscape projects.
-  if (shot === 'full' || shot === 'stage') {
-    layer.camera = [{t: 0, of: 0, eye: [0, -.50, 3.85], look: [0, walk ? -.73 : -.77, 0], fov: 32, soft: .36, focus: 0}];
+// Ara can share a shot with a city extra. Place the camera relative to the
+// actual rig height, including the shorter stride and eye line of a child.
+export function castAra(layer, actors, shot, seconds) {
+  if (actors.length > 2 && layer.cast.length === 2) {
+    layer.cast.push({person: lookFor(actors[2], 'kota'), at: [0, 0, 0], mood: [[-3, actors[2].mood]], seed: 7});
+  }
+  const cast = layer.cast, lead = roleOf(actors[0]), scale = lead.eyes / 1.67;
+  for (const [i, a] of cast.entries()) {
+    const role = roleOf(actors[i], i);
+    if (!role) continue;
+    const {at, walk, mood, seed} = a;
+    cast[i] = {who: role.id, at, ...(walk ? {walk} : {}), mood, seed};
+  }
+  const {at, walk} = cast[0], full = ['stage', 'full', 'wide'].includes(shot);
+  if (cast.length > 1) {
+    if (cast.length === 3 || full) {
+      const [x, z] = stageOf(layer.place).middle;
+      cast.forEach((a, i) => {
+        const side = i - (cast.length - 1) / 2;
+        a.at = [x + side * .78, z, -side * .34];
+      });
+      if (walk) {
+        cast[0].at[2] = 0;
+        Object.assign(walk, {from: -1.45, to: 0, t: 0});
+      }
+      const depth = cast.length === 3 ? 5.9 : 4.45;
+      layer.camera = [{t: 0, eye: [x, 1.29, z + depth], look: [x, .9, z], fov: 34, soft: .26}];
+      layer.light = {reach: 2.2};
+    }
+    return;
+  }
+  if (walk && walk.to === undefined && shot !== 'back') {
+    const pace = paces[walk.pace], span = seconds * pace.len / pace.time;
+    // Keep the path inside the pavement. Avoid crossing the buildings on a long take.
+    at[2] = Math.sign(at[2]) * Math.min(Math.abs(at[2]), .72, 2.7 / span);
+    walk.from = Math.max(-39, (-.52 * seconds + (walk.t ?? 0)) * pace.len / pace.time);
+  }
+  if (full) {
+    const back = (shot === 'wide' ? 4.85 : 3.85) * scale;
+    layer.camera = [{t: 0, of: 0, eye: [0, -.50 * scale, back], look: [0, (walk ? -.73 : -.77) * scale, 0], fov: 32, soft: .4, focus: 0}];
   } else if (shot === 'close' || shot === 'eyes') {
     const tight = shot === 'eyes', turn = at[2] + .22;
     layer.camera = [{t: 0, of: 0, eye: [1.7 * Math.sin(turn), 0, 1.7 * Math.cos(turn)], look: [0, tight ? -.015 : -.105, 0], fov: tight ? 12 : 22, soft: .85, focus: 0}];

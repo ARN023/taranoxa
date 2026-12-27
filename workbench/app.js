@@ -142,6 +142,29 @@ async function goHome() {
   await loadFaces(S.style, S.cast);
   drawHome();
 }
+const araFace = id => '<img alt="" src="/press/realm/' + esc(id) + '.jpg">';
+function araGallery() {
+  const cards = S.kit.roster.map(p => {
+    const active = S.cast.some(a => a.ara === p.id);
+    return '<button type="button" data-act="pickAra" data-arg="' + p.id + '" class="card' + (active ? ' on' : '') +
+      '" aria-pressed="' + active + '" title="' + esc(p.outfit) + '">' + araFace(p.id) +
+      '<b>' + esc(p.name) + '</b><small>' + esc(p.outfit) + '</small></button>';
+  });
+  return '<section class="ara-library"><b>Koleksi Ara</b> <span class="muted">Pilih pemeran atau sebut namanya dalam cerita.</span>' +
+    '<div class="ara-grid">' + cards.join('') + '</div></section>';
+}
+
+function modelPicker(a, i) {
+  const role = S.kit.roster.find(p => p.id === (a.ara ?? a.name.toLowerCase())) ?? (!i && S.kit.roster[0]);
+  const list = S.kit.roster.map(p => '<option value="' + p.id + '"' + (role === p ? ' selected' : '') + '>' + esc(p.name + ' · ' + p.outfit) + '</option>');
+  const location = S.kit.spots.find(p => p.id === role?.kind)?.name;
+  return '<div class="ara-model">' + (role ? araFace(role.id) : '') + '<label class="field"><span>Model Ara</span>' +
+    '<select data-stage="ara:' + i + '" aria-label="Model Ara ' + (i + 1) + '">' +
+    (i && !S.kit.roster.some(p => p.id === a.name.toLowerCase()) ? '<option value=""' + (!role ? ' selected' : '') + '>Pemain kota</option>' : '') + list.join('') + '</select></label>' +
+    (!i && location ? '<button class="quiet" data-act="araSet" data-arg="' + role.id + '">Pakai latar ' + esc(location) + '</button>' : '') +
+    '</div>' + (role ? '' : dressForm(a));
+}
+
 function drawHome() {
   const projects = S.home.projects.slice(0, 12), strip = $('#styles')?.scrollLeft ?? 0, top = $('.home')?.scrollTop ?? 0;
   if ($('#idea')) S.idea = $('#idea').value;
@@ -150,7 +173,7 @@ function drawHome() {
     (S.health.ffmpeg && S.health.ffprobe && S.health.browser ? '' : '<p class="banner">Ekspor MP4 butuh Chrome atau Edge serta FFmpeg (dengan libx264) dan FFprobe. Lengkapi dulu, lalu jalankan ulang TARANOXA.</p>') +
     '<div class="ask"><textarea id="idea" maxlength="1500" aria-label="Narasi" placeholder="Contoh: Sore itu Budi berjalan pulang sendirian. Tiba-tiba hujan turun. Budi melihat seekor kucing kedinginan.">' + esc(S.idea) + '</textarea>' +
     '<div class="strip" id="styles" role="group" aria-label="Gaya">' + styleCards(S.style, 'pickStyle') + '</div>' +
-    (S.style === 'sinema' ? seriesForm() : '') + '<div class="row people" aria-label="Pemeran">' + S.cast.map((p, i) => '<span class="person">' + (S.style === 'ara' && i === 0 ? '<img alt="Raka" src="/press/realm/raka.jpg">' : faceOf(S.style, p)) + '<b>' + esc(named(p).name) + '</b><button class="quiet" data-act="dropCast" data-arg="' + i + '" aria-label="Hapus ' + esc(named(p).name) + '">✕</button></span>').join('') +
+    (S.style === 'ara' ? araGallery() : '') + (S.style === 'sinema' ? seriesForm() : '') + '<div class="row people" aria-label="Pemeran">' + S.cast.map((p, i) => '<span class="person">' + (S.style === 'ara' && p.ara ? araFace(p.ara) : faceOf(S.style, p)) + '<b>' + esc(named(p).name) + '</b><button class="quiet" data-act="dropCast" data-arg="' + i + '" aria-label="Hapus ' + esc(named(p).name) + '">✕</button></span>').join('') +
     (S.cast.length < 6 ? '<button data-act="castDialog">+ Tambah pemeran</button>' : '') + (S.cast.length ? '' : '<span class="muted">Opsional. Sebut namanya di cerita, lalu tokohnya muncul dan beraksi.</span>') + '</div>' +
     '<div class="row"><div class="seg" role="group" aria-label="Rasio">' + ['9:16', '1:1', '16:9'].map(r => '<button data-act="pickRatio" data-arg="' + r + '" class="' + (r === S.ratio ? 'on' : '') + '">' + r + '</button>').join('') + '</div>' +
     '<div class="chips" role="group" aria-label="Nuansa">' + looks.map(l => '<button data-act="pickLook" data-arg="' + l + '" class="' + (l === S.look ? 'on' : '') + '">' + l + '</button>').join('') + '</div>' +
@@ -388,7 +411,7 @@ function stageForm(made) {
   S.people = [...known.values()];
   const options = (list, value) => list.map(x => '<option value="' + esc(x.id) + '"' + (x.id === value ? ' selected' : '') + '>' + esc(x.label ?? x.name) + '</option>').join('');
   return made.actors.map((a, i) => '<div class="actor"><select data-stage="who:' + i + '" aria-label="Tokoh ' + (i + 1) + '">' + S.people.map((p, n) => '<option value="' + n + '"' + (p.name === a.name ? ' selected' : '') + '>' + esc(p.name + ' · ' + S.kit.characters.find(c => c.id === p.base).label) + '</option>').join('') + '</select>' +
-      '<select data-stage="action:' + i + '" aria-label="Aksi ' + esc(a.name) + '">' + options(S.kit.actions, a.action) + '</select><select class="mood" data-stage="mood:' + i + '" aria-label="Perasaan ' + esc(a.name) + '">' + options(S.kit.moods, a.mood) + '</select><button class="quiet" data-act="dropActor" data-arg="' + i + '" aria-label="Keluarkan ' + esc(a.name) + '">✕</button>' + (made.style === 'ara' && i === 0 ? '<small>Raka · kostum tetap</small>' : themed ? dressForm(a) : '') + '</div>').join('') +
+      '<select data-stage="action:' + i + '" aria-label="Aksi ' + esc(a.name) + '">' + options(S.kit.actions, a.action) + '</select><select class="mood" data-stage="mood:' + i + '" aria-label="Perasaan ' + esc(a.name) + '">' + options(S.kit.moods, a.mood) + '</select><button class="quiet" data-act="dropActor" data-arg="' + i + '" aria-label="Keluarkan ' + esc(a.name) + '">✕</button>' + (made.style === 'ara' ? modelPicker(a, i) : themed ? dressForm(a) : '') + '</div>').join('') +
     (made.actors.length < 3 ? '<button data-act="addActor">+ Tokoh</button>' : '') +
     (themed ? '<div class="pair" style="margin-top:12px"><label class="field"><span>Tempat</span><select data-stage="spot">' + options(S.kit.spots, made.scenery?.kind) + '</select></label><label class="field"><span>Warna suasana</span><select data-stage="air">' + options(S.kit.airs, made.scenery?.mood ?? ({neon: 'neon', imut: 'blossom'}[themed] ?? 'plain')) + '</select></label></div><button data-act="redecorate">Acak bangunan dan warna</button>' :
     '<label class="field" style="margin-top:12px"><span>Tempat</span><select data-stage="place">' + options(S.kit.places, made.place) + '</select></label>') +
@@ -404,12 +427,14 @@ const knobTexts = [['Wajah dan mata', true, [['face', 'Bayangan wajah'], ['skin'
 const knobValue = (k, v) => k === 'exposure' ? (v > 0 ? '+' : '') + Number(v).toFixed(1) : Math.round(v * 100) + '%';
 function finishForm(clip) {
   const people = S.data.clips.filter(c => c.item.stored.graph?.layers.some(l => l.space === 'realm')), F = S.data.finish ?? {}, level = F.level ?? 'high';
-  if (!people.length) return '<p class="muted">Mutu 3D berlaku untuk gaya dengan pemain manusia: Kota Sakura, Kota Kita, Malam Neon, dan Negeri Kabut.</p>';
+  if (!people.length) return '<p class="muted">Mutu 3D berlaku untuk gaya dengan pemain manusia: Ara, Kota Sakura, Kota Kita, Malam Neon, dan Negeri Kabut.</p>';
+  const ara = clip.made?.style === 'ara';
   const drawn = people.some(c => c.item.stored.graph.layers.some(l => l.drawn)), {knobs} = S.kit.finish, pick = (key, name, list, value) => '<label class="field"><span>' + name + '</span><select data-finish="' + key + '">' + list.map(([id, text]) => '<option value="' + id + '"' + (String(id) === String(value) ? ' selected' : '') + '>' + text + '</option>').join('') + '</select></label>';
-  const slider = ([k, name]) => '<label class="slider wide"><span>' + name + '</span><input type="range" min="' + knobs[k][0] + '" max="' + knobs[k][1] + '" step=".05" data-finish="' + k + '" value="' + (F[k] ?? knobs[k][2]) + '"><span class="num">' + knobValue(k, F[k] ?? knobs[k][2]) + '</span></label>';
+  const slider = ([k, name]) => '<label class="slider wide"><span>' + name + '</span><input type="range" min="' + knobs[k][0] + '" max="' + knobs[k][1] + '" step=".05" data-finish="' + k + '" value="' + (F[k] ?? (ara && k === 'contact' ? 1.25 : knobs[k][2])) + '"><span class="num">' + knobValue(k, F[k] ?? (ara && k === 'contact' ? 1.25 : knobs[k][2])) + '</span></label>';
   return '<h3>Tingkat</h3><div class="levels" role="group" aria-label="Tingkat mutu">' + S.kit.finish.levels.map(id => '<button data-act="finishLevel" data-arg="' + id + '" class="' + (id === level ? 'on' : '') + '" aria-pressed="' + (id === level) + '"><b>' + levelTexts[id][0] + '</b><small>' + levelTexts[id][1] + '</small></button>').join('') + '</div>' +
     '<p class="muted">Berlaku untuk seluruh video dan tersimpan di proyek. Pratinjau Ringan memakai paling tinggi tingkat Sedang, ekspor memakai tingkat yang dipilih.</p>' +
-    knobTexts.filter(([, only]) => drawn || !only).map(([title, , list]) => '<h3>' + title + '</h3>' + list.filter(([, , only]) => drawn || !only).map(slider).join('') +
+    (ara ? '<p class="muted">Ara memakai tekstur kain berfilter anisotropik. Tingkat Tinggi ke atas menggabungkan MSAA dan penghalusan tepi saat ekspor.</p>' : '') +
+    knobTexts.filter(([title, only]) => drawn || !only || (ara && title === 'Wajah dan mata')).map(([title, , list]) => '<h3>' + title + '</h3>' + list.filter(([key, , only]) => ara ? !['face', 'sway', 'cloth'].includes(key) : drawn || !only).map(slider).join('') +
       (title === 'Bayangan' ? '<div style="margin-top:10px">' + pick('shadow', 'Ketajaman bayangan', [['', 'Ikut tingkat'], ['low', 'Rendah'], ['medium', 'Sedang'], ['high', 'Tinggi']], F.shadow ?? '') + '</div>' : '') +
       (title === 'Kamera' ? '<div class="pair" style="margin-top:10px">' + pick('aa', 'Tepi halus', [['', 'Ikut tingkat'], ['off', 'Mati'], ['fast', 'Cepat'], ['fine', 'Halus']], F.aa ?? '') + pick('scale', 'Resolusi gambar', [['', 'Ikut tingkat'], [.5, '50%'], [.75, '75%'], [1, '100%'], [1.25, '125%'], [1.6, '160%'], [2, '200%']], F.scale ?? '') + '</div>' : '')).join('') +
     '<button class="quiet" data-act="finishReset" style="margin-top:10px"' + (S.data.finish ? '' : ' disabled') + '>Kembali ke bawaan</button>' + shadeForm(clip);
@@ -614,7 +639,7 @@ const narrate = (text, more = {}) => mutate(() => call('narrate', {text, ratio: 
 async function create(text) {
   await run(async () => {
     notify('Menyusun adegan…');
-    const {id} = await call('narrate', {text, ratio: S.ratio, look: S.look, style: S.style, format: S.format, series: chosenSeries(S.style), cast: S.cast.map(({base, name, colors}) => ({base, name, colors}))});
+    const {id} = await call('narrate', {text, ratio: S.ratio, look: S.look, style: S.style, format: S.format, series: chosenSeries(S.style), cast: S.cast.map(({base, name, colors, ara}) => ({base, name, colors, ara}))});
     S.idea = ''; S.cast = []; S.format = 'none'; S.selected = 0;
     await openProject(id);
     notify('Storyboard siap. Semua bisa diubah.');
@@ -776,6 +801,20 @@ const actions = {
     await drawCasting(); notify(saved.name + ' tersimpan. Bisa dipakai di semua proyek.');
   }),
   deletePersona: () => run(async () => { await call('deletePersona', {id: S.casting.id}); S.kit.personas = S.kit.personas.filter(p => p.id !== S.casting.id); await castDialog(); }),
+  pickAra: id => {
+    const {name, base} = S.kit.roster.find(p => p.id === id), index = S.cast.findIndex(a => a.ara === id);
+    if (index >= 0) S.cast.splice(index, 1);
+    else {
+      if (S.cast.length >= 6) return notify('Pilih maksimal enam pemeran untuk satu cerita.');
+      if (S.cast.some(p => named(p).name.toLowerCase() === id)) return notify(name + ' sudah ada di daftar pemeran.');
+      S.cast.push({base, name, ara: id});
+    }
+    drawHome();
+  },
+  araSet: id => {
+    const {kind, time, mood} = S.kit.roster.find(p => p.id === id);
+    restage({time, scenery: {kind, mood, full: .94, seed: S.data.clips[S.selected].made.scenery?.seed ?? 1}});
+  },
   dropCast: i => { S.cast.splice(Number(i), 1); drawHome(); },
   addActor: () => { const {actors} = S.data.clips[S.selected].made, next = S.people.find(p => !actors.some(a => a.name === p.name)); restage({actors: [...actors, {...next, action: 'idle'}]}); },
   dropActor: i => restage({actors: S.data.clips[S.selected].made.actors.filter((_, n) => n !== Number(i))}),
@@ -859,6 +898,7 @@ document.addEventListener('change', event => {
   else if (t.dataset.stage) {
     const [key, i] = t.dataset.stage.split(':'), {actors} = S.data.clips[S.selected].made;
     if (key === 'who') restage({actors: actors.map((a, n) => n === Number(i) ? {...S.people[t.value], action: a.action, mood: a.mood} : a)});
+    else if (key === 'ara') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, ara: t.value || undefined} : a)});
     else if (key === 'mood') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, mood: t.value, prior: undefined} : a)});
     else if (key === 'action') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, action: t.value, mood: undefined, prior: undefined} : a)});
     else if (key === 'label') restage({label: t.value.trim() || null});
