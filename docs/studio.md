@@ -30,7 +30,7 @@ A cosmic film without people and a recorded narrator in a drawn style are told i
 
 ## Styles
 
-Twenty-five styles draw the same story: Kota Sakura (3D anime people), Kota Kita, Malam Neon and Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
+Twenty-six styles draw the same story. Choose from Kota Sakura (3D anime people), Ara · Karakter 3D, Kota Kita, Malam Neon and Negeri Kabut (human actors), Sinematik 2.5D, Kosmik, Kartun, Stickman, Balok (3D blocks), Di kota ini (a block town), Piksel, Konsol hijau, Guntingan kertas, Komik, Manga, Neon, Papan tulis, Siluet wayang, Tanah liat (3D clay), Kartun 3D, Rontgen 3D, Stickman polos, Kamera CCTV, Kaset 80-an and Horor. The four looks change the light and season. **Tokoh → Gaya semua adegan** restyles the whole timeline. The **Tokoh** tab restyles one scene.
 
 All shapes are drawn for this project from graph primitives. Balok and Di kota ini are original block designs. They are not affiliated with Roblox, Minecraft or any other game.
 
@@ -106,6 +106,14 @@ In the styles with human actors the camera mostly stands still and the people mo
 - **Feelings come from the words.** *?!*, *hilang*, *menangis*, *hahaha*, *takut*, *malu*, *aku suka kamu* and similar words change the face, the posture, the breathing and the hands. A feeling chosen under **Tokoh** is used when the words say nothing special.
 - **Whoever listens reacts.** They look at the speaker, nod, worry or laugh along. *Tenang* or *jangan sedih* puts a hand on the other's shoulder.
 - **Things.** Rain gives people an umbrella, and two share one. A phone, letter, book, cup, tray, bag or rice ball that a line mentions appears in a hand.
+
+### Ara characters
+
+Choose **Ara · Karakter 3D**, then pick actors from **Koleksi Ara** or mention them in the story. Try `Dimas dan Jati berjalan di taman.` The first actor suggests a location and time when the story leaves them open. Explicit locations and time of day take priority.
+
+Use **Tokoh → Model Ara** to change one role in a clip while keeping the script name. **Pakai latar** applies the selected lead's setting. Each outfit is attached to its model. The actors idle, walk, run, blink and respond to mood and speech cues. Actions without a matching clip use a standing performance. Handheld props are not attached to these rigs.
+
+Use **Mutu → Kamera → Tepi halus** to compare edge smoothing. High and higher use four MSAA samples plus a final edge pass by default for Ara. The light preview caps quality at Medium. Foot contact, ambient occlusion and shadow map resolution have separate controls. See the [asset list and build instructions](../tools/ara/README.md).
 
 ### Kota Kita and Malam Neon
 

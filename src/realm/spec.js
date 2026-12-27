@@ -1,12 +1,13 @@
 // The realm: a fantasy town with human actors, drawn by its own renderer. A scene names a
 // place, who stands where, what each hand and eye does and where the camera is. It never
 // carries code, shapes or file names.
+import {araOf, roster} from './roster.js';
 import {beatNames, faces as moods} from './feel.js';
 import {checkLook, resolve} from './look.js';
 import {checkSetting, inside} from './setting.js';
 import {checkFinish, checkShades} from './finish.js';
 export const places = {forest: 'A misty forest road with a ruined gate', home: 'A bamboo house with a porch', gate: 'The town gate, seen from outside', market: 'A street of houses and food stalls', shop: 'The inside of a small shop', photo: 'A plain room for portraits'};
-export const actors = {hero: 'A hooded traveler with a beard', mother: 'A mother in batik and a headscarf', seller: 'A shopkeeper with an apron', guard: 'A gate guard with a helmet', elder: 'An old man with a long beard', farmer: 'A young farmer in a straw hat', woman: 'A young woman in a headscarf'};
+export const actors = {...Object.fromEntries(roster.map(p => [p.id, p.name + ' · ' + p.outfit])), hero: 'A hooded traveler with a beard', mother: 'A mother in batik and a headscarf', seller: 'A shopkeeper with an apron', guard: 'A gate guard with a helmet', elder: 'An old man with a long beard', farmer: 'A young farmer in a straw hat', woman: 'A young woman in a headscarf'};
 // A described place is flat. Cloth only needs to know whether there is wind.
 const levels = ['indoors', 'outdoors'];
 export const levelOf = place => place && typeof place === 'object' ? inside(place) ? 'indoors' : 'outdoors' : place;
@@ -81,13 +82,16 @@ export function rehearsal(layer, index, seconds) {
 export const nameOf = need => need.kind === 'body' ? 'body-' + identity(need) : 'drape-' + identity(need) + '-' + hash(JSON.stringify([need.place, need.seconds, need.act, need.words]));
 export function needsOf(scene) {
   const layer = scene?.graph?.layers.find(l => l.space === 'realm'); if (!layer) return [];
-  const seconds = scene.params.seconds, list = layer.cast.flatMap((a, i) => [{kind: 'body', ...(a.person ? {person: a.person} : {who: a.who})}, rehearsal(layer, i, seconds)]);
+  const seconds = scene.params.seconds, list = layer.cast.flatMap((a, i) => {
+    const body = {kind: 'body', ...(a.person ? {person: a.person} : {who: a.who})};
+    return araOf(a.who) ? [body] : [body, rehearsal(layer, i, seconds)];
+  });
   return [...new Map(list.map(need => [nameOf(need), need])).values()];
 }
 // A request from a page is checked like a scene, because it is turned into work.
 export function checkNeed(need) {
   only(need, ['kind', 'who', 'person', 'place', 'seconds', 'act', 'words'], 'request'); if (need.person !== undefined) { if (need.who !== undefined) fail('request'); checkLook(need.person); } else if (!Object.hasOwn(actors, need.who)) fail('actor');
-  if (need.kind === 'body') { only(need, ['kind', 'who', 'person'], 'request'); return need; } if (need.kind !== 'drape' || !Number.isInteger(need.seconds) || need.seconds < 1 || need.seconds > limits.seconds || !need.act || typeof need.act !== 'object') fail('request');
+  if (need.kind === 'body') { only(need, ['kind', 'who', 'person'], 'request'); return need; } if (araOf(need.who) || need.kind !== 'drape' || !Number.isInteger(need.seconds) || need.seconds < 1 || need.seconds > limits.seconds || !need.act || typeof need.act !== 'object') fail('request');
   checkRealm({space: 'realm', place: need.place, cast: [{...(need.person ? {person: need.person} : {who: need.who}), ...need.act}], camera: [{t: 0, eye: [0, 1, 3], look: [0, 1, 0], fov: 30}], words: need.words}); return need;
 }
 // How someone carries themselves: stoop, sway of the hips, and how tall they stand.

@@ -6,6 +6,7 @@ import {validateScene, video, fields} from '../src/scene/spec.js';
 import {artDirection} from '../src/graph/direction.js';
 import {validEase} from '../src/graph/expression.js';
 import {sampleGraph} from '../src/graph/sample.js';
+import {districtSpot} from './ara.mjs';
 import {compose} from './narration.mjs';
 import {isSpot, spotOfKind, spotOfPlace, standIn, worldOf} from './spots.mjs';
 import {styleOf} from './styles.mjs';
@@ -88,17 +89,23 @@ const sorted = value => value && Object.entries(value).sort(([a], [b]) => a < b 
 export function translate(made, change) {
   const film = styleOf(change.style ?? made.style), world = worldOf(film), was = worldOf(styleOf(made.style)), realm = !!film.realm, out = {...change};
   let spot = isSpot(made.spot) ? made.spot : made.scenery?.kind ? spotOfKind(made.scenery.kind) : made.place && made.place !== 'plain' ? spotOfPlace(made.place) : null;
-  if (made.scenery?.kind && standIn(spot, was) !== made.scenery.kind) spot = spotOfKind(made.scenery.kind);
-  if (change.scenery?.kind) { if (standIn(spot, world) !== change.scenery.kind) spot = spotOfKind(change.scenery.kind); }
+  const leavingAra = made.style === 'ara' && film.id !== 'ara';
+  if (made.style === 'ara' && districtSpot(made.scenery?.kind)) spot = made.spot ?? districtSpot(made.scenery.kind);
+  else if (made.scenery?.kind && standIn(spot, was) !== made.scenery.kind) spot = spotOfKind(made.scenery.kind);
+  if (change.scenery?.kind) { if (standIn(spot, world) !== change.scenery.kind) spot = districtSpot(change.scenery.kind) ?? spotOfKind(change.scenery.kind); }
   else if (change.place && change.place !== 'plain' && (!spot || standIn(spot, 'flat') !== change.place)) spot = spotOfPlace(change.place) ?? spot;
   // The first films of the misty country have no described place. They are drawn the way they were.
   const classic = world === 'kabut' && was === 'kabut' && !made.scenery && !change.scenery && !change.actors?.some(a => a.look);
   if (spot && spot !== made.spot && !classic) out.spot = spot;
   if (classic) return {...out, classic: true};
-  if (world !== was || realm && !made.scenery || realm && change.place && !change.scenery) {
+  if (leavingAra || world !== was || realm && !made.scenery || realm && change.place && !change.scenery) {
     if (realm && !change.scenery) { const kind = spot ? standIn(spot, world) : standIn(null, world), {kind: old, ...more} = made.scenery ?? {}; out.place = 'plain'; out.scenery = {...more, kind, seed: made.town !== undefined ? made.town + Object.keys(kinds).indexOf(kind) : more.seed ?? 1}; }
     if (!realm && was !== 'flat' && !change.place) { out.place = spot ? standIn(spot, 'flat') : 'park'; out.scenery = null; }
     if (made.card && world !== 'kabut') out.card = null;
+  }
+  if (leavingAra && out.scenery) {
+    const {kind,seed} = out.scenery;
+    out.scenery = {kind,seed};
   }
   return out;
 }
@@ -106,7 +113,14 @@ export function recast(item, made, change) {
   const {graph, params} = item.scene;
   // A caption may be split into phrases that take turns. Together they are the line.
   const spoken = change.text ?? graph.layers.flatMap(l => l.nodes ?? []).filter(n => n.type === 'text' && n.reveal !== undefined).map(n => n.text).join(' ');
-  const next = compose(spoken, {...made, ...translate(made, change), seconds: params.seconds, frames: Math.min(made.frames ?? params.seconds * 30, params.seconds * 30 - (made.inset ?? 0))});
+  const update = translate(made, change), style = change.style ?? made.style;
+  // Keep a district's details in editing notes only while the story stays at that spot.
+  const district = made.style === 'ara' ? made.scenery : made.araScenery;
+  const saved = districtSpot(district?.kind);
+  const keep = saved && saved === (update.spot ?? made.spot);
+  if (keep && style === 'ara' && made.style !== 'ara' && !change.scenery) update.scenery = district;
+  const next = compose(spoken, {...made, ...update, seconds: params.seconds, frames: Math.min(made.frames ?? params.seconds * 30, params.seconds * 30 - (made.inset ?? 0))});
+  if (keep && style !== 'ara') next.made.araScenery = district;
   const scene = structuredClone(next.scene), old = graph.bindings?.find(([name]) => name === 'enter')?.[1];
   const lens = graph.direction?.lens, enter = scene.graph.bindings?.find(([name]) => name === 'enter')?.[1];
   if (old?.ease && enter) enter.ease = old.ease;

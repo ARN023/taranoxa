@@ -55,6 +55,66 @@ test('requests to the workshop name only known people and tidy acts', () => {
   assert.equal(nameOf(needsOf({params: {seconds: 2}, graph: {layers: [calm]}})[1]), nameOf(drape));
 });
 
+test('Ara uses a single offline rig for portraits and moving full shots', async () => {
+  const lead = {base: 'man', name: 'Raka', action: 'walk'};
+  const make = (actors, shot, ratio) => compose('Raka di kota.', {actors, ratio, style: 'ara', index: 1, place: 'city', silent: true, shot}).scene;
+  const body = {kind: 'body', who: 'raka'};
+  for (const ratio of ['9:16', '1:1', '16:9']) for (const action of ['idle', 'walk', 'run']) {
+    const scene = make([{...lead, action}], action === 'idle' ? 'close' : 'full', ratio), layer = layerOf(scene);
+    assert.equal(layer.cast[0].who, 'raka');
+    assert.equal(layer.camera[0].of, 0);
+    assert.equal(Boolean(layer.cast[0].walk), action !== 'idle');
+    assert.deepEqual(needsOf(scene), [body]);
+  }
+  const duo = make([lead, {base: 'woman', name: 'Ani', action: 'idle'}], 'full', '16:9');
+  assert.ok(layerOf(duo).cast[1].person);
+  assert.deepEqual(needsOf(duo).map(n => n.kind), ['body', 'body', 'drape']);
+  assert.throws(() => checkNeed({...body, kind: 'drape', seconds: 1, place: 'photo', act: {at: [0, 0, 0]}}));
+  const bytes = await workshop(tmpdir()).get(checkNeed(body));
+  assert.equal(bytes.toString('ascii', 0, 4), 'glTF');
+  const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  assert.deepEqual(gltf.animations.map(c => c.name).sort(), ['Idle', 'Run', 'Walk']);
+  assert.ok([...gltf.buffers, ...gltf.images].every(item => !item.uri));
+});
+
+test('Ara offers named, reusable offline actors with consistent wardrobe and location choices', async () => {
+  const {roster} = await import('../src/realm/roster.js');
+  const {finishOf} = await import('../src/realm/finish.js');
+  const ids = new Set();
+  for (const model of roster) {
+    assert.ok(!ids.has(model.id));
+    ids.add(model.id);
+    const plan = storyboard(model.name + ' berjalan.', {style: 'ara'});
+    for (const {scene} of plan.scenes) {
+      const layer = layerOf(scene);
+      assert.equal(layer.cast[0].who, model.id);
+      assert.equal(layer.place.kind, model.kind);
+      assert.deepEqual(needsOf(scene), [{kind: 'body', who: model.id}]);
+      assert.equal(finishOf(layer).aa, 'fine');
+      assert.equal(finishOf({...layer, draft: true}).aa, 'fast');
+      assert.equal(finishOf({...layer, finish: {aa: 'off'}}).samples, 0);
+    }
+    const bytes = await workshop(tmpdir()).get(checkNeed({kind: 'body', who: model.id}));
+    const gltf = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+    assert.deepEqual(gltf.animations.map(a => a.name).sort(), ['Idle', 'Run', 'Walk']);
+    assert.ok([...gltf.buffers, ...gltf.images].every(item => !item.uri));
+    for (const joint of ['LeftEye', 'LeftFoot', 'RightFoot']) assert.ok(gltf.nodes.some(n => n.name === joint));
+    assert.equal(gltf.meshes[0].extras.targetNames.length, 20);
+    if (model.id === 'jati') assert.ok(gltf.materials.some(m => m.name === 'Fleece'));
+    if (model.id === 'dimas') assert.ok(gltf.textures.length && ['Outfit', 'Headphones'].every(name => gltf.materials.some(m => m.name === name)));
+    assert.ok((await readFile(new URL('../workbench/press/realm/' + model.id + '.jpg', import.meta.url))).length > 1000);
+  }
+  const duo = storyboard('Dimas dan Jati berjalan di taman pagi hari.', {style: 'ara'}).scenes[0].scene;
+  assert.deepEqual(layerOf(duo).cast.map(a => a.who), ['dimas', 'jati']);
+  assert.equal(layerOf(duo).place.kind, 'park');
+  assert.equal(layerOf(duo).place.hour, 'morning');
+  const actors = ['naya', 'bimo', 'surya'].map((ara, i) => ({base: 'man', name: 'A' + i, ara, action: 'idle'}));
+  const trio = compose('Tiga orang.', {actors, style: 'ara', shot: 'full'}).scene;
+  assert.deepEqual(layerOf(trio).cast.map(a => a.who), actors.map(a => a.ara));
+  assert.throws(() => compose('A', {actors: [{...actors[0], ara: '../missing'}], style: 'ara'}));
+  assert.throws(() => checkNeed({kind: 'body', who: '../naya'}));
+});
+
 test('a play is read line by line, with speakers and notices', () => {
   const lines = script(play_, split);
   assert.deepEqual(lines.slice(1, 4).map(l => [l.speaker, l.text, l.label]), [['Ibu', 'Beli telur di warung!', null], ['Ibu', 'Setengah kilo.', 'MISI BARU | Beli Telur | Kesabaran +1'], [null, 'Ia tiba di gerbang kota.', null]]);
@@ -133,6 +193,109 @@ test('people are described by checked looks, and a shuffle always gives a valid 
   for (const change of bad) assert.throws(() => checkLook({...good, ...change}), /Look:/, JSON.stringify(change).slice(0, 60));
   const plain = resolve(checkLook({...good, figure: 'plain', heft: undefined, wear: good.wear})), lead = resolve(good); assert.ok(lead.build.thigh > plain.build.thigh && lead.build.head < plain.build.head, 'leads have longer legs and a smaller head');
   assert.equal(guess('Ani'), 'girl'); assert.equal(guess('Budi'), 'boy'); assert.equal(guess('Pak Joko'), 'farmer'); assert.equal(guess('Bu Ratna'), 'woman');
+});
+
+test('switching styles keeps the two markets and their casts separate', () => {
+  const initial = storyboard('Dimas berjalan di pasar malam.', {style: 'ara'}).scenes[0];
+  const edit = (clip, change) => recast({...clip, revision: 'a'.repeat(64)}, clip.made, change);
+  const crowded = edit(initial, {scenery: {...initial.made.scenery, crowd: 'busy'}});
+  for (const [style, kind] of [['kabut', 'bazaar'], ['kini', 'alley'], ['imut', 'arcade'], ['kartun', null]]) {
+    const away = edit(crowded, {style}), layer = layerOf(away.scene);
+    assert.equal(layer?.place.kind ?? null, kind);
+    assert.equal(layer?.place.crowd, undefined);
+    assert.ok(!layer?.cast.some(a => a.who === 'dimas'));
+    const back = edit(edit(away, {shot: 'close'}), {style: 'ara'});
+    assert.equal(layerOf(back.scene).cast[0].who, 'dimas');
+    assert.equal(layerOf(back.scene).place.kind, 'pasar');
+    assert.equal(layerOf(back.scene).place.crowd, 'busy');
+  }
+  const moved = edit(edit(crowded, {style: 'kini'}), {scenery: {kind: 'park', seed: 8}});
+  assert.equal(layerOf(edit(moved, {style: 'ara'}).scene).place.kind, 'park');
+  const legacy = compose('Dimas berjalan.', {...initial.made, scenery: {kind: 'bazaar', seed: 7}});
+  assert.equal(layerOf(legacy.scene).place.kind, 'pasar');
+});
+
+test('district names and crowd density survive narration and manual staging', async () => {
+  const {readScenery} = await import('../workbench/wardrobe.mjs');
+  for (const [place, kind] of [
+    ['pasar malam', 'pasar'], ['tepi sungai', 'quay'], ['halte bus', 'halte'],
+    ['lapangan basket', 'court'], ['depo peti kemas', 'depot'], ['pelataran rusun', 'plaza'],
+  ]) {
+    const {scenes} = storyboard('Dimas berjalan di ' + place + '.', {style: 'ara'});
+    assert.equal(layerOf(scenes[0].scene).place.kind, kind);
+    for (const crowd of ['off','light','busy']) {
+      const scenery = readScenery({kind, crowd, seed: 19});
+      const {scene} = compose('Dimas berjalan.', {style:'ara', scenery, actors:[{name:'Dimas',base:'man',ara:'dimas',action:'walk'}]});
+      const layer = layerOf(scene);
+      assert.equal(layer.place.crowd, crowd);
+      assert.deepEqual(needsOf(scene), [{kind:'body',who:'dimas'}]);
+    }
+  }
+  for (const crowd of ['full', 1, [], '__proto__']) assert.throws(() => readScenery({crowd}), /crowd/);
+});
+
+test('background people share two instanced draws and seek deterministically', async () => {
+  const {Group} = await import('three');
+  const {populate, pedestrians} = await import('../src/realm/passers.js');
+  const s = {kind:'pasar',seed:7,hour:'night'}, K = {G:new Group()};
+  assert.equal(populate(K,{...s,crowd:'off'},0,true), undefined);
+  assert.equal(populate(K,{kind:'room',crowd:'busy'},0,true), undefined);
+  assert.equal(K.G.children.length, 0);
+  assert.equal(pedestrians(s, 0, false).length, 0);
+  const light = pedestrians({...s,crowd:'light'},0,true);
+  const busy = pedestrians({...s,crowd:'busy'},0,true);
+  assert.equal(light.length, 4);
+  assert.ok(busy.length > 20);
+  assert.notDeepEqual(busy, pedestrians({...s,crowd:'busy',seed:8},0,true));
+  const tick = populate(K,{...s,crowd:'busy'},0,true);
+  assert.equal(K.G.children.length, 2);
+  for (const o of K.G.children) {
+    assert.equal(o.isInstancedMesh, true);
+    assert.equal(o.castShadow, false);
+    assert.equal(o.count, busy.length);
+  }
+  const [body, shadows] = K.G.children;
+  function seek(t) {
+    tick(t);
+    assert.deepEqual(body.instanceMatrix.array, shadows.instanceMatrix.array);
+    return [...body.instanceMatrix.array,...body.geometry.attributes.gait.array];
+  }
+  const initial = seek(.33);
+  assert.notDeepEqual(seek(55.1), initial);
+  assert.deepEqual(seek(.33), initial);
+});
+
+test('citizens vary independently across locations without loading any other actors', async () => {
+  const {pedestrians, populate} = await import('../src/realm/passers.js');
+  const {Group} = await import('three');
+  const busy = kind => ({kind, hour:'dusk', seed:7, crowd:'busy'});
+  const market = pedestrians(busy('pasar'), 0, true);
+  const unique = key => new Set(market.map(p => p[key]));
+  assert.equal(market.length, 34);
+  assert.equal(unique('shirt').size, 16);
+  assert.equal(unique('cut').size, 8);
+  assert.equal(unique('face').size, 8);
+  assert.equal(unique('hair').size, 7);
+  assert.equal(new Set(market.map(p => [p.cut,p.shirt,p.pants,p.hair,p.face].join('/'))).size, market.length);
+  assert.ok(market.filter(p => p.task === 'sell').every(p => !p.travel && Math.abs(p.x) > 3.8));
+  assert.ok(market.filter(p => p.task === 'shop').every(p => !p.travel && Math.abs(p.x) < 2.6));
+  const jobs = new Set(['halte','pasar','quay'].flatMap(kind =>
+    pedestrians(busy(kind), 0, true).map(p => p.task)));
+  for (const task of ['shop','sell','walk','run','phone','call','coffee','carry','chat','wait']) assert.ok(jobs.has(task), task);
+
+  const group = new Group(), tick = populate({G:group}, busy('pasar'), 0, true);
+  const geometry = group.children[0].geometry;
+  assert.ok(geometry.index.count / 3 < 2100, 'bounded triangles per pedestrian');
+  const attributes = ['coat','skinTone','denim','profile','style','gait'];
+  for (const key of attributes) assert.equal(geometry.attributes[key].count,market.length);
+  const shopper = market.findIndex(p => p.task === 'shop');
+  const pose = t => {
+    tick(t);
+    return geometry.attributes.gait.getZ(shopper);
+  };
+  assert.notEqual(pose(0),pose(1.2));
+  assert.equal(pose(.17),pose(.17));
+  assert.ok([...group.children[0].instanceMatrix.array].every(Number.isFinite));
 });
 
 test('places are described by checked settings, and stories pick them', () => {

@@ -10,7 +10,9 @@ import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
 import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
 import {sentences} from './speech.mjs';
-import {cards, letterRealm, stageRealm} from './realm.mjs';
+import {roleOf} from '../src/realm/roster.js';
+import {directAra, includeAra} from './ara.mjs';
+import {cards, castAra, letterRealm, stageRealm} from './realm.mjs';
 import {coloursOf, code, dressCast, kinds as settings, readScenery} from './wardrobe.mjs';
 import {insideOf, isSpot, standIn, worldOf} from './spots.mjs';
 import {readStory, script} from './story.mjs';
@@ -350,6 +352,11 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   const style = styleOf(styleId);
   actors = readActors(actors);
   if (spot !== null && !isSpot(spot) || town !== null && !(Number.isInteger(town) && town >= 0 && town < 99999)) throw Error('Tempat dalam cerita tidak dikenal.');
+  if (styleId === 'ara') {
+    if (actors.length) actors[0].ara = roleOf(actors[0]).id;
+    // Early Ara projects used the same ID as Pasar Kabut.
+    if (scenery?.kind === 'bazaar') scenery = {...scenery, kind: 'pasar'};
+  }
   if (!isPlace(place)) throw Error('Pilih tempat yang tersedia.');
   if (!times.some(x => x.id === time) || !weathers.some(x => x.id === weather)) throw Error('Pilih waktu dan cuaca yang tersedia.');
   if (shot !== 'stage' && !shots.some(x => x.id === shot) || !moves.some(x => x.id === move)) throw Error('Pilih shot dan gerak kamera yang tersedia.');
@@ -424,6 +431,7 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     const theme = classic ? null : style.theme ?? null;
     // People, clothes and the town are drawn by the realm. Only lettering is added here.
     const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent, theme, scenery: theme ? readScenery(scenery) : null, time, weather, title: !!(label || card && !silent)});
+    if (styleId === 'ara') castAra(layer, actors, shot, seconds);
     // Shadows can be part of the story: each person, or everyone in the scene, may lose or keep them.
     if (shades) { if (shades.all) layer.shades = shades.all; layer.cast.forEach((a, i) => { const own = shades.people?.[actors[i]?.name]; if (own) a.shades = own; }); }
     const nodes = [...letterRealm({theme, part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
@@ -517,6 +525,7 @@ export function clauses({words, seconds}) {
 
 export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null, series = null, bare = false} = {}) {
   const film = styleOf(style), world = worldOf(film), clocks = speech && clauses(speech), asked = readCast(cast);
+  if (style === 'ara') includeAra(text, asked);
   // The story is read before any style is thought of. Two films need no reader: the cosmic pictures
   // without a cast, and a recorded voice in a drawn style, where the narrator tells it all.
   const spoken = !clocks && typeof text === 'string' && script(text, split).some(l => l.speaker), cosmicOnly = style === 'kosmik' && !cast.length && format === 'none' && !spoken;
@@ -534,6 +543,7 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
     // Nobody in a play of people is an animal or a fruit unless they speak or were asked for.
     : story ? story.beats.map(b => ({place: drama ? 'plain' : standIn(b.spot, 'flat'), spot: b.spot, time: b.time, weather: insideOf(b.spot) ? 'clear' : b.weather, felt: b.felt, speaker: b.speaker, actors: drama ? b.actors.filter(a => { const p = people.find(q => q.name === a.name); return !p?.auto || p.said || characters.find(c => c.id === a.base)?.group !== 'Buah dan sayur' && characters.find(c => c.id === a.base)?.group !== 'Hewan' && p.base !== 'robot'; }).map(({colors, ...a}) => people.find(p => p.name === a.name)?.auto || !colors ? a : {...a, colors}) : b.actors}))
     : direct(parts, cast, {voiceover: true});
+  const districts = style === 'ara' ? directAra(parts, steps, asked) : null;
   if (!cosmicOnly && !drama) for (const [i, step] of steps.entries()) {
     if (style === 'kosmik' && step.place === 'park' && step.spot !== 'park') step.place = 'space';
     // Some styles have a home. It stands in wherever the text names no other place.
@@ -581,7 +591,10 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
     if (told_ && parts[shot.sentence] !== shot.text) shot.about = parts[shot.sentence].slice(0, 400);
     if (drama) {
       // One story keeps one number, so a place looks the same each time.
-      const kind = standIn(shot.spot, world); shot.scenery = {kind, seed: own + Object.keys(settings).indexOf(kind)}; shot.place = 'plain'; shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)}));
+      const kind = districts?.[shot.sentence] ?? standIn(shot.spot, world);
+      shot.scenery = {kind, seed: own + Math.max(0, Object.keys(settings).indexOf(kind))};
+      if (districts) Object.assign(shot.scenery, {full:.94, mood:roleOf(shot.actors[0]).mood});
+      shot.place = 'plain'; shot.actors = shot.actors.map(a => ({...a, look: a.look ?? dressed.get(a.name)}));
       shot.about = parts[shot.sentence].slice(0, 400);
       if (film.theme === 'kabut' && !label && !speaker && !shot.silent && cards[kind] && !entered.has(kind) && first) { shot.card = cards[kind]; entered.add(kind); }
     }

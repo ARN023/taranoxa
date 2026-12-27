@@ -1,6 +1,8 @@
 // Negeri Kabut: the same reading of a story, played by people in a misty fantasy town. The
 // studio decides who is here, what they feel and how close the camera is. This file turns
 // that into marks on the ground, gestures, looks and lens numbers for the realm layer.
+import {roleOf} from '../src/realm/roster.js';
+import {stageOf} from '../src/realm/setting.js';
 import {moods, paces} from '../src/realm/spec.js';
 import {phrasesOf} from './plates.mjs';
 import {stageTroupe} from './troupe.mjs';
@@ -65,6 +67,52 @@ function perform({who, action, mood}, {from, to, speaking, seed, eggs, prize, te
   return out;
 }
 const things = /\b(telur|keranjang|belanja\w*|roti|buah|apel|jeruk)\b/i, prized = /\b(akhirnya|harta|langka|berharga|berhasil|didapat|dapat)\b/i;
+
+// Ara can share a shot with a city extra. Place the camera relative to the
+// actual rig height, including the shorter stride and eye line of a child.
+export function castAra(layer, actors, shot, seconds) {
+  if (actors.length > 2 && layer.cast.length === 2) {
+    layer.cast.push({person: lookFor(actors[2], 'kota'), at: [0, 0, 0], mood: [[-3, actors[2].mood]], seed: 7});
+  }
+  const cast = layer.cast, lead = roleOf(actors[0]), scale = lead.eyes / 1.67;
+  for (const [i, a] of cast.entries()) {
+    const role = roleOf(actors[i], i);
+    if (!role) continue;
+    const {at, walk, mood, seed} = a;
+    cast[i] = {who: role.id, at, ...(walk ? {walk} : {}), mood, seed};
+  }
+  const {at, walk} = cast[0], full = ['stage', 'full', 'wide'].includes(shot);
+  if (cast.length > 1) {
+    if (cast.length === 3 || full) {
+      const [x, z] = stageOf(layer.place).middle;
+      cast.forEach((a, i) => {
+        const side = i - (cast.length - 1) / 2;
+        a.at = [x + side * .78, z, -side * .34];
+      });
+      if (walk) {
+        cast[0].at[2] = 0;
+        Object.assign(walk, {from: -1.45, to: 0, t: 0});
+      }
+      const depth = cast.length === 3 ? 5.9 : 4.45;
+      layer.camera = [{t: 0, eye: [x, 1.29, z + depth], look: [x, .9, z], fov: 34, soft: .26}];
+      layer.light = {reach: 2.2};
+    }
+    return;
+  }
+  if (walk && walk.to === undefined && shot !== 'back') {
+    const pace = paces[walk.pace], span = seconds * pace.len / pace.time;
+    // Keep the path inside the pavement. Avoid crossing the buildings on a long take.
+    at[2] = Math.sign(at[2]) * Math.min(Math.abs(at[2]), .72, 2.7 / span);
+    walk.from = Math.max(-39, (-.52 * seconds + (walk.t ?? 0)) * pace.len / pace.time);
+  }
+  if (full) {
+    const back = (shot === 'wide' ? 4.85 : 3.85) * scale;
+    layer.camera = [{t: 0, of: 0, eye: [0, -.50 * scale, back], look: [0, (walk ? -.73 : -.77) * scale, 0], fov: 32, soft: .4, focus: 0}];
+  } else if (shot === 'close' || shot === 'eyes') {
+    const tight = shot === 'eyes', turn = at[2] + .22;
+    layer.camera = [{t: 0, of: 0, eye: [1.7 * Math.sin(turn), 0, 1.7 * Math.cos(turn)], look: [0, tight ? -.015 : -.105, 0], fov: tight ? 12 : 22, soft: .85, focus: 0}];
+  }
+}
 
 export function stageRealm({actors: given, part, sentence = part, place: named, shot, move, angle = 0, seed = 1, seconds, inset, frames, start = 0, said = null, spoken, speaker: voice = null, ratio, silent, theme = null, scenery = null, time = 'siang', weather = 'clear', title = false}) {
   // A described place has its own marks. Old names below only say how people may move there.

@@ -6,6 +6,8 @@ import {actor, lips, play} from './acts.js';
 import {S} from './body.js';
 import {shapes} from './feel.js';
 import {Person, open} from './cast.js';
+import {AraActor} from './ara.js';
+import {araOf} from './roster.js';
 import {grounds, lanes, local} from './grounds.js';
 import {builders} from './places.js';
 import {scenery} from './scenery.js';
@@ -26,11 +28,19 @@ function begin() {
 }
 // The least recently used go first.
 const keep = (map, name, make, most, free) => { let v = map.get(name); if (v) map.delete(name); else v = make(); map.set(name, v); while (map.size > most) { const [old, gone] = map.entries().next().value; map.delete(old); free?.(gone); } return v; };
-const clear = root => root.traverse(o => { o.geometry?.dispose(); });
+const clear = root => root.traverse(o => {
+  o.geometry?.dispose();
+  if (o.isInstancedMesh) o.dispose();
+  if (o.material?.userData.localBatch) o.material.dispose();
+  if (o.material?.userData.localSign) {
+    o.material.map?.dispose();
+    o.material.dispose();
+  }
+});
 // Reflections for a described place: its own sky, its sun on one side and its lamps on the other.
 function gleam({top, low, sun, lamps, fill}) { const dome = new THREE.Scene(), v = a => new THREE.Vector3(...a), ground = new THREE.Color(fill[1]), ball = new THREE.Mesh(new THREE.SphereGeometry(10, 32, 16), new THREE.ShaderMaterial({side: THREE.BackSide, uniforms: {top: {value: v(top)}, low: {value: v(low)}, sun: {value: v(sun)}, base: {value: new THREE.Vector3(ground.r, ground.g, ground.b)}, k: {value: lamps}}, vertexShader: 'varying vec3 d;void main(){d=normalize(position);gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}', fragmentShader: 'varying vec3 d;uniform vec3 top,low,sun,base;uniform float k;void main(){vec3 n=normalize(d);vec3 c=mix(base*.55,low*.8+.06,smoothstep(-.30,.12,n.y));c=mix(c,top*1.1+.05,smoothstep(.15,.8,n.y));c+=sun*.8*pow(max(0.,dot(n,normalize(vec3(-.45,.35,-.82)))),9.);c+=vec3(1.5,1.15,.8)*(.35+.65*k)*pow(max(0.,dot(n,normalize(vec3(.62,.42,.66)))),7.);gl_FragColor=vec4(c,1.);}'})); dome.add(ball); const maker = new THREE.PMREMGenerator(R), t = maker.fromScene(dome, .02).texture; maker.dispose(); ball.geometry.dispose(); ball.material.dispose(); return t; }
 const keyOf = place => typeof place === 'object' ? JSON.stringify(place) : place;
-function placeOf(place) { return keep(places, keyOf(place), () => { const scene = new THREE.Scene(), info = typeof place === 'object' ? scenery(scene, place) : builders[place](scene); if (info.air) info.env = gleam(info.air); info.root = new THREE.Group(); info.fog = scene.fog; info.root.add(...scene.children); return info; }, 3, p => { clear(p.root); p.env?.dispose(); }); }
+function placeOf(place, detailed) { return keep(places, (detailed ? 'ara:' : '') + keyOf(place), () => { const scene = new THREE.Scene(), info = typeof place === 'object' ? scenery(scene, place, detailed) : builders[place](scene); if (info.air) info.env = gleam(info.air); info.root = new THREE.Group(); info.fog = scene.fog; info.root.add(...scene.children); return info; }, 3, p => { clear(p.root); p.env?.dispose(); }); }
 const feel = (list, t) => { const out = {}; list.forEach(([at, mood], i) => { const from = i ? S(at, at + .35, t) : 1, next = list[i + 1], left = next ? 1 - S(next[0], next[0] + .35, t) : 1; if (from * left > 0) for (const [k, v] of Object.entries(moods[mood])) { if (!shapes[k]) { out[k] = (out[k] ?? 0) + v * from * left; continue; } for (const s of shapes[k].includes('?') ? ['left', 'right'] : ['']) { const name = shapes[k].replace('?', s); out[name] = (out[name] ?? 0) + v * from * left; } } }); return out; };
 // A value that glides from key to key: how flat, how dark or how far down someone is.
 const glide = (list, t, idle) => { if (!list) return idle; let v = list[0][1]; for (const [i, [at, to]] of list.entries()) if (i) v += (to - v) * S(at, at + .7, t); return v; };
@@ -38,14 +48,26 @@ const looks = {forest: {}, home: {key: [2.2, 2.0, 3.2], rim: [-2.5, 4.0, -5]}, g
 
 function arrange(canvas, layer, resources) {
   R ?? begin();
-  const {time: t, place, cast} = layer, W = placeOf(place), level = levelOf(place), ground = grounds[level], F = finishOf(layer, canvas.width, canvas.height), w = Math.round(canvas.width * F.scale), h = Math.round(canvas.height * F.scale);
+  const {time: t, place, cast} = layer, W = placeOf(place, cast.some(a => araOf(a.who))), level = levelOf(place), ground = grounds[level], F = finishOf(layer, canvas.width, canvas.height), w = Math.round(canvas.width * F.scale), h = Math.round(canvas.height * F.scale);
   if (R.domElement.width !== w || R.domElement.height !== h) R.setSize(w, h, false);
   // A light changes the size of its shadow picture only when the finish asks for another one.
   for (const [l, size] of [[key, F.shadow], [rim, Math.round(F.shadow * .75)]]) { if (l.shadow.mapSize.x !== size) { l.shadow.mapSize.set(size, size); l.shadow.map?.dispose(); l.shadow.map = null; } l.shadow.radius = F.soft; }
   const count = {}, crew = [], feet = [], quiet = [], heads = {};
   for (const [i, a] of cast.entries()) {
     const id = identity(a), body = resources.get('body-' + id); if (!body) continue;
-    const slot = id + (layer.drawn ? '~' : '') + '#' + (count[id] = (count[id] ?? 0) + 1), P = keep(people, slot, () => new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group)), need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
+    const slot = id + (layer.drawn ? '~' : '') + '#' + (count[id] = (count[id] ?? 0) + 1);
+    const model = araOf(id);
+    const P = keep(people, slot, () => model ? new AraActor(body, model) : new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group));
+    if (model) {
+      const shades = shadesOf(layer, a), face = feel(a.mood ?? [], t);
+      Object.assign(face, lips((layer.words ?? []).filter(q => q[0] === i)).face(t));
+      const blink = lid(a.blink ?? flutter({...a, seconds: layer.seconds}), t, a.mood);
+      const eyes = P.show(a, t, ground, face, blink, shades, feet, F);
+      if (!shades.ao) quiet.push([eyes.x, .05, eyes.z, .75]);
+      crew[i] = {P, eyes};
+      continue;
+    }
+    const need = rehearsal(layer, i, layer.seconds), name = nameOf(need);
     const act = keep(acts, name + slot, () => actor(P.body, local(ground, a.at), play(need, lanes[level])), 40), film = resources.get(name) ?? null, pose = act.pose(t), mouth = lips((layer.words ?? []).filter(q => q[0] === i), !!(layer.drawn && P.drawn));
     P.hold(a.prop); P.give(a.hold, a.glow); P.both = !a.prop; P.dye(a.dye); P.age(a.aged ?? 0); P.carry(a.thing); P.group.position.set(a.at[0], 0, a.at[1]); P.group.rotation.y = a.at[2]; const down = glide(a.lie, t, 0), flat = glide(a.thin, t, 1); P.group.rotation.x = -Math.PI / 2 * down; P.group.position.y = .012 * down; P.group.scale.z = flat;
     // Whoever lies down or turns flat does so around their own feet, wherever they have walked to.
@@ -66,7 +88,7 @@ function arrange(canvas, layer, resources) {
   }
   const cut = layer.camera.findLast(c => c.t <= t + 1e-6) ?? layer.camera[0], next = layer.camera[layer.camera.indexOf(cut) + 1]?.t ?? layer.seconds, along = min(1, max(0, (t - cut.t) / max(.5, next - cut.t))), base = crew[cut.of]?.eyes ?? V(), push = cut.push ?? [0, 0, 0], eye = V(...cut.eye).add(V(...push).multiplyScalar(along)).add(base), look = V(...cut.look).add(crew[cut.aim]?.eyes ?? base); if (cut.over !== undefined && heads[cut.t]?.[cut.over] && heads[cut.t][cut.of]) beside(eye, look, heads[cut.t][cut.of], heads[cut.t][cut.over], Math.tan(cut.fov * Math.PI / 360) * w / h, w / h);
   const {zoom = 1, roll = 0} = layer.lens ?? {}; camera.fov = 2 * Math.atan(Math.tan(cut.fov * Math.PI / 360) / zoom) * 180 / Math.PI; camera.aspect = w / h; camera.position.copy(eye); camera.lookAt(look); if (roll || cut.roll) camera.rotateZ(roll + (cut.roll ?? 0)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
-  stage.add(W.root); const marks = []; for (const [i, c] of crew.entries()) if (c) { stage.add(c.P.group); if (cast[i].emote) marks.push(...c.P.signal(cast[i].emote, t, camera)); } stage.fog = W.fog; W.time.value = t; if (W.wet) water.sky.value.set(...W.air.low.map((v, i) => v * .55 + W.air.top[i] * .40)); patch.snow.value = W.snow ?? 0; if (W.hero) W.hero.value = crew.find(Boolean)?.eyes.z ?? 0; W.tick?.(t);
+  stage.add(W.root); const marks = []; for (const [i, c] of crew.entries()) if (c) { stage.add(c.P.group); if (cast[i].emote && c.P.signal) marks.push(...c.P.signal(cast[i].emote, t, camera)); } stage.fog = W.fog; W.time.value = t; if (W.wet) water.sky.value.set(...W.air.low.map((v, i) => v * .55 + W.air.top[i] * .40)); patch.snow.value = W.snow ?? 0; if (W.hero) W.hero.value = crew.find(Boolean)?.eyes.z ?? 0; W.tick?.(t);
   // The key light is tight around whoever is seen, so its shadows stay sharp.
   const air = W.air, L = {...(air ? {key: [2.2, 1.9, 3.5], rim: air.side ?? [-2.4, 4.2, -5], power: air.key[1], rimPower: air.rim[1], fill: air.fill[2], env: air.env} : looks[place]), ...layer.light}; key.color.set(air?.key[0] ?? '#fff0dc'); rim.color.set(air?.rim[0] ?? '#ffb070'); fill.color.set(air?.fill[0] ?? '#9fb6c6'); fill.groundColor.set(air?.fill[1] ?? '#5a5338');
   // In a close picture the lamp stands where the face is turned to, as on a film set, and stays there for
@@ -78,7 +100,7 @@ function arrange(canvas, layer, resources) {
   key.position.copy(middle).add(kd); key.target.position.copy(middle); key.intensity = L.power ?? 3; size(key, wide, max(.3, kd.length() - (wide > 2 ? 5 : 1.55)), kd.length() + 8); rim.position.copy(middle).add(rd); rim.target.position.copy(middle); rim.intensity = L.rimPower ?? 4.2; size(rim, 4.6, .3, 40); fill.intensity = L.fill ?? .85; for (const l of [key, rim]) l.target.updateMatrixWorld(); stage.environment = W.env ?? skies[!!L.back]; stage.environmentIntensity = L.env ?? .40;
   // What the place gives back: the ground tints light from below, the sky and the leaves tint it from above.
   if (W.near) { const [, , up, down] = W.near, blend = (l, c, k) => { const g = .2126 * l.r + .7152 * l.g + .0722 * l.b; l.r += (c.r * g - l.r) * k; l.g += (c.g * g - l.g) * k; l.b += (c.b * g - l.b) * k; }; blend(fill.color, up.tint, .22); blend(fill.groundColor, down.tint, .55); tones.touch.value = .50; W.near.forEach(({tint}, i) => tones.around.value[i].set(...['r', 'g', 'b'].map(k => min(1.7, max(.45, tint[k]))))); } else tones.touch.value = 0;
-  const drawn = !!layer.drawn && crew.some(c => c?.P.drawn); if (drawn) { mix(key, fill, rim, F); for (const c of crew) c?.P.aim(kd, camera); }
+  const drawn = !!layer.drawn && crew.some(c => c?.P.drawn); if (drawn) { mix(key, fill, rim, F); for (const c of crew) c?.P.aim?.(kd, camera); }
   const view = keep(lenses, w + 'x' + h + 'x' + F.samples, () => lens(R, stage, camera, w, h, F), 2, v => v.free()), focus = Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
   const mist = W.fog?.color; return {view, finish: F, feet, quiet, ...(mist ? {mist: V(mist.r, mist.g, mist.b)} : {}), wet: W.wet ?? 0, falls: W.falls ?? 0, sun: W.sun ?? null, focus, blur: cut.soft ?? .5, time: t, grade: air, drawn, creases: drawn ? .9 : crew.some(c => c?.P.meta.cute) ? .42 : 1, W, marks, people: crew.filter(Boolean).map(c => c.P)};
 }

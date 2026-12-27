@@ -1,0 +1,49 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "gender": 1,
+    "ageYears": 21,
+    "height": 0.59,
+    "african": 0.1,
+    "asian": 0.69,
+    "caucasian": 0.21,
+    "muscle": 0.27,
+    "weight": 0.44,
+    "proportions": 0.67,
+    "eyes": "darkbrown",
+    "eyebrows": "eyebrow008",
+    "hair": "short04",
+    "hairTint": "#1a1410",
+    "skin": "young_asian_male",
+    "outfit": "male_casualsuit01",
+    "jacket": "none",
+    "shoes": "sneakers",
+    "facialHair": "none",
+    "top": "none",
+    "bottom": "none",
+    "accessories": [
+      "headphones",
+      "sunglasses_sleek",
+      "watch_silver"
+    ],
+    "garmentStyles": {
+      "oversized_tee": {
+        "pattern": "jersey",
+        "color": "#ede2cb",
+        "color2": "#7b3029"
+      },
+      "baggy_jeans": {
+        "pattern": "denim",
+        "color": "#52769a",
+        "color2": "#213557"
+      },
+      "sneakers": {
+        "pattern": "workwear",
+        "color": "#ebe9d9",
+        "color2": "#842b26"
+      }
+    },
+    "name": "dimas"
+  }
+}

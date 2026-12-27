@@ -1,6 +1,7 @@
 // How finely a scene of the realm is drawn. A level sets what the lens and the lights may cost,
 // and each knob turns one part of the look up or down. Only numbers live here, so the studio, the
 // scene check and the stage share one list.
+import {araOf} from './roster.js';
 export const levels = {
   low: {name: 'Low', scale: .80, samples: 0, shadow: 1024, soft: 2.0, rays: [0, 0], taps: 0, glow: 1, lines: 10, detail: 0, painted: false, aa: 'fast', mirror: 0, beams: 0},
   medium: {name: 'Medium', scale: 1, samples: 2, shadow: 2048, soft: 2.4, rays: [12, 8], taps: 24, glow: 2, lines: 14, detail: .6, painted: true, aa: 'fast', mirror: .25, beams: 12},
@@ -33,6 +34,11 @@ export function finishOf(layer, wide = 1080, high = 1920) {
   for (const [k, [, , idle]] of Object.entries(knobs)) if (k !== 'scale') out[k] = asked[k] ?? idle; out.fold = out.detail;
   if (asked.scale !== undefined) out.scale = layer.draft ? Math.min(1, asked.scale) : asked.scale; else if (!layer.draft && level === levels.high) out.scale = wide * high > 1.2e6 ? 1.2 : 1.35;
   if (asked.shadow) out.shadow = layer.draft ? Math.min(2048, maps[asked.shadow]) : maps[asked.shadow]; if (asked.aa) out.aa = asked.aa;
+  if (layer.cast?.some(person => araOf(person.who))) {
+    if (!asked.aa && !layer.draft && order >= levelNames.indexOf('high')) out.aa = 'fine';
+    if (out.aa === 'off') out.samples = 0;
+    if (asked.contact === undefined) out.contact = 1.25;
+  }
   // Never more than a graphics card of a small laptop can hold.
   const most = 2160 * 3840; if (wide * high * out.scale ** 2 > most) out.scale = Math.sqrt(most / (wide * high));
   return out;
