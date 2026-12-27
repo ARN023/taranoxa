@@ -29,6 +29,8 @@ function begin() {
 const keep = (map, name, make, most, free) => { let v = map.get(name); if (v) map.delete(name); else v = make(); map.set(name, v); while (map.size > most) { const [old, gone] = map.entries().next().value; map.delete(old); free?.(gone); } return v; };
 const clear = root => root.traverse(o => {
   o.geometry?.dispose();
+  if (o.isInstancedMesh) o.dispose();
+  if (o.material?.userData.localBatch) o.material.dispose();
   if (o.material?.userData.localSign) {
     o.material.map?.dispose();
     o.material.dispose();

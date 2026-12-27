@@ -1,5 +1,7 @@
 // Builds a place from a setting. The same words and number always build the same place.
 import * as THREE from 'three';
+import {populate} from './passers.js';
+import {districts} from './districts.js';
 import {dressSet} from './dress-set.js';
 import {east} from './east.js';
 import {fabric} from './fabric.js';
@@ -143,7 +145,10 @@ export function scenery(SC, s, detailed = false) {
   // Far away: two rows of hills and a few low houses.
   const backdrop = () => { for (const [z, y, k, w] of [[-70, 5.2, .62, .07], [-58, 2.6, .44, .11]]) { const g = new THREE.PlaneGeometry(170, 16, 160, 1), p = g.attributes.position; for (let i = 0; i < p.count; i++) if (p.getY(i) > 0) { const x = p.getX(i); p.setY(i, y + 3.0 * sin(x * w + hue * 6) + 1.5 * sin(x * w * 2.7 + 2)); } mesh(g, new THREE.MeshBasicMaterial({color: new THREE.Color(...air.low.map((q, i) => q * k * [.80, 1.0, .98][i] + air.top[i] * (.75 - k) * [.8, 1.05, 1][i])), fog: false}), 0, 0, z).castShadow = false; } for (let i = 0; i < 7; i++) { const h = 2.6 + 2.6 * r(), x = -15 + i * 5 + 2 * r(); if (abs(x) < 1.6) continue; box(4.2, h, 3.4, tinted(stuff.facade(1.5, 1.4), wall(i), warm.map(v => v * (night ? 1 : .20))), x, h / 2, -33 - 6 * r(), G); } };
   if (!make[s.kind]) Object.assign(make, east({box, mesh, many, G, K, group, tube, plane, slab, stuff, tinted, paint, timber, concrete, board, word, light, bulbs, lamps, pick, r, rs, wall, accent, warm, L, night, wet, full, cloth, shelf, vending, bike, planter, bench, poster, front, cups, cables, blossoms, bin, ticks, backdrop, tree, grass, lamp}));
+  if (!make[s.kind]) Object.assign(make, districts({K, slab, stuff, wet, paint, concrete, board, word, L, light, tube, r, accent, tree, lamp}));
   make[s.kind]();
+  const crowd = populate(K, s, sidewalk, detailed);
+  if (crowd) ticks.push(crowd);
   if (detailed) {
     dressSet(s, {K, air, sidewalk, group, light, tube, board, paint, timber, concrete, lamps});
     // Protect skin highlights in mixed lighting, especially under roof lamps.

@@ -413,7 +413,8 @@ function stageForm(made) {
   return made.actors.map((a, i) => '<div class="actor"><select data-stage="who:' + i + '" aria-label="Tokoh ' + (i + 1) + '">' + S.people.map((p, n) => '<option value="' + n + '"' + (p.name === a.name ? ' selected' : '') + '>' + esc(p.name + ' · ' + S.kit.characters.find(c => c.id === p.base).label) + '</option>').join('') + '</select>' +
       '<select data-stage="action:' + i + '" aria-label="Aksi ' + esc(a.name) + '">' + options(S.kit.actions, a.action) + '</select><select class="mood" data-stage="mood:' + i + '" aria-label="Perasaan ' + esc(a.name) + '">' + options(S.kit.moods, a.mood) + '</select><button class="quiet" data-act="dropActor" data-arg="' + i + '" aria-label="Keluarkan ' + esc(a.name) + '">✕</button>' + (made.style === 'ara' ? modelPicker(a, i) : themed ? dressForm(a) : '') + '</div>').join('') +
     (made.actors.length < 3 ? '<button data-act="addActor">+ Tokoh</button>' : '') +
-    (themed ? '<div class="pair" style="margin-top:12px"><label class="field"><span>Tempat</span><select data-stage="spot">' + options(S.kit.spots, made.scenery?.kind) + '</select></label><label class="field"><span>Warna suasana</span><select data-stage="air">' + options(S.kit.airs, made.scenery?.mood ?? ({neon: 'neon', imut: 'blossom'}[themed] ?? 'plain')) + '</select></label></div><button data-act="redecorate">Acak bangunan dan warna</button>' :
+    (themed ? '<div class="pair" style="margin-top:12px"><label class="field"><span>Tempat</span><select data-stage="spot">' + options(S.kit.spots, made.scenery?.kind) + '</select></label><label class="field"><span>Warna suasana</span><select data-stage="air">' + options(S.kit.airs, made.scenery?.mood ?? ({neon: 'neon', imut: 'blossom'}[themed] ?? 'plain')) + '</select></label></div>' +
+    (S.kit.spots.find(p => p.id === made.scenery?.kind)?.crowd ? '<label class="field"><span>Warga latar</span><select data-stage="crowd">' + options([{id:'auto',name:'Otomatis'},{id:'off',name:'Sepi'},{id:'light',name:'Sedikit'},{id:'busy',name:'Ramai'}], made.scenery?.crowd ?? 'auto') + '</select></label>' : '') + '<button data-act="redecorate">Acak bangunan dan warna</button>' :
     '<label class="field" style="margin-top:12px"><span>Tempat</span><select data-stage="place">' + options(S.kit.places, made.place) + '</select></label>') +
     '<div class="pair"><label class="field"><span>Waktu</span><select data-stage="time">' + options(S.kit.times, made.time ?? (made.night ? 'malam' : 'siang')) + '</select></label><label class="field"><span>Cuaca</span><select data-stage="weather">' + options(S.kit.weathers, made.weather ?? 'clear') + '</select></label></div>' +
     '<label class="field"><span>Gaya adegan ini</span><select data-stage="style">' + options(S.kit.styles, made.style) + '</select></label>' +
@@ -902,6 +903,12 @@ document.addEventListener('change', event => {
     else if (key === 'mood') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, mood: t.value, prior: undefined} : a)});
     else if (key === 'action') restage({actors: actors.map((a, n) => n === Number(i) ? {...a, action: t.value, mood: undefined, prior: undefined} : a)});
     else if (key === 'label') restage({label: t.value.trim() || null});
+    else if (key === 'crowd') {
+      const scenery = {...S.data.clips[S.selected].made.scenery};
+      if (t.value === 'auto') delete scenery.crowd;
+      else scenery.crowd = t.value;
+      restage({scenery});
+    }
     else if (key === 'spot') restage({scenery: {...S.data.clips[S.selected].made.scenery, kind: t.value}});
     else if (key === 'air') mutate(() => call('redecorate', {rev: S.data.rev, index: S.selected, mood: t.value}));
     else if (key === 'topic') restage(t.value ? {shot: 'insert', topic: t.value} : {shot: actors.length ? 'medium' : 'wide', topic: null});

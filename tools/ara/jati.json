@@ -16,12 +16,12 @@
     "hair": "crop_taper",
     "hairTint": "#1a1410",
     "skin": "young_asian_male",
-    "outfit": "none",
+    "outfit": "male_casualsuit02",
     "jacket": "none",
     "shoes": "sneakers",
     "facialHair": "none",
-    "top": "techwear_jacket",
-    "bottom": "baggy_jeans",
+    "top": "none",
+    "bottom": "none",
     "accessories": [],
     "garmentStyles": {
       "techwear_jacket": {

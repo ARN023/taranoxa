@@ -73,6 +73,22 @@ try {
   await page.locator('[data-stage="spot"] option[value="rooftop"]').waitFor({state: 'attached'});
   assert.equal(await page.locator('[data-stage="spot"]').inputValue(), 'rooftop');
   await shot('hoodie');
+  const spot = page.locator('[data-stage="spot"]'), crowd = page.locator('[data-stage="crowd"]');
+  await spot.selectOption('bazaar');
+  await settle();
+  await crowd.selectOption('busy');
+  await settle();
+  assert.equal(await spot.inputValue(), 'bazaar');
+  assert.equal(await crowd.inputValue(), 'busy');
+  const market = await look(31);
+  await crowd.selectOption('off');
+  await settle();
+  assert.equal(await crowd.inputValue(), 'off');
+  assert.notEqual((await look(31)).url, market.url);
+  await crowd.selectOption('auto');
+  await settle();
+  assert.equal(await crowd.inputValue(), 'auto');
+  await shot('market');
   assert.deepEqual(errors, []);
   await page.close();
   // The same path as the export button, for one frame at full size.

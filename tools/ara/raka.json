@@ -7,10 +7,7 @@
     "name": "Raka",
     "vehicle": "none",
     "accessories": [
-      "tactical_vest",
       "watch_silver",
-      "utility_belt",
-      "sport_gloves",
       "earpiece"
     ],
     "hair": "crop_taper",
@@ -51,9 +48,10 @@
       }
     },
     "skin": "young_asian_male",
-    "top": "techwear_jacket",
+    "top": "none",
     "jacket": "none",
-    "bottom": "techwear_pants",
-    "shoes": "combat_boots"
+    "bottom": "none",
+    "shoes": "shoes02",
+    "outfit": "male_casualsuit05"
   }
 }

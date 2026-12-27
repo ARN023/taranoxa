@@ -3,13 +3,24 @@
 export const kinds = {
   street: 'A shopping street', alley: 'A narrow lane between houses', cafe: 'A small café', rooftop: 'A roof above the city', park: 'A city park', room: 'A bedroom', shore: 'A beach with a boardwalk', station: 'A railway platform', school: 'A classroom', village: 'A village between rice fields',
   sakura: 'A lane of cherry trees and small shops', arcade: 'A covered shopping lane with paper lamps', shrine: 'A small shrine behind red gates', tatami: 'A room with straw mats and paper doors', konbini: 'A bright little store on a corner', post: 'A small police post',
+  bazaar: 'A street market with food stalls', quay: 'A promenade on the canal', halte: 'A bus shelter on the boulevard',
+  court: 'An outdoor basketball court', depot: 'A container yard', plaza: 'An apartment courtyard',
 };
+export const routes = {
+  // half width of the walking path, floor height, far limit, pairs of lanes
+  street: [0, .1, 26, 2], alley: [.92, 0, 15, 1], park: [1.05, .01, 15, 1],
+  station: [1.53, .012, 19, 2], arcade: [1.08, 0, 16, 1], sakura: [1.14, 0, 17, 1],
+  bazaar: [1.09, 0, 22, 2], quay: [1.19, 0, 17, 2], halte: [1.12, 0, 19, 2],
+  court: [2.38, 0, 13, 1], depot: [1.47, 0, 19, 1], plaza: [1.32, 0, 23, 2],
+};
+
 export const hours = {morning: 'Early light', day: 'Bright day', dusk: 'Orange evening', night: 'Night with lamps'}, weathers = {clear: 'Clear', mist: 'Thin mist', rain: 'Rain', snow: 'Snow', petals: 'Falling petals'};
 export const moods = ['plain', 'neon', 'warm', 'pastel', 'fairy', 'blossom'];
 const fail = text => { throw Error('Setting: ' + text); };
 export function checkSetting(s) {
-  if (!s || typeof s !== 'object' || Array.isArray(s)) fail('not a setting'); const extra = Object.keys(s).find(k => !['kind', 'hour', 'weather', 'seed', 'mood', 'full', 'wall', 'accent', 'signs'].includes(k)); if (extra) fail('unknown field ' + String(extra).slice(0, 30));
+  if (!s || typeof s !== 'object' || Array.isArray(s)) fail('not a setting'); const extra = Object.keys(s).find(k => !['kind', 'hour', 'weather', 'seed', 'mood', 'full', 'wall', 'accent', 'signs', 'crowd'].includes(k)); if (extra) fail('unknown field ' + String(extra).slice(0, 30));
   const among = (v, list, what) => { if (!(Array.isArray(list) ? list.includes(v) : Object.hasOwn(list, v))) fail('unknown ' + what); }; among(s.kind, kinds, 'kind'); if (s.hour !== undefined) among(s.hour, hours, 'hour'); if (s.weather !== undefined) among(s.weather, weathers, 'weather'); if (s.mood !== undefined) among(s.mood, moods, 'mood');
+  if (s.crowd !== undefined) among(s.crowd, ['off', 'light', 'busy'], 'crowd');
   if (s.seed !== undefined && !(Number.isInteger(s.seed) && s.seed >= 0 && s.seed <= 99999)) fail('seed is 0 to 99999'); if (s.full !== undefined && !(typeof s.full === 'number' && s.full >= 0 && s.full <= 1)) fail('full is 0 to 1');
   for (const k of ['wall', 'accent']) if (s[k] !== undefined && !/^#[0-9a-f]{6}$/i.test(s[k])) fail(k + ' needs a colour like #aabbcc'); if (s.signs !== undefined && !(Array.isArray(s.signs) && s.signs.length <= 4 && s.signs.every(t => typeof t === 'string' && t.length > 0 && t.length <= 18 && !/[\u0000-\u001f<>]/.test(t)))) fail('signs are up to 4 short words'); return s;
 }

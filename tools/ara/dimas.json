@@ -16,14 +16,13 @@
     "hair": "short04",
     "hairTint": "#1a1410",
     "skin": "young_asian_male",
-    "outfit": "none",
+    "outfit": "male_casualsuit01",
     "jacket": "none",
     "shoes": "sneakers",
     "facialHair": "none",
-    "top": "oversized_tee",
-    "bottom": "baggy_jeans",
+    "top": "none",
+    "bottom": "none",
     "accessories": [
-      "cuban_chain",
       "headphones",
       "sunglasses_sleek",
       "watch_silver"

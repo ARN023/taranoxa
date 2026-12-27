@@ -101,7 +101,7 @@ test('Ara offers named, reusable offline actors with consistent wardrobe and loc
     for (const joint of ['LeftEye', 'LeftFoot', 'RightFoot']) assert.ok(gltf.nodes.some(n => n.name === joint));
     assert.equal(gltf.meshes[0].extras.targetNames.length, 20);
     if (model.id === 'jati') assert.ok(gltf.materials.some(m => m.name === 'Fleece'));
-    if (model.id === 'dimas') assert.ok(gltf.textures.length && gltf.materials.some(m => m.name === 'Oversized tee'));
+    if (model.id === 'dimas') assert.ok(gltf.textures.length && ['Outfit', 'Headphones'].every(name => gltf.materials.some(m => m.name === name)));
     assert.ok((await readFile(new URL('../workbench/press/realm/' + model.id + '.jpg', import.meta.url))).length > 1000);
   }
   const duo = storyboard('Dimas dan Jati berjalan di taman pagi hari.', {style: 'ara'}).scenes[0].scene;
@@ -184,6 +184,56 @@ test('people are described by checked looks, and a shuffle always gives a valid 
   for (const change of bad) assert.throws(() => checkLook({...good, ...change}), /Look:/, JSON.stringify(change).slice(0, 60));
   const plain = resolve(checkLook({...good, figure: 'plain', heft: undefined, wear: good.wear})), lead = resolve(good); assert.ok(lead.build.thigh > plain.build.thigh && lead.build.head < plain.build.head, 'leads have longer legs and a smaller head');
   assert.equal(guess('Ani'), 'girl'); assert.equal(guess('Budi'), 'boy'); assert.equal(guess('Pak Joko'), 'farmer'); assert.equal(guess('Bu Ratna'), 'woman');
+});
+
+test('district names and crowd density survive narration and manual staging', async () => {
+  const {readScenery} = await import('../workbench/wardrobe.mjs');
+  for (const [place, kind] of [
+    ['pasar malam', 'bazaar'], ['tepi sungai', 'quay'], ['halte bus', 'halte'],
+    ['lapangan basket', 'court'], ['depo peti kemas', 'depot'], ['pelataran rusun', 'plaza'],
+  ]) {
+    const {scenes} = storyboard('Dimas berjalan di ' + place + '.', {style: 'ara'});
+    assert.equal(layerOf(scenes[0].scene).place.kind, kind);
+    for (const crowd of ['off','light','busy']) {
+      const scenery = readScenery({kind, crowd, seed: 19});
+      const {scene} = compose('Dimas berjalan.', {style:'ara', scenery, actors:[{name:'Dimas',base:'man',ara:'dimas',action:'walk'}]});
+      const layer = layerOf(scene);
+      assert.equal(layer.place.crowd, crowd);
+      assert.deepEqual(needsOf(scene), [{kind:'body',who:'dimas'}]);
+    }
+  }
+  for (const crowd of ['full', 1, [], '__proto__']) assert.throws(() => readScenery({crowd}), /crowd/);
+});
+
+test('background people share two instanced draws and seek deterministically', async () => {
+  const {Group} = await import('three');
+  const {populate, pedestrians} = await import('../src/realm/passers.js');
+  const s = {kind:'bazaar',seed:7,hour:'night'}, K = {G:new Group()};
+  assert.equal(populate(K,{...s,crowd:'off'},0,true), undefined);
+  assert.equal(populate(K,{kind:'room',crowd:'busy'},0,true), undefined);
+  assert.equal(K.G.children.length, 0);
+  assert.equal(pedestrians(s, 0, false).length, 0);
+  const light = pedestrians({...s,crowd:'light'},0,true);
+  const busy = pedestrians({...s,crowd:'busy'},0,true);
+  assert.equal(light.length, 4);
+  assert.ok(busy.length > 20);
+  assert.notDeepEqual(busy, pedestrians({...s,crowd:'busy',seed:8},0,true));
+  const tick = populate(K,{...s,crowd:'busy'},0,true);
+  assert.equal(K.G.children.length, 2);
+  for (const o of K.G.children) {
+    assert.equal(o.isInstancedMesh, true);
+    assert.equal(o.castShadow, false);
+    assert.equal(o.count, busy.length);
+  }
+  const [body, shadows] = K.G.children;
+  function seek(t) {
+    tick(t);
+    assert.deepEqual(body.instanceMatrix.array, shadows.instanceMatrix.array);
+    return [...body.instanceMatrix.array,...body.geometry.attributes.gait.array];
+  }
+  const initial = seek(.33);
+  assert.notDeepEqual(seek(55.1), initial);
+  assert.deepEqual(seek(.33), initial);
 });
 
 test('places are described by checked settings, and stories pick them', () => {
