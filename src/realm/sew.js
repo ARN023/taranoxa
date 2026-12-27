@@ -9,7 +9,7 @@ const near = 16000, byte = (a, k) => { const n = a.length / k, out = new Int8Arr
 const tight = {
   // Metres in sixteen bits: steps of a sixteenth of a millimetre, up to two metres away.
   position: a => [Int16Array.from(a, v => Math.round(Math.max(-2.04, Math.min(2.04, v)) * near)), 3], rest: a => [Int16Array.from(a, v => Math.round(Math.max(-2.04, Math.min(2.04, v)) * near)), 3],
-  normal: a => [byte(a, 3), 4], way: a => [byte(a, 4), 4], color: a => [byte(a, 3), 4], cuv: a => [new Float32Array(a), 2], skinIndex: a => [Uint8Array.from(a), 4],
+  normal: a => [byte(a, 3), 4], way: a => [byte(a, 4), 4], color: a => [byte(a, 3), 4], cuv: a => [new Float32Array(a), 2], lay: a => [new Float32Array(a), 2], cut: a => [Int16Array.from(a, v => Math.round(Math.max(-2.04, Math.min(2.04, v)) * near)), 4], skinIndex: a => [Uint8Array.from(a), 4],
   // Weights add up to exactly one, or the body would shift by millimetres at every seam.
   skinWeight: a => { const out = new Uint8Array(a.length); for (let i = 0; i < a.length; i += 4) { const w = [a[i], a[i + 1], a[i + 2], a[i + 3]], sum = w[0] + w[1] + w[2] + w[3] || 1, r = w.map(v => Math.round(v / sum * 255)), top = w.indexOf(Math.max(...w)); r[top] += 255 - (r[0] + r[1] + r[2] + r[3]); out.set(r, i); } return [out, 4]; },
 };

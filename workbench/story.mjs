@@ -200,6 +200,19 @@ function addressed(text, speaker, people, near) {
 }
 const sexOf = p => p.look?.sex ?? p.sex ?? (female.has(p.base) ? 'f' : 'm');
 
+// Somebody who looks at their own hands is filmed with their hands in the picture, and a short line right
+// after it, such as "Wrinkled.", is about the hands too. Hands that have grown old stay old.
+const ownHands = /(?<!\p{L})(?:melihat|lihat|menatap|tatap|memandang\w*|pandang\w*|memperhatikan|mengamati|menengok|look(?:s|ed|ing)?(?: down)? at|star(?:es?|ed|ing) at|gaz(?:es?|ed|ing) at)\s+(?:(?:kedua|dua|telapak|punggung|his|her|my|their|own|both)\s+){0,3}(?:tangan|jari|jemari|lengan|hands?|palms?|fingers?)(?:-\p{L}+)?(?:nya|ku)?(?:\s+sendiri)?(?!\s+\p{Lu}|\p{L})/iu, theirHands = /(?<!\p{L})(?:tangan|jari|jemari|kulit|lengan)(?:-\p{L}+)?(?:nya|ku)(?!\p{L})|(?<!\p{L})(?:his|her|my|their) (?:hands?|skin|fingers?)(?!\p{L})/iu, grown = /(?<!\p{L})(?:keriput|berkerut|menua|kisut|wrinkl\w*|aged)(?!\p{L})/iu;
+function handsOf(beats) {
+  let run = null; const old = new Set();
+  beats.forEach((b, i) => {
+    const who = b.actors[0], short = b.text.split(/\s+/).length <= 5, looks = !b.speaker && who && ownHands.test(b.text), goes = !b.speaker && who && run?.name === who.name && run.last === i - 1 && short && (theirHands.test(b.text) || grown.test(b.text) || b.text.split(/\s+/).length <= 2);
+    if (looks) run = {name: who.name, from: i, last: i}; else if (goes) run.last = i; else if (run && run.last < i - 1) run = null;
+    if (looks || goes) who.regard = goes ? 'closer' : 'hand';
+    if (who && !b.speaker && grown.test(b.text) && (looks || goes || theirHands.test(b.text))) { old.add(who.name); if (run?.name === who.name) for (let k = run.from; k < i; k++) for (const a of beats[k].actors) if (a.name === who.name) a.aged = true; }
+    for (const a of b.actors) if (old.has(a.name)) a.aged = true;
+  });
+}
 export function readStory(text, {cast = [], split, parts = null, voiceover = false} = {}) {
   const lines = parts ? parts.map(part => ({text: part, speaker: null, label: null})) : script(text, split), chosen = readCast(cast), played = lines.some(l => l.speaker);
   const {people: all, meet} = gather(lines, chosen), told = lines.filter(l => !l.speaker).map(l => l.text).join(' ');
@@ -262,6 +275,7 @@ export function readStory(text, {cast = [], split, parts = null, voiceover = fal
     if (cast_.length === 1 && cast_[0].action === 'idle' && played && spot && !insideOf(spot) && !resting.test(words) && !step.felt && (single.test(words) || theirs.test(words)) && /\b(jalan|langkah|menuju|arah)\b/i.test(words)) cast_[0].action = 'walk';
     beats.push({...base, spot, sure, time: time ?? 'siang', weather, actors: cast_});
   });
+  handsOf(beats);
   // Lines before the first word about the hour share it, when the story opens in one breath.
   return {lines, beats, played, notes, people: people.map((p, k) => ({...known[k], sex: sexOf(p), auto: p.auto, said: p.said}))};
 }

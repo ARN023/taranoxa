@@ -148,3 +148,20 @@ test('builds, heights and ages reach the body, and a plain look stays as it was'
   assert(body({age: .86}).drawn.old > .8); assert.equal(body({age: .1}).drawn.old, 0); assert(body({age: .86}).manner.stoop > .1); assert(body({face: {jaw: 1}}).drawn.jaw > body({face: {jaw: -1}}).drawn.jaw); for (const bad of [{frame: 'giant'}, {tall: 3}]) assert.throws(() => checkLook({sex: 'm', wear: [{item: 'tee'}, {item: 'jeans'}, {item: 'sneakers'}], ...bad}));
   for (const n of ['robe', 'cuirass', 'cloak', 'hood']) assert(items[n]); assert.equal(airOf({kind: 'street', weather: 'wet'}).wet, 1); assert(airOf({kind: 'woods', mood: 'haze'}).thick > airOf({kind: 'woods'}).thick);
 });
+
+test('whoever looks at their own hands is filmed with them, and old hands stay old', () => {
+  const read = text => readStory(text, {split}).beats, own = (b, name) => b.actors.find(a => a.name === name) ?? {};
+  const beats = read('Haru berlari ke warung.\nMalamnya, Haru kaget melihat tangannya. Keriput.\nHaru: Kek, aku sudah berapa lama di sini?\nKakek: Lima menit.'); assert.deepEqual(beats.map(b => b.actors[0]?.regard ?? null), [null, 'hand', 'closer', null, null]); assert.deepEqual(beats.map(b => !!own(b, 'Haru').aged), [false, true, true, true, true]); assert(!beats.some(b => own(b, 'Kakek').aged));
+  for (const text of ['Sari menatap kedua tangannya.', 'Sari memandangi telapak tangannya sendiri.', 'Sari stares at her hands.', 'Sari looked down at her own fingers.']) assert.equal(read(text)[0].actors[0].regard, 'hand', text);
+  for (const text of ['Sari melihat tangan Budi.', 'Sari melihat toko itu.', 'Telur itu ada di tangannya.', 'Kakek yang keriput tersenyum.']) assert(!read(text)[0].actors.some(a => a.regard || a.aged), text);
+  for (const style of ['kabut', 'imut', 'kini']) { const {scenes} = storyboard('Haru berlari ke warung.\nMalamnya, Haru kaget melihat tangannya. Keriput.', {style, ratio: '9:16'}), stage = s => s.scene.graph.layers.find(l => l.space === 'realm'), seen = scenes.filter(s => /tangannya|Keriput/.test(s.caption)).map(stage); assert(seen.length >= 2); for (const l of seen) { checkRealm(l); assert(l.cast[0].right.some(g => ['behold', 'turned'].includes(g[1])), style); assert(l.cast[0].aged > 0 && l.cast[0].look.at(-1)[2] > .2); } assert.notDeepEqual(seen[0].camera, seen[1].camera); }
+  assert.throws(() => checkRealm({...compose('Halo.', {style: 'kabut', seconds: 2, scenery: {kind: 'street', seed: 1}, place: 'plain', actors: [{base: 'boy', name: 'Haru', action: 'idle', mood: 'calm'}]}).scene.graph.layers.find(l => l.space === 'realm'), cast: [{who: 'hero', at: [0, 0, 0], aged: 2}]}), /aged/);
+});
+
+test('hands do what fits the picture and what they carry', () => {
+  const stage = (text, more = {}) => compose(text, {style: 'kabut', seconds: 3, seed: 7, shot: 'medium', scenery: {kind: 'stall', seed: 5}, place: 'plain', actors: [{base: 'boy', name: 'Haru', action: 'idle', mood: 'happy'}], ...more}).scene.graph.layers.find(l => l.space === 'realm').cast[0], used = a => [...(a.left ?? []), ...(a.right ?? [])].map(g => g[1]);
+  // One hand cannot clap, pray or fold itself, and nobody clenches their fists because they ran.
+  for (let seed = 1; seed < 12; seed++) { const a = stage('Satu onigiri, Kek!', {seed, speaker: 'Haru', actors: [{base: 'boy', name: 'Haru', action: 'talk', mood: 'happy'}]}); assert.equal(a.thing?.item ?? a.thing, 'onigiri'); assert(!used(a).some(g => ['clap', 'pray', 'cross', 'hug'].includes(g)), used(a).join()); const ran = stage('Haru berlari ke warung.', {seed, shot: 'wide', actors: [{base: 'boy', name: 'Haru', action: 'run', mood: 'determined'}]}); assert(ran.walk && !used(ran).includes('clench')); }
+  // Close to a face a hand is at the face, or not in the picture.
+  for (const mood of ['worried', 'shocked', 'scared', 'happy', 'angry']) for (let seed = 1; seed < 8; seed++) for (const g of used(stage('Haru diam.', {seed, shot: 'close', actors: [{base: 'boy', name: 'Haru', action: 'idle', mood}]}))) assert(['hang', 'cover', 'cheek', 'wipe', 'palm', 'chin', 'peace'].includes(g), mood + ' ' + g);
+});

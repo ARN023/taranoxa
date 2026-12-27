@@ -13,7 +13,7 @@ export const levelOf = place => place && typeof place === 'object' ? inside(plac
 // Someone new is described by a look instead of a name.
 export const identity = a => a.person ? 'person-' + hash(JSON.stringify(a.person)) : a.who;
 export const props = ['lantern', 'spear', 'cane'];
-export const gestures = ['hang', 'hips', 'stop', 'point', 'aside', 'scold', 'offer', 'usher', 'chin', 'heart', 'carry', 'lift', 'wave', 'cup', 'cheek', 'cover', 'palm', 'wipe', 'cross', 'fist', 'clench', 'peace', 'pray', 'shrug', 'hold', 'raise', 'reach', 'clap', 'hug', 'read', 'serve', 'shelter'];
+export const gestures = ['hang', 'hips', 'stop', 'point', 'aside', 'scold', 'offer', 'usher', 'chin', 'heart', 'carry', 'lift', 'wave', 'cup', 'cheek', 'cover', 'palm', 'wipe', 'cross', 'fist', 'clench', 'peace', 'pray', 'shrug', 'hold', 'raise', 'reach', 'clap', 'hug', 'read', 'serve', 'shelter', 'behold', 'turned'];
 export const things = ['phone', 'umbrella', 'cup', 'letter', 'bag', 'book', 'onigiri', 'cloth', 'tray'];
 // How people get from one place to another. fly is the part of a step with no foot on the ground.
 export const paces = {stroll: {len: .705, time: .565}, hurry: {len: .86, time: .435}, run: {len: 1.02, time: .335, fly: 1}, trot: {len: .60, time: .270, fly: .75}, skip: {len: .66, time: .400, fly: .9}, drag: {len: .44, time: .800}, sneak: {len: .50, time: .720}};
@@ -36,7 +36,7 @@ export function checkRealm(layer) {
   for (const k of ['draft', 'drawn']) if (layer[k] !== undefined && layer[k] !== true) fail(k);
   if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
   for (const a of layer.cast) {
-    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote'], 'actor'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
+    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote', 'aged'], 'actor'); if (a.aged !== undefined) number(a.aged, 0, 1, 'aged'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
     if (a.person !== undefined) { if (a.who !== undefined) fail('an actor has a name or a description'); checkLook(a.person); } else if (!Object.hasOwn(actors, a.who)) fail('actor');
     vector(a.at, 3, 40, 'actor mark');
     if (a.walk !== undefined) { only(a.walk, ['from', 'to', 't', 'pace'], 'walk'); number(a.walk.from, -40, 10, 'walk start'); if (a.walk.to !== undefined) { number(a.walk.to, -40, 12, 'walk end'); if (a.walk.to - a.walk.from < .9) fail('walk is too short'); } if (a.walk.t !== undefined) number(a.walk.t, -6, limits.seconds, 'walk time'); if (!Object.hasOwn(paces, a.walk.pace)) fail('walk pace'); }

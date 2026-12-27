@@ -173,7 +173,7 @@ export function persona(input) {
   if (typeof input === 'string') input = {base: input};
   const base = byId.get(input?.base);
   if (!base) throw Error('Karakter tidak ditemukan.');
-  const extra = Object.keys(input).find(k => !['base', 'name', 'colors', 'look', 'action', 'mood', 'prior'].includes(k));
+  const extra = Object.keys(input).find(k => !['base', 'name', 'colors', 'look', 'action', 'mood', 'prior', 'regard', 'aged'].includes(k));
   if (extra) throw Error('Data karakter tidak dikenal: ' + extra);
   const name = input.name === undefined || input.name === '' ? base.name : input.name;
   if (typeof name !== 'string' || !/^[\p{L}\p{N}][\p{L}\p{N} .'-]{0,23}$/u.test(name.trim())) throw Error('Nama karakter maksimal 24 huruf.');
@@ -197,7 +197,7 @@ export function readActors(value) {
   return value.map(actor => {
     if (!verbs.some(v => v.id === actor?.action)) throw Error('Pilih aksi yang tersedia.');
     if (actor.mood !== undefined && !isMood(actor.mood)) throw Error('Pilih suasana hati yang tersedia.');
-    return {...persona(actor), action: actor.action, mood: actor.mood ?? moodFor(actor.action), ...(isMood(actor.prior) ? {prior: actor.prior} : {})};
+    return {...persona(actor), action: actor.action, mood: actor.mood ?? moodFor(actor.action), ...(isMood(actor.prior) ? {prior: actor.prior} : {}), ...(['hand', 'closer'].includes(actor.regard) ? {regard: actor.regard} : {}), ...(actor.aged === true ? {aged: true} : {})};
   });
 }
 export const isPlace = id => settings.some(s => s.id === id);

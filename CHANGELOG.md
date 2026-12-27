@@ -33,6 +33,11 @@
 - Keep people themselves in every world. Kota Sakura, Kota Kita, Malam Neon and Negeri Kabut give one name the same haircut, features, height and build, in shades that suit the place, and the drawn styles use the same colours.
 - Keep the clothes below from showing through the clothes above when an arm is raised or a knee bends.
 - Let long hair of the human actors flow over collars and shoulders in one curve, wind curls into ringlets, thin the hairline, and match hands to faces. Main characters are about eight heads high.
+- Keep hands quiet. Fists only shake when somebody is afraid or angry, slowly and less and less, and whoever arrives at a run catches their breath. A wrist now turns like a joint, so a hand never flips over within one picture, and one hand no longer claps by itself.
+- Let a raised arm take its shoulder and collarbone along, and share the pull among the cloth around it, so a shirt no longer tears at the shoulder.
+- Cut shirts, tunics and jackets from flat panels. Prints keep their size over the chest and the shoulders and break only at the seams. Tunics have a sewn neckline.
+- Comb the hair of the human actors out of single strands that end where they like, with a flatter layer under every wave, and soften how the light falls on it.
+- Show the hands of somebody who looks at them: "Haru melihat tangannya" puts his face and his hand into one picture, and a short line after it, such as "Keriput.", shows the hand as he sees it. Hands that have grown old stay old until the end of the story.
 - Light places like a film set: wet ground with real reflections, rings and splashes, shafts of sun past branches and roofs, clouds with a lit side, layered mist, shade that takes the colour of the place around it, and in close pictures of human actors a lamp on the side the face is turned to.
 - Fill streets with deep windows, sills, curtains, plants, coolers, roof tanks and people far down the road, and stores with goods. Leaves move in the wind.
 - List the people, places and length of a story while it is typed, and point out names and places the studio does not know, there and before an export.

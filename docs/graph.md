@@ -154,6 +154,7 @@ Someone described by a `person` acts with the whole body:
 
 - A new `mood` changes face, posture, breathing and hands, and starts with its own reaction. `beats` add short movements at a moment, with an optional length and strength. [feel.js](../src/realm/feel.js) lists both.
 - `thing` is a phone, umbrella, cup, letter, bag, book, onigiri, cloth or tray. The gestures `read`, `hold`, `serve` and `shelter` carry them. `reach` stretches a hand to a point in the place.
+- `behold` holds a hand up before its owner's own eyes, palm first, and `turned` shows them the back of it. `aged` from 0 to 1 draws creases, spots and veins on the hands and a few lines on the face.
 - `emote` shows a comic sign beside the head for some seconds.
 - `shadow: false` leaves someone without a shadow. `dusk` turns a cute figure into a shadow with a glowing face, `thin` makes them flat as paper, and `lie` lays them on the ground. Each is a list of moments from 0 to 1, so a shadow can get up and walk away.
 

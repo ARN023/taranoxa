@@ -6,7 +6,7 @@ Peluncur membuka studio. Tulis beberapa kalimat, pilih rasio, lalu klik **Jadika
 
 Tulis juga waktu dan cuacanya kalau perlu. "Malamnya" mengubah jam, dan "setelah hujan reda" membuat jalan basah yang memantulkan orang dan lampu.
 
-Sebutkan juga perasaannya, misalnya "Budi berjalan sedih" atau "Tiba-tiba Budi takut". Perasaan menentukan wajah, gerak, jarak kamera, warna, dan musik. Panel **Suara** mengatur musik, suasana dan efek, serta gumam tokoh. Untuk memakai suara narator, klik **Buat dengan suara narator**. Kamu bisa memakai rekaman sendiri, yang dicocokkan di komputermu, atau membuat suara lewat akun ElevenLabs-mu. Biaya kreditnya ditampilkan dulu sebelum dikirim. Untuk contoh cerita yang utuh, pilih template dari kelompok **Film pendek**. Rinciannya ada di [panduan studio](studio.md) (bahasa Inggris).
+Sebutkan juga perasaannya, misalnya "Budi berjalan sedih" atau "Tiba-tiba Budi takut". Kalimat seperti "Budi melihat tangannya" memperlihatkan tangannya dari dekat. Perasaan menentukan wajah, gerak, jarak kamera, warna, dan musik. Panel **Suara** mengatur musik, suasana dan efek, serta gumam tokoh. Untuk memakai suara narator, klik **Buat dengan suara narator**. Kamu bisa memakai rekaman sendiri, yang dicocokkan di komputermu, atau membuat suara lewat akun ElevenLabs-mu. Biaya kreditnya ditampilkan dulu sebelum dikirim. Untuk contoh cerita yang utuh, pilih template dari kelompok **Film pendek**. Rinciannya ada di [panduan studio](studio.md) (bahasa Inggris).
 
 ## Render pertama tanpa akun atau API key
 

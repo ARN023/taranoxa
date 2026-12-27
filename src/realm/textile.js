@@ -11,11 +11,11 @@ float slub(vec2 uv){return .5*n2(uv*vec2(420.,11.))+.5*n2(uv*vec2(12.,420.)+9.);
 vec2 kawung(vec2 p){p=fract(p)-.5;float d=9.,s=9.;for(int i=0;i<4;i++){vec2 k=vec2(i<2?1.:-1.,(i==0||i==2)?1.:-1.),q=p-k*.25;vec2 r=vec2(dot(q,k),dot(q,vec2(-k.y,k.x)))*.7071;d=min(d,length(r*vec2(1./.300,1./.150))-1.);s=min(s,length(r*vec2(1./.17,1./.022))-1.);}return vec2(d,s);}
 float dash(float a,float b,float at,float w,float n){return smoothstep(w,w*.45,abs(b-at))*smoothstep(.10,.18,fract(a*n))*smoothstep(.80,.70,fract(a*n));}`;
 // place: how to find cloth coordinates, in metres. trim: woven borders. sew: rows of stitches.
-export function textile({color, accent = '#8f7240', deep = '#1d2433', thread = 620, place = 'vCuv', trim = [], sew = [], dirt = 0, wool = false, double = false, side = double ? THREE.DoubleSide : THREE.FrontSide, extra = '', intro = '', worn = .5, gloss = .10}) {
+export function textile({color, accent = '#8f7240', deep = '#1d2433', thread = 620, place = 'vCuv', trim = [], sew = [], dirt = 0, wool = false, double = false, side = double ? THREE.DoubleSide : THREE.FrontSide, extra = '', intro = '', worn = .5, gloss = .10, cut = false}) {
   const m = new THREE.MeshPhysicalMaterial({color, side, roughness: 1, specularIntensity: gloss, sheen: wool ? .55 : .22, sheenRoughness: wool ? .55 : .75, sheenColor: new THREE.Color(color).lerp(new THREE.Color('#d8cbb0'), .45)});
   m.onBeforeCompile = s => { soften(s, wool ? '.16,.14,.12' : '.10,.09,.08'); const cu = place === 'vCuv';
-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;attribute vec3 rest;' + (cu ? 'attribute vec2 cuv;varying vec2 vCuv;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;' + (cu ? 'vCuv=cuv;' : ''));
-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;' + (cu ? 'varying vec2 vCuv;' : '') + noise + lib + intro).replace('#include <color_fragment>', `
+    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;attribute vec3 rest;' + (cu ? 'attribute vec2 cuv;varying vec2 vCuv;' : '') + (cut ? 'attribute vec4 cut;varying vec4 vCut;' : '')).replace('#include <begin_vertex>', '#include <begin_vertex>\nvRest=rest;' + (cu ? 'vCuv=cuv;' : '') + (cut ? 'vCut=cut;' : ''));
+    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec3 vRest;' + (cu ? 'varying vec2 vCuv;' : '') + (cut ? 'varying vec4 vCut;' : '') + noise + lib + intro).replace('#include <color_fragment>', `
       vec3 p=vRest;vec2 uv=${place};float tone,wv=weave(uv,${f(thread)},tone),sl=slub(uv),big=n2(uv*5.)*.6+n2(uv*13.)*.4,hh=wv*${wool ? '.00016' : '.00022'}+sl*${wool ? '.0004' : '.00055'},cavity=.52+.60*wv;vec3 c=diffuseColor.rgb;
       c*=(.62+.62*big)*(.72+.56*sl)*(.80+.42*tone);${wool ? 'float felt=n3(p*420.);c*=.78+.44*felt;hh+=felt*.00030;c=mix(c,c*vec3(1.25,1.18,.95),smoothstep(.55,.8,n2(uv*31.))*.4);' : ''}
       c=mix(c,c*1.55+.012,smoothstep(.62,.86,big+.18*sl)*${f(worn)});
@@ -25,7 +25,7 @@ export function textile({color, accent = '#8f7240', deep = '#1d2433', thread = 6
       ${extra}
       c*=mix(1.,cavity,.75);if(!gl_FrontFacing)c*=.42;diffuseColor.rgb=c;`).replace('#include <normal_fragment_maps>', 'normal=bend(-vViewPosition,normal,hh,1.);').replace('#include <roughnessmap_fragment>', 'float roughnessFactor=clamp(.98-.12*wv,.6,1.);');
     if (dirt && cu) { s.vertexShader = s.vertexShader.replace('varying vec2 vCuv;', 'varying vec2 vCuv;varying float vLow;').replace('vCuv=cuv;', 'vCuv=cuv;vLow=position.y;'); s.fragmentShader = s.fragmentShader.replace('varying vec2 vCuv;', 'varying vec2 vCuv;varying float vLow;'); } };
-  const own = sameAs('cloth', accent, deep, thread, place, trim, sew, dirt, wool, extra, intro, worn); m.customProgramCacheKey = () => own; return m;
+  const own = sameAs('cloth', accent, deep, thread, place, trim, sew, dirt, wool, extra, intro, worn, ...(cut ? [1] : [])); m.customProgramCacheKey = () => own; return m;
 }
 // Leather that has been carried for years: pores, cracks, pale edges, a row of thick thread.
 export function hide({color, edge = 0, clip = false, intro = '', place = 'vCuv', scale = 1, stitch = true, crack = 1, extra = '', double = false, side = double ? THREE.DoubleSide : THREE.FrontSide}) {

@@ -18,8 +18,8 @@ export const beats = {
   hop: {l: .85, f: (d, k, o) => { o.y -= k * (.055 * bump(d, 0, .22) + .050 * bump(d, .54, .84)); const u = (d - .17) / .36; if (u > 0 && u < 1) o.air += k * .115 * 4 * u * (1 - u); o.shrug += k * .10 * bump(d, .1, .6); o.bend -= k * .06 * bump(d, .1, .6); }},
   bounce: {l: 1.6, f: (d, k, o, l) => { const e = swell(d, .1, l - .35, .25); o.y -= k * e * .030 * (1 - cos(2 * PI * 2.3 * d)) / 1; o.tilt += k * e * .07 * sin(2 * PI * 1.15 * d); o.shrug += k * e * .04 * (1 + sin(2 * PI * 2.3 * d)); }},
   perk: {l: .7, f: (d, k, o) => { const e = swell(d, .10, .10, .5); o.y += k * .012 * e; o.lean -= k * .05 * e; o.bend -= k * .07 * e; o.shrug += k * .06 * e; }},
-  gasp: {l: 1.0, f: (d, k, o) => { const e = swell(d, .07, .22, .7); o.lean -= k * .13 * e; o.bend -= k * .05 * e; o.shrug += k * .17 * e; o.y += k * .012 * e; o.z -= k * .045 * e; }},
-  recoil: {l: 1.2, f: (d, k, o) => { const e = swell(d, .10, .45, .6); o.lean -= k * .17 * e; o.shrug += k * .15 * e; o.z -= k * .085 * e; o.y -= k * .030 * e; o.twist += k * .10 * e; }},
+  gasp: {l: 1.0, f: (d, k, o) => { const e = swell(d, .16, .16, .67); o.lean -= k * .13 * e; o.bend -= k * .05 * e; o.shrug += k * .17 * e; o.y += k * .012 * e; o.z -= k * .045 * e; }},
+  recoil: {l: 1.2, f: (d, k, o) => { const e = swell(d, .17, .40, .6); o.lean -= k * .17 * e; o.shrug += k * .15 * e; o.z -= k * .085 * e; o.y -= k * .030 * e; o.twist += k * .10 * e; }},
   lunge: {l: 1.0, f: (d, k, o) => { const w = bump(d, 0, .20), e = S(.14, .26, d) * (1 - S(.50, 1.0, d)); o.lean += k * (.17 * e - .06 * w); o.z += k * .080 * e; o.bend -= k * .05 * e; o.shrug += k * .08 * e; o.y -= k * .020 * e; }},
   stomp: {l: .7, f: (d, k, o) => { o.kick += k * .13 * bump(d, .05, .34); const e = S(.24, .36, d) * exp(-max(0, d - .36) * 9) * (1 - S(.6, .7, d)); o.y -= k * .035 * e; o.lean += k * .07 * e; o.shrug += k * .10 * bump(d, 0, .5); }},
   sigh: {l: 2.0, f: (d, k, o) => { const a = bump(d, 0, .85), b = S(.55, 1.1, d) * (1 - S(1.5, 2.0, d)); o.shrug += k * (.13 * a - .08 * b); o.lean += k * (-.05 * a + .10 * b); o.bend += k * (-.05 * a + .14 * b); o.y -= k * .012 * b; }},
@@ -27,7 +27,7 @@ export const beats = {
   laugh: {l: 1.8, f: (d, k, o, l) => { const e = swell(d, .12, l - .55, .43), p = .5 + .5 * sin(2 * PI * 4.4 * d); o.lean += k * e * (.045 * p - .05 + .10 * sin(2 * PI * .55 * d)); o.shrug += k * e * (.05 + .07 * p); o.bend -= k * e * (.09 - .05 * p); o.y -= k * e * .010 * p; o.tilt += k * e * .06 * sin(2 * PI * .8 * d); }},
   nod: {l: .95, f: (d, k, o) => { const e = swell(d, .05, .5, .4); o.bend += k * e * .15 * (.4 + sin(2 * PI * 2.3 * d - .6)); }}, shake: {l: 1.25, f: (d, k, o) => { const e = swell(d, .08, .6, .55); o.twist += k * e * .30 * sin(2 * PI * 2.0 * d); }},
   tilt: {l: 1.6, f: (d, k, o) => { o.tilt += k * .20 * swell(d, .18, .9, .5); o.lean += k * .04 * swell(d, .2, .8, .5); }}, shrink: {l: 1.4, f: (d, k, o) => { const e = swell(d, .2, .6, .6); o.shrug += k * .12 * e; o.bend += k * .12 * e; o.y -= k * .022 * e; }}, melt: {l: 1.8, f: (d, k, o) => { const e = swell(d, .35, .7, .7); o.tilt += k * .12 * e; o.y -= k * .016 * e; o.side += k * .025 * sin(2 * PI * .6 * d) * e; }},
-  bow: {l: 1.7, f: (d, k, o) => { const e = swell(d, .38, .55, .6); o.lean += k * .62 * e; o.bend += k * .20 * e; o.z -= k * .05 * e; }}, slump: {l: 2.6, f: (d, k, o, l) => { const e = swell(d, .3, l - 1.0, .7); o.lean += k * .30 * e; o.bend += k * .38 * e; o.shrug -= k * .10 * e; o.y -= k * .05 * e; }}, shiver: {l: 1.2, f: (d, k, o, l) => { const e = swell(d, .08, l - .5, .42); o.twist += k * e * .035 * sin(2 * PI * 11 * d); o.side += k * e * .006 * sin(2 * PI * 9.3 * d); o.shrug += k * e * .10; }},
+  bow: {l: 1.7, f: (d, k, o) => { const e = swell(d, .38, .55, .6); o.lean += k * .62 * e; o.bend += k * .20 * e; o.z -= k * .05 * e; }}, slump: {l: 2.6, f: (d, k, o, l) => { const e = swell(d, .3, l - 1.0, .7); o.lean += k * .30 * e; o.bend += k * .38 * e; o.shrug -= k * .10 * e; o.y -= k * .05 * e; }}, shiver: {l: 1.2, f: (d, k, o, l) => { const e = swell(d, .08, l - .5, .42); o.twist += k * e * .026 * sin(2 * PI * 6.8 * d); o.side += k * e * .005 * sin(2 * PI * 5.9 * d); o.shrug += k * e * .10; }},
 };
 export const beatNames = Object.keys(beats);
 // One curve for everything: the slow part follows the mood by springs, the quick part is beats.
@@ -38,7 +38,9 @@ export function performer({mood = [], beats: asked = []}, {track, to, seed = 0})
   const events = [...list.slice(1).filter(([, m], i) => onset[m] && m !== list[i][1]).map(([t, m]) => ({t: t + .02, name: onset[m], k: .85})), ...asked.map(([t, name, l, k = 1]) => ({t, name, l, k}))].map(e => ({...e, l: e.l ?? beats[e.name].l}));
   const at = t => {
     const o = {y: 0, z: 0, side: 0, air: 0, kick: 0, lean: 0, bend: 0, tilt: 0, twist: 0, shrug: 0}; for (const k of ['lean', 'bend', 'tilt', 'shrug']) if (slow[k]) o[k] += slow[k](t); if (slow.tilt) o.tilt *= seed % 2 ? 1 : -1; if (slow.low) o.y -= slow.low(t); if (slow.turn) { o.twist += slow.turn(t) * (seed % 2 ? 1 : -1); } if (slow.bob) { const b = slow.bob(t); o.y -= b * (1 - cos(t * 6.6 + seed)); o.tilt += b * 1.6 * sin(t * 3.3 + seed); }
-    if (slow.quake) { const q = slow.quake(t); o.side += q * .0045 * sin(t * 67 + seed) * sin(t * 13); o.twist += q * .016 * sin(t * 71 + 1); o.lean += q * .008 * sin(t * 83 + 2); o.shrug += q * .02 * sin(t * 59); }
+    // Fear shakes hardest when it comes and then settles. It is slow enough to be seen as trembling and
+    // never as a picture that jumps.
+    o.quake = 0; if (slow.quake) { const since = max(0, t - (list.findLast(([at]) => at <= t)?.[0] ?? -10)), q = o.quake = slow.quake(t) * (.18 + .82 * exp(-since / .9)) * (.72 + .28 * sin(t * 2.3 + seed)); o.side += q * .0035 * sin(t * 39 + seed); o.twist += q * .010 * sin(t * 43 + 1); o.lean += q * .006 * sin(t * 36 + 2); o.shrug += q * .016 * sin(t * 41); }
     for (const e of events) { const d = t - e.t; if (d <= 0 || d >= e.l) continue; const {f, l} = beats[e.name]; f(f.length > 3 ? d : d * l / e.l, e.k, o, e.l); }
     o.breath = breath(t); o.energy = energy(t); return o;
   };
