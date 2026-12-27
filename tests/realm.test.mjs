@@ -236,6 +236,39 @@ test('background people share two instanced draws and seek deterministically', a
   assert.deepEqual(seek(.33), initial);
 });
 
+test('citizens vary independently across locations without loading any other actors', async () => {
+  const {pedestrians, populate} = await import('../src/realm/passers.js');
+  const {Group} = await import('three');
+  const busy = kind => ({kind, hour:'dusk', seed:7, crowd:'busy'});
+  const market = pedestrians(busy('bazaar'), 0, true);
+  const unique = key => new Set(market.map(p => p[key]));
+  assert.equal(market.length, 34);
+  assert.equal(unique('shirt').size, 16);
+  assert.equal(unique('cut').size, 8);
+  assert.equal(unique('face').size, 8);
+  assert.equal(unique('hair').size, 7);
+  assert.equal(new Set(market.map(p => [p.cut,p.shirt,p.pants,p.hair,p.face].join('/'))).size, market.length);
+  assert.ok(market.filter(p => p.task === 'sell').every(p => !p.travel && Math.abs(p.x) > 3.8));
+  assert.ok(market.filter(p => p.task === 'shop').every(p => !p.travel && Math.abs(p.x) < 2.6));
+  const jobs = new Set(['halte','bazaar','quay'].flatMap(kind =>
+    pedestrians(busy(kind), 0, true).map(p => p.task)));
+  for (const task of ['shop','sell','walk','run','phone','call','coffee','carry','chat','wait']) assert.ok(jobs.has(task), task);
+
+  const group = new Group(), tick = populate({G:group}, busy('bazaar'), 0, true);
+  const geometry = group.children[0].geometry;
+  assert.ok(geometry.index.count / 3 < 2100, 'bounded triangles per pedestrian');
+  const attributes = ['coat','skinTone','denim','profile','style','gait'];
+  for (const key of attributes) assert.equal(geometry.attributes[key].count,market.length);
+  const shopper = market.findIndex(p => p.task === 'shop');
+  const pose = t => {
+    tick(t);
+    return geometry.attributes.gait.getZ(shopper);
+  };
+  assert.notEqual(pose(0),pose(1.2));
+  assert.equal(pose(.17),pose(.17));
+  assert.ok([...group.children[0].instanceMatrix.array].every(Number.isFinite));
+});
+
 test('places are described by checked settings, and stories pick them', () => {
   for (const kind of Object.keys(kinds)) for (const time of ['pagi', 'siang', 'sore', 'malam']) assert.equal(settingFor({place: 'plain', time, weather: 'rain', scenery: {kind, seed: 5}, theme: 'kota'}).kind, kind);
   for (const bad of [{kind: 'moonbase'}, {kind: 'street', seed: -1}, {kind: 'street', signs: ['<b>x</b>']}, {kind: 'street', script: 1}, {kind: 'street', wall: 'red'}]) assert.throws(() => checkSetting(bad), /Setting:/);

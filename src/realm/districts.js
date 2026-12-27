@@ -55,13 +55,15 @@ export function districts({K, slab, stuff, wet, paint, concrete, board, word, L,
     slab(18,38,stuff.paver(wet,true),0,-10);
     skyline();
     const tents = ['#b3472c','#206264','#e5a52d','#365574','#b34859','#647b42'];
-    const names = ['SATE AYAM','ES JERUK','MARTABAK','NASI GORENG','BAKSO','ROTI BAKAR'];
+    const names = ['BUAH SEGAR','ES JERUK','ASINAN','RUJAK','JUS BUAH','KEBUN KITA'];
     const start = Math.floor(r()*6);
     for (const side of [-1,1]) {
       for(let j=0;j<7;j++) {
         const x = 3.89*side, z=1-j*3.75, k=(j+side+start+6)%6;
-        part(x,.44,z,2.32,.88,3.48,tents[k]);
-        part(x,.91,z,2.46,.085,3.66,ivory);
+        // Leave the rear half of the booth open for the seller.
+        part(x-side*.66,.44,z,1.02,.88,3.48,tents[k]);
+        part(x-side*.66,.91,z,1.14,.085,3.66,ivory);
+        for (let l=0;l<5;l++) part(x-side*1.174,.18+.133*l,z,.018,.014,3.47,'#895637');
         part(x+side*1.32,1.4,z,.16,2.8,3.63,'#55372a');
         for (const d of [-1,1]) {
           part(x+1.15*d,1.19,z+1.68,.06,2.38,.06,ink);
@@ -72,16 +74,16 @@ export function districts({K, slab, stuff, wet, paint, concrete, board, word, L,
         for(let i=0;i<4;i++) {
           const z0 = z+1.21-i*.81;
           part(x-side*.62,1.024,z0,.72,.15,.745,'#9b643f');
-          for(let f=0;f<11;f++) part(x-side*(.41+r()*.45),1.15+r()*.12,z0+r()*.55-.28,.096,.11,.096,
+          for(let f=0;f<11;f++) part(x-side*(.41+r()*.45),1.128+r()*.10,z0+r()*.55-.28,.089,.086,.089,
             ['#be4621','#dba72a','#7d953c','#df7236'][(i+j)%4],0,3);
         }
         if (j>0 && j<5) {
-          sign(x-side*1.45,1.89,z,2.32,.43,word([names[k]]),tents[k],-side*1.21);
-          light(x-side*1.68,1.9,z,1.55,'#ffb767',4.6);
+          sign(x-side*1.45,1.994,z,2.32,.39,word([names[k]]),tents[k],-side*1.21);
+          light(x-side*1.68,1.9,z,1.14,'#ffb767',4.6);
         }
       }
     }
-    for(let j=0;j<6;j++) strings(-2-j*3.78,3.12+r()*.45);
+    for(let j=0;j<6;j++) strings(-2-j*3.78,3.69+r()*.33);
     part(0,3.46,-10.2,5.8,.86,.19,'#973b30');
     sign(0,3.46,-10.09,5.62,.71,word(['PASAR MALAM','PASAR SENJA']),'#973b30');
   }
@@ -127,9 +129,29 @@ export function districts({K, slab, stuff, wet, paint, concrete, board, word, L,
     part(-4.91,1.73,-9,2.92,2.79,10.55,bus);
     part(-4.91,2.12,-3.68,2.71,1.58,.13,ink);
     part(-4.91,.8,-3.69,2.91,.32,.17,ivory);
+    part(-4.91,2.054,-3.607,.037,1.45,.025,'#141820');
+    part(-4.91,.486,-3.69,2.84,.13,.15,ink);
+    part(-4.91,.69,-3.573,.48,.17,.07,brass);
+    for (let j=0;j<4;j++) part(-4.91,.931+j*.062,-3.566,1.26,.033,.053,ink);
+    for (const z of [-5.55,-12.74]) {
+      part(-3.397,.41,z,.035,.65,.65,'#626672',0,3);
+      part(-3.378,.41,z,.036,.37,.37,'#35393c',0,3);
+      for (let j=0;j<7;j++) part(-3.36,.41+.24*Math.sin(2*Math.PI*j/7),z+.24*Math.cos(2*Math.PI*j/7),
+        .025,.035,.035,ivory,0,3);
+    }
+    for (const z of [-4.32,-10.58]) {
+      part(-3.342,1.56,z,.06,2.41,1.23,'#181e25');
+      for (const d of [-1,1]) {
+        part(-3.3,1.68,z+.303*d,.03,2.02,.516,'#3a4c55');
+        part(-3.277,1.31,z+.303*d,.02,.09,.516,brass);
+      }
+    }
     for(const d of [-1,1]) {
       beam(-4.91+d*1.04,.8,-3.56,.55,.17,.04,'#ffde9c');
       part(-4.91+d*1.57,2.12,-3.5,.23,.44,.24,ink);
+      part(-4.91+d*1.39,2.34,-3.55,.404,.077,.11,ink);
+      part(-4.91+d*1.286,1.11,-3.69,.16,.18,.123,brass);
+      part(-4.91+d*.56,1.54,-3.59,.92,.03,.041,'#101922',.13);
     }
     sign(-4.91,2.94,-3.59,2.62,.39,word(['07   KOTA','B2   SELATAN']),ink);
     for(let i=0;i<8;i++) part(-3.41,2.16,-4.45-i*1.23,.085,1.48,1.12,ink);
