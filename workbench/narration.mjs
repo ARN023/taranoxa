@@ -11,6 +11,7 @@ import {film2d, film3d} from './staging.mjs';
 import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
 import {sentences} from './speech.mjs';
 import {roleOf} from '../src/realm/roster.js';
+import {planAra, blockAra} from './ara-director.mjs';
 import {directAra, includeAra} from './ara.mjs';
 import {cards, castAra, letterRealm, stageRealm} from './realm.mjs';
 import {coloursOf, code, dressCast, kinds as settings, readScenery} from './wardrobe.mjs';
@@ -345,7 +346,7 @@ export function readSeries(value) {
   }
   return Object.keys(out).length ? out : null;
 }
-export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, event = null, speaker = null, card = null, about = null, scenery = null, shades = null, spot = null, town = null, classic = false, format = 'none', step = 1, steps = 1, day = step} = {}) {
+export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, seconds = 4, seed = 1, style: styleId = 'kosmik', actors = [], place = 'park', night = false, time = night ? 'malam' : 'siang', weather = 'clear', shot = 'full', move = 'still', angle = 0, topic = null, figure: told, inset = 0, frames = seconds * 30 - inset, start = 0, heat = .3, phase = 'rise', fresh = false, silent = false, outro = false, said = null, speech = null, series = null, label = null, event = null, speaker = null, card = null, about = null, scenery = null, shades = null, spot = null, town = null, araPlan = null, classic = false, format = 'none', step = 1, steps = 1, day = step} = {}) {
   const layout = layouts[ratio];
   if (!layout) throw Error('Pilih rasio 9:16, 1:1, atau 16:9.');
   if (!looks.includes(look)) throw Error('Pilih nuansa yang tersedia.');
@@ -431,12 +432,16 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     const theme = classic ? null : style.theme ?? null;
     // People, clothes and the town are drawn by the realm. Only lettering is added here.
     const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent, theme, scenery: theme ? readScenery(scenery) : null, time, weather, title: !!(label || card && !silent)});
-    if (styleId === 'ara') castAra(layer, actors, shot, seconds);
+    if (styleId === 'ara') {
+      castAra(layer, actors, shot, seconds);
+      const plan = araPlan ?? planAra([{text:about ?? part,actors,shot,move,speaker,weather}])[0].araPlan;
+      if (araPlan || plan?.props.some(row=>row.length)) blockAra(layer,actors,plan,{index,shot,move,ratio,said,inset,frames});
+    }
     // Shadows can be part of the story: each person, or everyone in the scene, may lose or keep them.
     if (shades) { if (shades.all) layer.shades = shades.all; layer.cast.forEach((a, i) => { const own = shades.people?.[actors[i]?.name]; if (own) a.shades = own; }); }
-    const nodes = [...letterRealm({theme, part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
+    const nodes = [...letterRealm({ara: styleId === 'ara' && ratio === '9:16' && !!araPlan && timed, theme, part, silent, said: timed ? said : null, spoken: Math.round(spoken), frames, ratio, at, speaker, label, card: silent ? null : card}), ...(hook ? [veil([[at(0), 1], [Math.max(at(0) + .01, at(18)), 0]])] : []), ...(outro ? [veil([[Math.min(.98, at(frames - 20)), 0], [Math.min(1, at(frames - 2)), 1]])] : [])];
     const scene = {version: 1, kind: 'graph', params: {seconds, tone: 'custom'}, graph: {version: 1, seed, background: '#05070b', layers: [layer, ...(nodes.length ? [{space: '2d', overlay: true, nodes}] : [])]}};
-    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...told_, ...(card ? {card} : {}), ...(scenery ? {scenery} : {}), ...(shades ? {shades} : {}), ...framing}};
+    return {concept, keyword, scene: validateScene(compact(scene)), made: {ratio, look, index, seconds, seed, style: styleId, ...(styleId === 'ara' && araPlan ? {araPlan} : {}), actors, place, time, weather, shot, move, angle, topic, ...timing, ...(told ? {figure: told} : {}), ...told_, ...(card ? {card} : {}), ...(scenery ? {scenery} : {}), ...(shades ? {shades} : {}), ...framing}};
   }
   if (style.matte) {
     // A plate for what can be painted. Everything else is drawn flat and given relief.
@@ -618,6 +623,7 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
     if (speaker) shot.speaker = said ?? speaker[0].toUpperCase() + speaker.slice(1); else delete shot.speaker;
     if (label && first) shot.label = label;
   }
+  if (style === 'ara') planAra(list);
   const joined = () => (story?.people ?? []).map((p, i) => ({...people[i], own_: p.look})).map(({base, name, colors, own_, auto}) => ({base, name, ...(colors ? {colors} : {}), ...(dressed?.get(name) ? {look: dressed.get(name)} : own_ ? {look: own_} : {}), auto}));
   // Only the reading: who, where and how long, without a single picture.
   if (bare) return {people: joined(), notes: story?.notes ?? [], lines: parts, scenes: list.map(({spot, frames, actors}) => ({spot, frames, actors}))};

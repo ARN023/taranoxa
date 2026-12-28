@@ -41,6 +41,35 @@ A dialogue take stores the voice choices, speaker boundaries and word times. Cho
 
 Surya’s peci is attached to the head bone. `araMaterial` in `ara-props.js` caches generated cloth, trim, metal and wood textures. The set dressing uses them only for Ara. For a phone call, use `reachArm` with a world-space wrist target near the head, an actor-local elbow direction and the `phone` grip. The arm keeps its original segment lengths. The target can follow an animated bone.
 
+## Directing an episode from the script
+
+The Ara storyboard follows each character's hands across shots. A line about losing an object clears the hand. Picking it up, inspecting it or passing it to a second named actor can trigger a detail shot. The camera tracks the moving object in world space. When a location changes, the director can show the setting before going back to the speaker. Manual changes to the shot or camera move override automatic framing.
+
+```text
+Di pasar malam, Naya kehilangan dompet.
+Dimas mengangkat dompet di tangan kanan.
+Dimas: Ini punya siapa?
+Naya: Punya saya!
+Dimas memberikan dompet kepada Naya.
+Naya memeriksa dompetnya.
+```
+
+In Studio, select Ara, paste the text in **Ruang narasi**, review the voice choices and use the recording to create the storyboard. The same planning pass runs on a silent storyboard. Use short, explicit action sentences and name the owner when more than one person is present. A hand-off changes ownership across the cut. A new day resets continuity. Compound or ambiguous sentences can still need editing.
+
+For a standalone film, run from the repository root with FFmpeg and the studio browser installed. Make the ElevenLabs key available as `ELEVENLABS_API_KEY` in the process environment. Keep the script, recordings and output directory outside version control.
+
+```sh
+node tools/ara/episode.mjs story.txt output/episode film
+```
+
+On a fresh directory this shows the estimated credits and voices without generating speech. Append a numeric approval limit as the fourth argument to record and render. A quote over the limit aborts before speech is requested. Use `plan` for the timeline, `preview` for shot stills, or `film` for the vertical MP4 with sound and captions. The first approved recording is cached as `suara.wav` and `take.json`. Re-running the same script in that directory reuses the recording offline. Choose a new directory when changing the script. The renderer writes `shots.json`, `episode.srt` and `episode.mp4`. It uses the original voice speed and places pauses between turns, allowing up to one minute.
+
+### Collision checks
+
+The supported items are registered in `src/realm/ara-items.js`. A fitted grip is calculated in wrist space. Each phalanx is tested as a thick segment against the mesh bounds. The solver stops curling each joint at contact, tests thumb opposition for flat items and checks weighted skin vertices before reusing the pose. Unfittable objects are hidden. Motion of an arbitrary scene mesh into a character, finger-to-finger contact and deforming objects require separate handling. The three baked clips and other styles do not use these constraints.
+
+Run `node tools/ara/check-grips.mjs` to check both hands on the seven rigged bodies in three poses per item. This reads the packed geometry and skin weights without loading any textures. For a new object, check its close-up from both sides and verify its grip origin and orientation in the renderer as well.
+
 ## City scenes
 
 ![The six new locations in the renderer](Kota.jpg)

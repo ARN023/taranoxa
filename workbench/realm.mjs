@@ -151,11 +151,35 @@ export function stageRealm({actors: given, part, sentence = part, place: named, 
 const gold = '#d9b36c', ink = '#efe6d2', quiet = '#cfc6b0', dark = '#08080a', desk = {'9:16': {y: 566, size: 20, width: 318, k: 1, top: 122}, '1:1': {y: 612, size: 27, width: 640, k: 1.28, top: 96}, '16:9': {y: 642, size: 31, width: 900, k: 1.42, top: 92}};
 const text = (words, x, y, size, color, more = {}) => ({type: 'text', text: words, x: round(x), y: round(y), size: round(size), weight: 700, align: 'center', family: 'fable', color, stroke: '#060605', lineWidth: round(size * .10), ...more}), star = (x, y, r, more = {}) => ({type: 'path', closed: true, color: gold, x, y, points: Array.from({length: 8}, (_, i) => { const a = i * PI / 4, q = i % 2 ? r * .3 : r; return [round(sin(a) * q), round(-cos(a) * q)]; }), ...more});
 const shade = (y, wide, tall, opacity) => ({type: 'circle', x: 640, y, radius: tall, sx: round(wide / tall), color: dark, glow: true, opacity});
-export function letterRealm({part, silent, said, spoken, frames, ratio, at, speaker, label, card, theme = null}) {
+// Compact captions for recorded vertical Ara scenes. Break at punctuation
+// and keep the middle of the frame clear for a handheld object.
+function araPhrases(part, times, frames) {
+  const words = part.split(/\s+/), out = [];
+  let begin = 0;
+  for (let i=0;i<words.length;i++) {
+    const phrase = words.slice(begin,i+1).join(' ');
+    if (i+1<words.length && i-begin<3 && !/[!?.,]$/.test(words[i]) && phrase.length+words[i+1].length<19) continue;
+    if (times[i+1] !== undefined && times[i+1]-times[begin]<5) continue;
+    out.push({text:phrase,at:times[begin],to:times[i+1] ?? frames+2});
+    begin=i+1;
+  }
+  return out;
+}
+export function letterRealm({ara = false, part, silent, said, spoken, frames, ratio, at, speaker, label, card, theme = null}) {
   const soft = theme === 'imut', words_ = soft ? {family: 'grotesk', weight: 800, color: '#fffdf8', stroke: '#3a2436'} : {}, name_ = soft ? {...words_, color: '#ffc2d0'} : {};
-  const base = desk[ratio], D = soft ? {...base, size: round(base.size * 1.16), y: base.y - 6} : base, nodes = [], many = part.split(/\s+/).filter(Boolean).length;
-  if (!silent) for (const p of phrasesOf(part, said ?? Array.from({length: many}, (_, i) => Math.round(1 + spoken * i / many)), {ratio, end: frames + 3})) {
+  const base = desk[ratio], D = ara ? {...base,size:27,y:554,width:341} : soft ? {...base, size: round(base.size * 1.16), y: base.y - 6} : base, nodes = [], many = part.split(/\s+/).filter(Boolean).length;
+  if (!silent) for (const p of ara ? araPhrases(part,said,frames) : phrasesOf(part, said ?? Array.from({length: many}, (_, i) => Math.round(1 + spoken * i / many)), {ratio, end: frames + 3})) {
     const a = at(max(0, p.at - 2)), b = min(1, max(at(p.at + 2), a + .006)), c = max(b + .002, at(p.to - 3)), d = min(1, max(at(p.to), c + .004)), opacity = {keys: [[a, 0], [b, 1], ...(c < 1 && d > c ? [[c, 1], [d, 0]] : [])], ease: 'smooth'};
+    if (ara) {
+      const color = /[!?]$/.test(p.text) ? '#ffdf60' : '#fff9eb';
+      // One phrase leaves before the next one appears, even on quick replies.
+      const first=at(Math.max(0,p.at-1)), last=at(p.to-1);
+      if (last <= first) continue;
+      const delta=Math.min(.001,(last-first)*.2);
+      const show={keys:[[first,0],[first+delta,1],[last-delta,1],[last,0]]};
+      nodes.push(text(p.text,640,D.y,D.size,color,{family:'grotesk',weight:800,fit:D.width,lines:2,stroke:'#140f12',lineWidth:4,reveal:1,opacity:show}));
+      continue;
+    }
     nodes.push(...(soft ? [] : [shade(D.y - D.size * .3, D.width * .62, D.size * 3.2, ['*', .62, opacity])]), ...(speaker ? [text(speaker, 640, D.y - D.size * (soft ? 1.35 : 1.2), D.size * .72, gold, {opacity, ...name_, ...(soft ? {lineWidth: round(D.size * .15), gap: round(D.size * .10)} : {})})] : []), text(p.text, 640, D.y, D.size, ink, {fit: D.width, lines: 3, reveal: 1, opacity, ...words_, ...(soft ? {lineWidth: round(D.size * .22), gap: round(D.size * .17)} : {})}));
   }
   const appear = (from, more = 0) => ({keys: [[at(from + more), 0], [min(1, max(at(from + 13 + more), at(from + more) + .01)), 1]], ease: 'smooth'}), leave = until => ({keys: [[at(until - 9), 1], [min(1, max(at(until), at(until - 9) + .01)), 0]], ease: 'smooth'});

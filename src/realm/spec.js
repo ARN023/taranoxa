@@ -1,6 +1,7 @@
 // The realm: a fantasy town with human actors, drawn by its own renderer. A scene names a
 // place, who stands where, what each hand and eye does and where the camera is. It never
 // carries code, shapes or file names.
+import {araItems, handNames, handling} from './ara-items.js';
 import {araOf, roster} from './roster.js';
 import {beatNames, faces as moods} from './feel.js';
 import {checkLook, resolve} from './look.js';
@@ -37,7 +38,7 @@ export function checkRealm(layer) {
   for (const k of ['draft', 'drawn']) if (layer[k] !== undefined && layer[k] !== true) fail(k);
   if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
   for (const a of layer.cast) {
-    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote', 'aged'], 'actor'); if (a.aged !== undefined) number(a.aged, 0, 1, 'aged'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
+    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote', 'aged', 'grips'], 'actor'); if (a.aged !== undefined) number(a.aged, 0, 1, 'aged'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
     if (a.person !== undefined) { if (a.who !== undefined) fail('an actor has a name or a description'); checkLook(a.person); } else if (!Object.hasOwn(actors, a.who)) fail('actor');
     vector(a.at, 3, 40, 'actor mark');
     if (a.walk !== undefined) { only(a.walk, ['from', 'to', 't', 'pace'], 'walk'); number(a.walk.from, -40, 10, 'walk start'); if (a.walk.to !== undefined) { number(a.walk.to, -40, 12, 'walk end'); if (a.walk.to - a.walk.from < .9) fail('walk is too short'); } if (a.walk.t !== undefined) number(a.walk.t, -6, limits.seconds, 'walk time'); if (!Object.hasOwn(paces, a.walk.pace)) fail('walk pace'); }
@@ -49,6 +50,15 @@ export function checkRealm(layer) {
     for (const key of ['bow', 'slant']) if (a[key] !== undefined) track(a[key], m => { if (m.length !== 2) fail(key); number(m[1], -.6, .6, key); }, key);
     if (a.mood !== undefined) track(a.mood, m => { if (m.length !== 2 || !Object.hasOwn(moods, m[1])) fail('mood'); }, 'mood');
     if (a.beats !== undefined) track(a.beats, m => { if (m.length < 2 || m.length > 4 || !beatNames.includes(m[1])) fail('beat'); if (m[2] !== undefined) number(m[2], .1, 12, 'beat length'); if (m[3] !== undefined) number(m[3], -2, 2, 'beat strength'); }, 'beats');
+    if (a.grips !== undefined) {
+      if (!araOf(a.who) || !Array.isArray(a.grips) || a.grips.length < 1 || a.grips.length > 2) fail('Ara hands');
+      const used = new Set();
+      for (const grip of a.grips) {
+        only(grip, ['item','hand','use'], 'Ara grip');
+        if (!araItems.includes(grip.item) || !handNames.includes(grip.hand) || used.has(grip.hand) || !handling.includes(grip.use)) fail('Ara grip');
+        used.add(grip.hand);
+      }
+    }
     if (a.thing !== undefined) { const {item, color} = typeof a.thing === 'string' ? {item: a.thing} : (only(a.thing, ['item', 'color', 'hand'], 'thing'), a.thing); if (!things.includes(item) || color !== undefined && !/^#[0-9a-f]{6}$/i.test(color) || ![undefined, 'left', 'right'].includes(a.thing.hand)) fail('thing'); } if (a.shadow !== undefined && typeof a.shadow !== 'boolean') fail('shadow'); for (const [key, low] of [['thin', .01], ['dusk', 0], ['lie', 0]]) if (a[key] !== undefined) track(a[key], m => { if (m.length !== 2) fail(key); number(m[1], low, 1, key); }, key); if (a.emote !== undefined) track(a.emote, m => { if (m.length < 2 || m.length > 3 || !signs.includes(m[1])) fail('emote'); if (m[2] !== undefined) number(m[2], .2, 12, 'emote length'); }, 'emote');
     if (a.blink !== undefined) { if (!Array.isArray(a.blink) || a.blink.length > limits.marks) fail('blink'); a.blink.forEach(v => number(v, 0, limits.seconds, 'blink')); }
     if (a.breeze !== undefined) number(a.breeze, 0, 4, 'breeze');
@@ -59,9 +69,10 @@ export function checkRealm(layer) {
   if (!Array.isArray(layer.camera) || !layer.camera.length || layer.camera.length > limits.cuts || layer.camera[0].t !== 0) fail('camera');
   let last = -1;
   for (const cut of layer.camera) {
-    only(cut, ['t', 'of', 'over', 'aim', 'eye', 'look', 'push', 'fov', 'soft', 'focus', 'roll'], 'camera'); if (cut.over !== undefined && !(Number.isInteger(cut.over) && cut.over >= 0 && cut.over < layer.cast.length && Number.isInteger(cut.of) && cut.over !== cut.of)) fail('camera shoulder'); if (cut.aim !== undefined && !(Number.isInteger(cut.aim) && cut.aim >= 0 && cut.aim < layer.cast.length)) fail('camera aim'); if (cut.roll !== undefined) number(cut.roll, -.5, .5, 'camera roll');
+    only(cut, ['t', 'of', 'over', 'aim', 'eye', 'look', 'push', 'fov', 'soft', 'focus', 'roll', 'hand'], 'camera'); if (cut.over !== undefined && !(Number.isInteger(cut.over) && cut.over >= 0 && cut.over < layer.cast.length && Number.isInteger(cut.of) && cut.over !== cut.of)) fail('camera shoulder'); if (cut.aim !== undefined && !(Number.isInteger(cut.aim) && cut.aim >= 0 && cut.aim < layer.cast.length)) fail('camera aim'); if (cut.roll !== undefined) number(cut.roll, -.5, .5, 'camera roll');
     if (number(cut.t, 0, limits.seconds, 'camera time') <= last) fail('camera order'); last = cut.t;
     if (cut.of !== undefined && !(Number.isInteger(cut.of) && cut.of >= 0 && cut.of < layer.cast.length)) fail('camera subject');
+    if (cut.hand !== undefined && (!handNames.includes(cut.hand) || !layer.cast[cut.of]?.grips?.some(g => g.hand === cut.hand))) fail('camera hand');
     if (cut.focus !== undefined && !(Number.isInteger(cut.focus) && cut.focus >= 0 && cut.focus < layer.cast.length) && !(finite(cut.focus) && cut.focus > 0 && cut.focus <= 60)) fail('camera focus');
     vector(cut.eye, 3, 40, 'camera eye'); vector(cut.look, 3, 40, 'camera look'); if (cut.push !== undefined) vector(cut.push, 3, 16, 'camera push');
     number(cut.fov, 10, 80, 'camera fov'); if (cut.soft !== undefined) number(cut.soft, 0, 1.5, 'camera softness');

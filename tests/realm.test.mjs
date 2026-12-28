@@ -55,6 +55,65 @@ test('requests to the workshop name only known people and tidy acts', () => {
   assert.equal(nameOf(needsOf({params: {seconds: 2}, graph: {layers: [calm]}})[1]), nameOf(drape));
 });
 
+test('Ara follows prop ownership across a lost item, a reveal, a hand-off and a release', async () => {
+  const {planAra} = await import('../workbench/ara-director.mjs');
+  const s={name:'Surya',ara:'surya'}, n={name:'Naya',ara:'naya'};
+  const shots = ['Surya kehilangan dompet.', 'Surya mengangkat dompet di tangan kanan.',
+    'Surya memegang uang di tangan kiri.', 'Berapa?', 'Surya memberikan uang kepada Naya.',
+    'Naya menghitung uangnya.', 'Naya menyimpan uang.', 'Besoknya mereka kembali.']
+    .map((text,i)=>({text,actors:i===3?[n,s]:[s,n],speaker:i===3?'Naya':null}));
+  const plans=planAra(shots).map(s=>s.araPlan);
+  assert.equal(plans[0].props[0].length,0);
+  assert.deepEqual([plans[1].frame,plans[1].hand],['detail','right']);
+  assert.deepEqual(plans[2].props[0].map(g=>[g.item,g.hand]),[['wallet','right'],['money','left']]);
+  assert.equal(plans[3].props[1].length,2);
+  assert.equal(plans[4].props[0].length,2);
+  assert.equal(plans[5].props[1][0].use,'inspect');
+  assert.equal(plans[5].props[0].length,1);
+  assert.equal(plans[6].props[1].length,0);
+  assert.deepEqual(plans[7].props,[[],[]]);
+});
+
+test('Ara aims at the named hand on the spoken cue and preserves manual framing', () => {
+  const text='Surya mengangkat dompetnya.';
+  const timed={seconds:3.4,turns:[{start:0,count:3,speaker:null}],words:text.split(' ').map((text,i)=>({text,from:.2+i,to:.65+i}))};
+  const [clip]=storyboard(text,{style:'ara',speech:timed}).scenes;
+  const layer=layerOf(clip.scene);
+  assert.equal(layer.cast[0].grips[0].item,'wallet');
+  assert.equal(layer.camera.at(-1).hand,'right');
+  assert.ok(layer.camera.at(-1).t>1 && layer.camera.at(-1).t<3);
+  const override=compose(clip.caption,{...clip.made,shot:'eyes'});
+  assert.equal(layerOf(override.scene).camera[0].hand,undefined);
+  assert.equal(layerOf(override.scene).cast[0].grips[0].item,'wallet');
+  const invalid=structuredClone(layer);
+  invalid.cast[0].grips[0].item='../other.glb';
+  assert.throws(()=>checkRealm(invalid),/grip/);
+  const duplicated=structuredClone(layer);
+  duplicated.cast[0].grips.push(duplicated.cast[0].grips[0]);
+  assert.throws(()=>checkRealm(duplicated),/grip/);
+  const missing=structuredClone(layer);missing.camera.at(-1).hand='left';
+  assert.throws(()=>checkRealm(missing),/camera hand/);
+  for(const {scene} of storyboard(text,{style:'kini'}).scenes) {
+    const ordinary=layerOf(scene);
+    assert(!ordinary?.cast.some(a=>a.grips));
+    assert(!ordinary?.camera.some(c=>c.hand));
+  }
+});
+
+test('Ara tests whole finger segments against custom objects and thin sheets', async () => {
+  const {Group,Mesh,PlaneGeometry,BoxGeometry} = await import('three');
+  const {gripBounds, overlaps}=await import('../src/realm/ara-contact.js');
+  const prop=new Group(), sheet=new Mesh(new PlaneGeometry(.12,.08));
+  prop.add(sheet);
+  const a=new Vector3(0,0,-.1),b=new Vector3(0,0,.1);
+  assert.equal(overlaps(a,b,.006,gripBounds(prop)),true);
+  prop.position.x=.11;
+  assert.equal(overlaps(a,b,.006,gripBounds(prop)),false);
+  const box=new Mesh(new BoxGeometry(.02,.02,.02));box.position.x=-.11;
+  prop.add(box);
+  assert.ok(overlaps(a,b,.006,gripBounds(prop)));
+});
+
 test('Ara speech closes the lips, rounds vowels and rests between speakers', async () => {
   const {araSpeech} = await import('../src/realm/ara-speech.js');
   for (const letter of ['m', 'b', 'p']) {

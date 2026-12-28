@@ -240,3 +240,23 @@ test('Ara allocates a stable voice per actor, including renamed cast, with no ex
   await assert.rejects(voice.speak(q.ticket, false), /Tinjau/);
   assert.equal(service.spoken.length,0);
 });
+
+test('Ara script runner reuses the studio approval path for dialogue and solo narration', {skip}, async () => {
+  const {recordEpisode,pace}=await import('../tools/ara/episode.mjs');
+  for (const [body,count] of [['Dimas membawa buku.\nDimas memegang pulpen.',1],
+    ['Dimas: Dompet siapa?\nNaya: Ini punyaku!',2]]) {
+    const service=double(key),studio=voiceStudio({key,request:service.request});
+    const quote=await recordEpisode(studio,body);
+    assert.equal(quote.requests,count);
+    await assert.rejects(recordEpisode(studio,body,quote.cost-1),/exceeds/);
+    assert.equal(service.spoken.length,0);
+    const take=await recordEpisode(studio,body,quote.cost);
+    assert.equal(take.script,body);
+    assert.equal(service.spoken.length,count);
+    const {audio,speech}=pace(take,take.bytes);
+    assert.equal(audio.length,speech.seconds*96000);
+    assert.equal(speech.turns.length,2);
+    assert.ok(speech.words.at(-1).to<=speech.seconds);
+    assert.deepEqual(speech.turns.map(t=>t.speaker),count===1?[null,null]:['Dimas','Naya']);
+  }
+});

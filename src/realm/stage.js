@@ -70,7 +70,12 @@ function arrange(canvas, layer, resources) {
         gesture = Math.max(gesture, Math.min(1, (t-from+.18)/.42, (to+.44-t)/.47));
       }
       const blink = lid(a.blink ?? flutter({...a, seconds: layer.seconds}), t, a.mood);
-      const eyes = P.show(a, t, ground, face, blink, shades, feet, F, {phase: (a.seed ?? i)*.37, speech, gesture: .82*gesture});
+      const examining = a.grips?.find(g => g.use === 'inspect' || g.use === 'write');
+      const angle = examining ? (examining.hand === 'right' ? -.22 : .22) : 0;
+      const eyes = P.show(a, t, ground, face, blink, shades, feet, F, {
+        phase: (a.seed ?? i)*.37, speech, gesture: a.grips?.some(g => g.hand==='left') ? 0 : .82*gesture,
+        yaw:angle, glance:angle*.34, pitch:examining?.31:0, gazeY:examining?.085:0,
+      });
       if (!shades.ao) quiet.push([eyes.x, .05, eyes.z, .75]);
       crew[i] = {P, eyes};
       continue;
@@ -94,7 +99,7 @@ function arrange(canvas, layer, resources) {
     // Eyes stay at one height while someone walks, so the camera does not bob.
     const [x, z, turn] = a.at, u = pose.root.x * (a.walk ? .4 : 1), v = pose.root.z, wx = x + u * cos(turn) + v * sin(turn), wz = z - u * sin(turn) + v * cos(turn), tall = P.tall ??= P.body.tall - P.body.P1[P.body.id['upperleg01.L']].y + P.body.P1[P.body.id.head].y + .055; const bent = a.person ? P.meta.manner?.stoop ?? 0 : 0; crew[i] = {P, eyes: V(wx + bent * 1.15 * sin(turn), ground(wx, wz) + tall - (a.who === 'elder' ? .05 : 0) - bent * .22, wz + bent * 1.15 * cos(turn))};
   }
-  const cut = layer.camera.findLast(c => c.t <= t + 1e-6) ?? layer.camera[0], next = layer.camera[layer.camera.indexOf(cut) + 1]?.t ?? layer.seconds, along = min(1, max(0, (t - cut.t) / max(.5, next - cut.t))), base = crew[cut.of]?.eyes ?? V(), push = cut.push ?? [0, 0, 0], eye = V(...cut.eye).add(V(...push).multiplyScalar(along)).add(base), look = V(...cut.look).add(crew[cut.aim]?.eyes ?? base); if (cut.over !== undefined && heads[cut.t]?.[cut.over] && heads[cut.t][cut.of]) beside(eye, look, heads[cut.t][cut.of], heads[cut.t][cut.over], Math.tan(cut.fov * Math.PI / 360) * w / h, w / h);
+  const cut = layer.camera.findLast(c => c.t <= t + 1e-6) ?? layer.camera[0], next = layer.camera[layer.camera.indexOf(cut) + 1]?.t ?? layer.seconds, along = min(1, max(0, (t - cut.t) / max(.5, next - cut.t))), detail = cut.hand && crew[cut.of]?.P.hands?.point(cut.hand), base = detail || crew[cut.of]?.eyes || V(), push = cut.push ?? [0, 0, 0], eye = V(...cut.eye).add(V(...push).multiplyScalar(along)).add(base), look = V(...cut.look).add(crew[cut.aim]?.eyes ?? base); if (cut.over !== undefined && heads[cut.t]?.[cut.over] && heads[cut.t][cut.of]) beside(eye, look, heads[cut.t][cut.of], heads[cut.t][cut.over], Math.tan(cut.fov * Math.PI / 360) * w / h, w / h);
   const {zoom = 1, roll = 0} = layer.lens ?? {}; camera.fov = 2 * Math.atan(Math.tan(cut.fov * Math.PI / 360) / zoom) * 180 / Math.PI; camera.aspect = w / h; camera.position.copy(eye); camera.lookAt(look); if (roll || cut.roll) camera.rotateZ(roll + (cut.roll ?? 0)); camera.updateProjectionMatrix(); camera.updateMatrixWorld();
   stage.add(W.root); const marks = []; for (const [i, c] of crew.entries()) if (c) { stage.add(c.P.group); if (cast[i].emote && c.P.signal) marks.push(...c.P.signal(cast[i].emote, t, camera)); } stage.fog = W.fog; W.time.value = t; if (W.wet) water.sky.value.set(...W.air.low.map((v, i) => v * .55 + W.air.top[i] * .40)); patch.snow.value = W.snow ?? 0; if (W.hero) W.hero.value = crew.find(Boolean)?.eyes.z ?? 0; W.tick?.(t);
   // The key light is tight around whoever is seen, so its shadows stay sharp.
@@ -109,7 +114,7 @@ function arrange(canvas, layer, resources) {
   // What the place gives back: the ground tints light from below, the sky and the leaves tint it from above.
   if (W.near) { const [, , up, down] = W.near, blend = (l, c, k) => { const g = .2126 * l.r + .7152 * l.g + .0722 * l.b; l.r += (c.r * g - l.r) * k; l.g += (c.g * g - l.g) * k; l.b += (c.b * g - l.b) * k; }; blend(fill.color, up.tint, .22); blend(fill.groundColor, down.tint, .55); tones.touch.value = .50; W.near.forEach(({tint}, i) => tones.around.value[i].set(...['r', 'g', 'b'].map(k => min(1.7, max(.45, tint[k]))))); } else tones.touch.value = 0;
   const drawn = !!layer.drawn && crew.some(c => c?.P.drawn); if (drawn) { mix(key, fill, rim, F); for (const c of crew) c?.P.aim?.(kd, camera); }
-  const view = keep(lenses, w + 'x' + h + 'x' + F.samples, () => lens(R, stage, camera, w, h, F), 2, v => v.free()), focus = Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
+  const view = keep(lenses, w + 'x' + h + 'x' + F.samples, () => lens(R, stage, camera, w, h, F), 2, v => v.free()), focus = detail ? eye.distanceTo(detail) - .012 : Number.isInteger(cut.focus) && crew[cut.focus] ? eye.distanceTo(crew[cut.focus].P.eyes()) - .02 : cut.focus || eye.distanceTo(look);
   const mist = W.fog?.color; return {view, finish: F, feet, quiet, ...(mist ? {mist: V(mist.r, mist.g, mist.b)} : {}), wet: W.wet ?? 0, falls: W.falls ?? 0, sun: W.sun ?? null, focus, blur: cut.soft ?? .5, time: t, grade: air, drawn, creases: drawn ? .9 : crew.some(c => c?.P.meta.cute) ? .42 : 1, W, marks, people: crew.filter(Boolean).map(c => c.P)};
 }
 // Over a shoulder: the camera slides sideways until whoever stands in front takes only the edge of the

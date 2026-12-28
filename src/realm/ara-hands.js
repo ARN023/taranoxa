@@ -9,7 +9,7 @@ function orient(node, q, weight) {
   node.quaternion.slerp(world(node.parent).invert().multiply(q), weight);
   node.updateWorldMatrix(false, false);
 }
-function aim(node, tip, direction, weight) {
+export function aim(node, tip, direction, weight) {
   const current = position(tip).sub(position(node)).normalize();
   orient(node, new Quaternion().setFromUnitVectors(current, direction).multiply(world(node)), weight);
 }

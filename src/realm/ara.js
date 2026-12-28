@@ -4,6 +4,7 @@ import {AnimationMixer, LoadingManager, TextureLoader, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {surface} from './weave.js';
+import {AraHands} from './ara-perform.js';
 import {peci} from './ara-props.js';
 import {AraMotion} from './ara-motion.js';
 import {paces} from './spec.js';
@@ -53,6 +54,7 @@ export class AraActor {
     });
     if (model.id === 'surya') this.cap = peci(this.group.getObjectByName('Head'));
     this.motion = new AraMotion(this.group);
+    this.hands = new AraHands(this);
     this.eye = this.group.getObjectByName('LeftEye');
     this.feet = ['LeftFoot', 'RightFoot'].map(name => this.group.getObjectByName(name));
     this.mixer = new AnimationMixer(this.group);
@@ -62,10 +64,11 @@ export class AraActor {
   // The stage can suppress an off-camera partner's shadow for a close-up.
   // Restore the requested shadow flags at the next sample.
   shade(cast) {
+    this.hands.shade(cast);
     for (const mesh of this.parts) mesh.castShadow = cast && !mesh.material.transparent;
     if (this.cap) for (const layer of this.cap.children) layer.castShadow = cast;
   }
-  show({at: [x, z, yaw], walk}, t, ground, face, blink, shades, feet, finish, direction) {
+  show({at: [x, z, yaw], walk, grips, thing}, t, ground, face, blink, shades, feet, finish, direction) {
     this.motion.restore();
     // Sample absolute clip times so seeking and out-of-order exports agree.
     // One walk cycle covers 1.55 metres. The clips themselves stay in place.
@@ -100,6 +103,8 @@ export class AraActor {
     this.group.position.set(x, ground(x, z), z);
     this.motion.apply(t, motion, direction);
     this.group.updateMatrixWorld(true);
+    const items = grips ?? (thing ? [{item:thing.item ?? thing, hand:thing.hand ?? 'right', use:'carry'}] : []);
+    this.hands.show(items,t,shades,direction?.speech?.accent);
     if (shades.contact) for (const foot of this.feet) {
       const p = foot.getWorldPosition(new Vector3()), y = ground(p.x, p.z);
       feet.push({x: p.x, y, z: p.z, yaw, wide: .10 * this.scale, long: .185 * this.scale, k: Math.max(0, 1 - ((p.y - y) / this.scale - .1) * 6)});
