@@ -4,11 +4,11 @@ import {existsSync} from 'node:fs';
 import {Readable} from 'node:stream';
 import {pipeline} from 'node:stream/promises';
 import {join} from 'node:path';
-import {writeFile} from 'node:fs/promises';
+import {readFile,writeFile} from 'node:fs/promises';
 import {chromium} from 'playwright-core';
 import {bundleCanvas} from './scene-bundle.mjs';
 import {video} from '../src/scene/spec.js';
-import {dependencies} from '../src/graph/schema.js';
+import {dependencies,describeGraph} from '../src/graph/schema.js';
 
 export function browserPath() {
   const configured = process.env.TARANOXA_CHROMIUM;
@@ -36,7 +36,7 @@ export async function encode(frames, total, path, signal, crf=18) {
     '-nostdin', '-v', 'error', '-n', '-f', 'image2pipe', '-framerate', String(video.fps),
     '-vcodec', 'png', '-i', 'pipe:0', '-frames:v', String(total), '-an', '-c:v', 'libx264',
     '-crf', String(crf), '-pix_fmt', 'yuv420p', '-movflags', '+faststart', path,
-  ], {windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'], timeout: Math.max(180000, total * 1500), signal});
+  ], {windowsHide: true, stdio: ['pipe', 'ignore', 'pipe'], timeout: Math.max(180000, total * 6000), signal});
   let diagnostics = '';
   child.stderr.on('data', chunk => { diagnostics = (diagnostics + chunk).slice(-2048); });
   const done = once(child, 'close');
@@ -61,11 +61,15 @@ export async function withCanvas(bundle, callback, size=video) {
   const browser = await chromium.launch({executablePath: browserPath(), headless: true,
     args: canvasFlags});
   try {
-    const page = await browser.newPage({viewport: {width,height},
-      offline: true, serviceWorkers: 'block'});
-    await page.setContent('<canvas width="' + width + '" height="' + height + '"></canvas>');
-    if (bundle) await page.addScriptTag({content: bundle});
-    return await callback(page, browser.version());
+    // Each page has its own context, so several can draw at the same time.
+    const open = async () => {
+      const page = await browser.newPage({viewport: {width,height},
+        offline: true, serviceWorkers: 'block'});
+      await page.setContent('<canvas width="' + width + '" height="' + height + '"></canvas>');
+      if (bundle) await page.addScriptTag({content: bundle});
+      return page;
+    };
+    return await callback(await open(), browser.version(), open);
   } finally {
     await browser.close();
   }
@@ -80,7 +84,14 @@ export async function installImage(page, hash, bytes) {
   }, {hash, data: bytes.toString('base64')});
 }
 
+// Lettering uses the three bundled families, so a film looks the same on every computer.
+const typefaces=[['Plus Jakarta Sans','plus-jakarta-sans','200 800'],['IBM Plex Mono','ibm-plex-mono','400 600'],['Cormorant Garamond','cormorant-garamond','700']];
+async function installTypefaces(page) {
+  const files=await Promise.all(typefaces.map(async([family,file,weight])=>[family,weight,(await readFile(new URL('../workbench/press/'+file+'.woff2',import.meta.url))).toString('base64')]));
+  await page.evaluate(async files=>{for(const [family,weight,data] of files){const face=new FontFace(family,'url(data:font/woff2;base64,'+data+')',{weight});document.fonts.add(await face.load())}},files);
+}
 export async function installGraph(page, scene, visual, assets, loaded=new Set()) {
+  if (!loaded.has('typefaces')&&describeGraph(scene).capabilities.includes('typeface')) {loaded.add('typefaces');await installTypefaces(page);}
   await page.evaluate(({scene,visual})=>{
     (window.sceneGraphs??=new Map()).set(visual,scene);
   },{scene,visual});
@@ -92,24 +103,26 @@ export async function installGraph(page, scene, visual, assets, loaded=new Set()
   }
 }
 
+// Bodies and rehearsed cloth can be large, so they travel in slices.
+export async function installRealm(page, name, bytes) {
+  const slice = 6 << 20;
+  await page.evaluate(size => { window.incoming = new Uint8Array(size); }, bytes.length);
+  for (let at = 0; at < bytes.length; at += slice) await page.evaluate(({at, data}) => { const text = atob(data); for (let i = 0; i < text.length; i++) window.incoming[at + i] = text.charCodeAt(i); }, {at, data: bytes.subarray(at, at + slice).toString('base64')});
+  await page.evaluate(async name => { await window.Taranoxa.installResource(name, 'realm', window.incoming); delete window.incoming; }, name);
+}
+
 export async function sampleFrame(page, sources) {
   const data = await page.evaluate(inputs => {
     const canvas = document.querySelector('canvas');
-    for (const [index, {scene:direct,visual,frame,alpha}] of inputs.entries()) {
+    const [first, next] = inputs.map(({scene:direct,visual,...rest}) => {
       const scene=direct??window.sceneGraphs.get(visual);
-      const surface = index ? (window.secondary ??= canvas.cloneNode()) : canvas;
-      surface.getContext('2d').reset();
-      window.Taranoxa.drawFrame(surface, scene, frame, window.images?.get(scene.asset));
-      if (index) {
-        const g = canvas.getContext('2d');
-        g.save();
-        g.globalAlpha = alpha;
-        g.drawImage(surface, 0, 0);
-        g.restore();
-      }
-    }
+      return {...rest, scene, image: window.images?.get(scene.asset)};
+    });
+    canvas.getContext('2d').reset();
+    if (next) window.Taranoxa.drawJoin(canvas, first, next);
+    else window.Taranoxa.drawFrame(canvas, first.scene, first.frame, first.image);
     return canvas.toDataURL('image/png').split(',')[1];
-  }, sources.map(({scene,visual,frame,alpha})=>scene?.graph?{visual,frame,alpha}:{scene,frame,alpha}));
+  }, sources.map(({scene,visual,frame,alpha,via,span})=>scene?.graph?{visual,frame,alpha,via,span}:{scene,frame,alpha,via,span}));
   return Buffer.from(data, 'base64');
 }
 
