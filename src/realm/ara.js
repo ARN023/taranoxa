@@ -4,6 +4,8 @@ import {AnimationMixer, LoadingManager, TextureLoader, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {surface} from './weave.js';
+import {apron} from './ara-apron.js';
+import {Ride} from './ara-ride.js';
 import {AraHands} from './ara-perform.js';
 import {peci} from './ara-props.js';
 import {AraMotion} from './ara-motion.js';
@@ -40,6 +42,7 @@ for (const side of ['Left', 'Right']) {
 
 export class AraActor {
   constructor({scene, animations}, model) {
+    this.model=model.id;
     this.height = model.eyes;
     this.scale = model.eyes / 1.67;
     this.group = clone(scene);
@@ -68,7 +71,19 @@ export class AraActor {
     for (const mesh of this.parts) mesh.castShadow = cast && !mesh.material.transparent;
     if (this.cap) for (const layer of this.cap.children) layer.castShadow = cast;
   }
-  show({at: [x, z, yaw], walk, grips, thing}, t, ground, face, blink, shades, feet, finish, direction) {
+  show({at: [x, z, yaw], walk, grips, thing, ride, apron:serving}, t, ground, face, blink, shades, feet, finish, direction) {
+    if(ride) this.ride ??= new Ride(this);
+    this.ride?.dress(!!ride);
+    if(serving && !this.uniform){
+      const piece=this.parts.find(o=>o.material.name==='Outfit');
+      if(piece)this.uniform={piece,base:piece.material,cloth:apron(piece.material)};
+    }
+    if(this.uniform && !ride){
+      const {piece,base,cloth}=this.uniform;
+      piece.material=serving?cloth:base;
+      piece.userData.finishMaterial=surface(piece.material);
+    }
+    if(this.cap) this.cap.visible=!ride;
     this.motion.restore();
     // Sample absolute clip times so seeking and out-of-order exports agree.
     // One walk cycle covers 1.55 metres. The clips themselves stay in place.
@@ -97,15 +112,22 @@ export class AraActor {
       for (const [key, name] of Object.entries(facial)) weights[index[key]] = Math.min(1, face[name] ?? 0);
       weights[index.eyeBlinkLeft] = weights[index.eyeBlinkRight] = Math.max(blink, face['eye-left-closure'] ?? 0);
     }
+    const travel=ride ? ride.speed*t : 0;
+    x += Math.sin(yaw)*travel;
+    z += Math.cos(yaw)*travel;
     x += Math.sin(yaw) * distance;
     z += Math.cos(yaw) * distance;
     this.group.rotation.y = yaw;
     this.group.position.set(x, ground(x, z), z);
+    if(ride) {
+      direction={...direction,gesture:0,lean:(direction?.lean??0)+.078+.009*Math.sin(travel*6)};
+    }
     this.motion.apply(t, motion, direction);
     this.group.updateMatrixWorld(true);
     const items = grips ?? (thing ? [{item:thing.item ?? thing, hand:thing.hand ?? 'right', use:'carry'}] : []);
+    if(ride) this.ride.sit(this,travel,items,ride,t);
     this.hands.show(items,t,shades,direction?.speech?.accent);
-    if (shades.contact) for (const foot of this.feet) {
+    if (shades.contact && !ride) for (const foot of this.feet) {
       const p = foot.getWorldPosition(new Vector3()), y = ground(p.x, p.z);
       feet.push({x: p.x, y, z: p.z, yaw, wide: .10 * this.scale, long: .185 * this.scale, k: Math.max(0, 1 - ((p.y - y) / this.scale - .1) * 6)});
     }

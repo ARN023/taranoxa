@@ -1,5 +1,7 @@
 // Ara's blocking pass runs after the story reader has assigned names and voices.
 // Ownership lives in a single storyboard, never in a global render cache.
+import {readCues} from './ara-cues.mjs';
+import {perform} from './ara-staging.mjs';
 import {roleOf} from '../src/realm/roster.js';
 import {stageOf} from '../src/realm/setting.js';
 
@@ -16,9 +18,10 @@ const nouns = [
   ['key','kunci|key'], ['spoon','sendok|spoon'], ['bowl','(?:se)?mangkuk|mangkok|bowl|bakso'],
   ['apple','apel|apple'], ['pen','pena|pulpen|pensil|spidol|pen'],
 ].map(([item,source]) => [item,new RegExp('\\b(?:'+source+')(?:nya|mu|ku)?\\b','i')]);
-const call = /\b(?:menelepon|menelpon|nelpon|nelepon|teleponan|menghubungi|menjawab panggilan|angkat telepon|halo|calling)\b/i;
+const phoneNoun=nouns.find(([item])=>item==='phone')[1];
+const call = /\b(?:menelepon|menelpon|nelpon|nelepon|teleponan|menghubungi|ke telinga|menjawab (?:telepon|panggilan)|mengangkat (?:telepon|panggilan)|angkat (?:telepon|panggilan)|halo|calling)\b/i;
 const present = /\b(?:angkat|mengangkat|mengacungkan|menunjukkan|menunjukan|memperlihatkan|memamerkan|menyodorkan|menyerahkan|mengulurkan|nunjukin|tunjuk\w*|angkat\w*|lihat nih|show\w*)\b/i;
-const inspect = /\b(?:periksa|memeriksa|cek|mengecek|menatap|melihat|baca|membaca|menghitung|mengamati|mandang|read\w*)\b/i;
+const inspect = /\b(?:periksa|memeriksa|cek|mengecek|ngecek|scroll|mengetuk|menatap|melihat|baca|membaca|menghitung|mengamati|mandang|read\w*)\b/i;
 const take = /\b(?:memegang|pegang|membawa|bawa|genggam|menggenggam|menenteng|mengambil|ambil|mengeluarkan|ngeluarin|keluarin|meraih|memakai|meminum|minum|menulis|menyodorkan|menerima|memesan|membeli|beli|menemukan|menemukan kembali|membuka|mencatat|menandatangani|holding|taking)\b/i;
 const lose = /\b(?:kehilangan|hilang|ketinggalan|tertinggal|mencari|nyari|tanpa|nggak punya|belum punya|tidak (?:ada|membawa|punya)|dicuri|lost)\b/i;
 const release = /\b(?:melepas\w*|meletakkan|menaruh|menyimpan|mengantongi|membuang|menjatuhkan|terjatuh|jatuh|melempar|menyerahkan|memberikan|mengembalikan|menutup telepon|menutup panggilan)\b/i;
@@ -29,6 +32,7 @@ const reaction = /\b(?:kok|lho|loh|hah|lah|waduh|astaga|apa|siapa|ternyata|seriu
 const handFor = text => /\b(?:di |pakai |dengan |ke )?(?:tangan |sebelah )kiri\b/i.test(text) ? 'left' : /\b(?:tangan |sebelah )kanan\b/i.test(text) ? 'right' : null;
 function useOf(item,text) {
   if (item === 'phone' && call.test(text)) return 'call';
+  if (item === 'phone' && !/menunjuk|nunjukin|memperlihatkan|mengacungkan|tunjuk|pamer|lihat nih|show|menyodorkan|menyerahkan/i.test(text)) return 'inspect';
   if (item === 'umbrella') return 'shelter';
   if ((item === 'bottle' || item === 'cup') && /\b(?:minum|meminum|meneguk|menyeruput)\b/i.test(text)) return 'drink';
   if (item === 'pen' && /tulis/i.test(text)) return 'write';
@@ -37,6 +41,7 @@ function useOf(item,text) {
 const namesIn = (text, actors) => actors.map(a=>[text.toLowerCase().indexOf(key(a)),a]).filter(([at])=>at>=0).sort(([a],[b])=>a-b);
 
 export function planAra(list) {
+  const cues=readCues(list);
   const hands = new Map();
   const owned = a => {
     if (!hands.has(key(a))) hands.set(key(a),new Map());
@@ -44,11 +49,16 @@ export function planAra(list) {
   };
   let lastPlace, lastFrame, wideAt = -3;
   for (const [i,shot] of list.entries()) {
-    const {speaker, text='', weather, scenery} = shot;
+    const {speaker, text='', weather, scenery} = shot, cue=cues[i];
+    if(cue.owner && cues[i+1]?.stow===cue.owner)cue.release=true;
+    if(cue.stow) {
+      const prior=hands.get(cue.stow);
+      for(const [hand,g] of prior??[]) if(g.item==='phone')prior.delete(hand);
+    }
     const actors = shot.actors = [...(shot.actors ?? [])];
     if (!actors.length) continue;
     const place = scenery?.kind;
-    if (shift.test(text) || lastPlace && place && place !== lastPlace) hands.clear();
+    if (cue.reset || shift.test(text) || lastPlace && place && place !== lastPlace) hands.clear();
     // A person mentioned as the recipient of a phone call is off screen.
     if (!speaker && call.test(text) && actors.length > 1 && !/bersama|samping|berdua/i.test(text)) {
       const before = text.slice(0,text.search(call));
@@ -56,11 +66,12 @@ export function planAra(list) {
       actors.splice(0,actors.length,caller);
     }
     const names = namesIn(text,actors);
-    const owner = actors.find(a => a.name === speaker) ?? names[0]?.[1] ?? actors[0];
+    const owner = actors.find(a=>cue.owner && key(a)===cue.owner) ?? actors.find(a => a.name === speaker) ?? names[0]?.[1] ?? actors[0];
     const subject = actors.indexOf(owner);
     const found = nouns.map(([id,re]) => [text.search(re),id]).filter(([at])=>at>=0).sort(([a],[b])=>a-b);
     const action = take.test(text) || present.test(text) || inspect.test(text) || call.test(text) || transfer.test(text);
     const active = owned(owner);
+    const onCall=[...active.values()].some(g=>g.item==='phone'&&g.use==='call');
     let target;
     // Bare prices, a quoted wish, and a missing item do not materialise in the hand.
     for (const [n,[at,item]] of found.entries()) {
@@ -81,6 +92,27 @@ export function planAra(list) {
       if (action || !held) target = {hand, item, use, at};
       if (n===1) break;
     }
+    if (cue.device && cue.device!=='ring' && !transfer.test(text) && !call.test(text) &&
+        ![...active.values()].some(g=>g.item==='phone' && g.use==='present')) {
+      const phone=[...active.values()].find(g=>g.item==='phone');
+      const hand=handFor(text)??phone?.hand??handFor(shot.about||'')??(active.has('right')?'left':'right');
+      if(!active.has(hand)||active.get(hand).item==='phone'){
+        const grip={hand,item:'phone',use:'inspect'};
+        active.set(hand,grip);
+        target={...grip,at:0};
+      }
+    }
+    if(!found.some(([,item])=>item==='phone') && call.test(text) && !lose.test(text) && !release.test(text)){
+      const phone=[...active.values()].find(g=>g.item==='phone');
+      if(phone || !/\bhalo\b/i.test(text)){
+        const hand=handFor(text)??phone?.hand??(active.has('right')?'left':'right');
+        if(!active.has(hand)||active.get(hand).item==='phone'){
+          const grip={hand,item:'phone',use:'call'};
+          if(phone)active.delete(phone.hand);
+          active.set(hand,grip);target={...grip,at:0};
+        }
+      }
+    }
     if (!found.length && release.test(text)) {
       if (/panggilan/i.test(text)) { for (const [k,g] of active) if (g.use === 'call') active.delete(k); }
       else if (handFor(text)) active.delete(handFor(text)); else active.clear();
@@ -91,6 +123,14 @@ export function planAra(list) {
     }
     if (weather === 'rain' && !active.size && !lose.test(text)) active.set('right',{item:'umbrella',hand:'right',use:'shelter'});
     const props = actors.map((a,index) => roleOf(a,index) ? [...owned(a).values()].map(v=>({...v})) : []);
+    if(target?.item==='phone'){
+      if(target.use==='call' && !onCall)cue.answer=true;
+      const next=list[i+1];
+      if(next && release.test(next.text) && !transfer.test(next.text) &&
+          phoneNoun.test(next.text) &&
+          (!next.speaker || next.speaker===owner.name) && next.actors?.some(a=>key(a)===key(owner)))cue.release=true;
+    }
+    if(cue.device==='lower' && target)active.delete(target.hand);
     if (target && transfer.test(text)) {
       const recipient = names.map(([,a])=>a).find(a=>a!==owner) ?? actors.find(a=>a!==owner);
       active.delete(target.hand);
@@ -108,9 +148,16 @@ export function planAra(list) {
       : actors.length > 1 && (!speaker || i%4 === 0) ? 'pair' : 'medium';
     if (frame === lastFrame && frame === 'reaction' && i < list.length-1) frame = actors.length > 1 && i%3 === 0 ? 'pair' : 'medium';
     if (actors.length>1 && !target && !walk && (i-wideAt>=5 || newPlace) && i!==list.length-1) frame='pair';
+    if(cue.travel)frame='pass';
+    else if(cue.vendor&&cue.intro)frame='establish';
+    else if(cue.device==='reveal'||cue.mood==='shocked'&&speaker)frame='reaction';
+    else if(cue.device==='read' || cue.device==='hold' || cue.device==='lower')frame='read';
+    else if(cue.drivers && !speaker && actors.length>1)frame='pair';
+    else if(cue.drivers && cue.observer && speaker && i!==list.length-1)frame='pair';
+    else if(cue.drivers && speaker && (cue.beat==='shiver'||cue.beat==='lunge'))frame='medium';
     if (frame==='pair' || frame==='establish') wideAt=i;
     const word = target?.at > 0 ? text.slice(0,target.at).trim().split(/\s+/).length : 0;
-    shot.araPlan = {frame, subject, props, shot:shot.shot, move:shot.move, word, ...(focus ? {hand:target.hand} : {})};
+    shot.araPlan = {frame, subject, props, cue, shot:shot.shot, move:shot.move, word, ...(focus ? {hand:target.hand} : {})};
     lastPlace = place; lastFrame = frame;
   }
   return list;
@@ -122,11 +169,19 @@ export function blockAra(layer,actors,plan,{index,shot,move,ratio,said,inset,fra
   if (!plan) return;
   const {cast} = layer;
   for (const [i,a] of cast.entries()) {
-    if (a.who && plan.props?.[i]?.length) a.grips = plan.props[i];
+    if (a.who && plan.props?.[i]?.length) a.grips = plan.props[i].map(g=>({...g}));
   }
   // Explicit editor overrides take precedence over the automatic framing.
-  if ((shot !== plan.shot && !(plan.shot==='ots' && shot==='medium')) || move !== plan.move || !cast[plan.subject]?.who) return;
+  if(!cast[plan.subject]?.who)return;
+  const manual=(shot!==plan.shot && !(plan.shot==='ots' && shot==='medium')) || move!==plan.move;
+  if(manual){
+    const original=layer.camera;
+    perform(layer,actors,plan,{ratio,said,inset,frames});
+    layer.camera=original;
+    return;
+  }
   const {frame,subject:of} = plan, subject = cast[of];
+  if(perform(layer,actors,plan,{ratio,said,inset,frames}))return;
   const moving = cast.some(a=>a.walk);
   if (moving && frame !== 'detail') return;
   const [x,z] = stageOf(layer.place).middle;
@@ -136,6 +191,15 @@ export function blockAra(layer,actors,plan,{index,shot,move,ratio,said,inset,fra
       const side = n - (order.length-1)*.5;
       cast[id].at = [x+side*.89,z+.066*Math.abs(side),-Math.sign(side)*(cast.length>2?.44:.66)];
     });
+  }
+  // Keep the listener's eyes on the speaker in a reverse angle too.
+  if (!moving && cast.length>1) for (const [i,a] of cast.entries()) {
+    if (!a.who || a.look || a.grips?.some(g=>['inspect','write','call'].includes(g.use))) continue;
+    const partner = i===of ? cast.find(b=>b!==a) : subject;
+    const dx=partner.at[0]-a.at[0], dz=partner.at[1]-a.at[1];
+    const angle=Math.atan2(dx,dz)-a.at[2];
+    const height=roleOf(actors[i],i)?.eyes - roleOf(actors[cast.indexOf(partner)])?.eyes;
+    a.look=[[-1,Math.max(-.59,Math.min(.59,angle*.68)),Math.atan2(height||0,Math.max(.7,Math.hypot(dx,dz)))*.68]];
   }
   const scale = roleOf(actors[of]).eyes / 1.61, portrait = ratio === '9:16', yaw = subject.at[2];
   const spin = cast.length === 1 ? (index%2?1:-1) : Math.sign(yaw || 1);

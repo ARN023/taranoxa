@@ -1,5 +1,6 @@
 // Builds a place from a setting. The same words and number always build the same place.
 import * as THREE from 'three';
+import {cemetery} from './ara-road.js';
 import {populate} from './passers.js';
 import {districts} from './districts.js';
 import {dressSet} from './dress-set.js';
@@ -68,6 +69,26 @@ export function scenery(SC, s, detailed = false) {
     if(more.y>.5){for(int j=0;j<2;j++){float f=float(j),u=a*(15.-5.*f)+f*7.3,i=floor(u),h=(.05+.15*h3(vec3(i,f,1.))*(.6+.6*h3(vec3(floor(u*.2),f,4.))))*(1.-.32*f)+.02*f;float b=smoothstep(.0015,-.0015,y-h);vec3 tone=mix(low,top,.35)*(.42+.30*(1.-f));vec2 w=vec2(fract(u)*7.,y*(130.-20.*f));float lit=step(.62,h3(vec3(floor(w),i+f*9.)))*step(.22,fract(w.x))*step(.30,fract(w.y))*step(.05,fract(u))*step(fract(u),.95);tone=mix(tone,low*.96+.02,.42*(1.-more.x)*(1.-.35*f));tone+=vec3(1.5,1.0,.5)*lit*more.z*.42;c=mix(c,tone,b*(1.-.35*more.w));}}
     c=mix(c,low*.9,smoothstep(.05,-.10,y));gl_FragColor=vec4(c,1.);}`})); SC.add(dome); SC.fog = new THREE.FogExp2(air.fog, air.thick);
 
+  if(s.kind==='makam') {
+    dome.material.uniforms.more.value.y=0;
+    SC.fog.density=night?.069:.045;
+    if(night){
+      SC.fog.color.set('#334961');
+      air.fill=['#9bb8ed','#513b34',.7];
+      air.key=['#ffdbb7',1.65];air.rim=['#75bcfa',2.64];
+      air.env=.22; air.expo=1.11;
+    }else{
+      SC.fog.color.set('#cda78b');
+      air.key=['#ffe6cb',2.49];air.rim=['#ffae62',3.97];air.env=.34;
+      air.at=[.063,.163];air.sun=[3.8,2.16,.83];
+      air.low=[.74,.37,.22];air.top=[.06,.14,.31];
+      air.expo=1;
+      const {at,sun,top,low}=dome.material.uniforms;
+      for(const [u,k] of [[at,'at'],[sun,'sun'],[top,'top'],[low,'low']])u.value.set(...air[k]);
+    }
+    cemetery(K,{r,paint,concrete,timber,stuff,board,tube,group,lamps,night});
+    return {time:patch.time,air,sun:night?null:[...air.at,1]};
+  }
   const D_ = details({G, r: more_, pick: l => l[floor(more_() * l.length) % l.length], paint, lamps, warm, L, night, full, accent, wall});
   // Things.
   const lamp = (x, z, tall = 3.4, color = '#ffb36a') => { const g = group(x, 0, z), m = paint(dark, .45); mesh(new THREE.CylinderGeometry(.035, .055, tall, 14), m, 0, tall / 2, 0, g); mesh(new THREE.CylinderGeometry(.09, .11, .16, 14), m, 0, .08, 0, g); const s_ = x > 0 ? -1 : 1; tube([[0, tall - .1, 0], [s_ * .12, tall + .10, 0], [s_ * .42, tall + .12, 0]], .022, m, g, 16); mesh(new THREE.ConeGeometry(.15, .12, 20, 1, true), m, s_ * .44, tall + .06, 0, g); mesh(new THREE.SphereGeometry(.065, 16, 12), lamps(3.4 * L + .3, 2.2 * L + .25, 1.1 * L + .2), s_ * .44, tall + .01, 0, g).castShadow = false; light(s_ * .44, tall - .1, 0, 3.2, color, 8, g); return g; };

@@ -31,13 +31,21 @@ export function gripBounds(object) {
     for (const child of node.children) add(child,m);
   }
   // The object's transform is relative to the hand, independent of the rig's yaw.
-  add(object,new Matrix4());
+  // Test an oblique phone in its unrolled frame. An axis-aligned box in
+  // the original frame would also block the empty space beside its rails.
+  const roll=object.userData.grasp?.roll;
+  if(roll) out.align=new Quaternion().setFromAxisAngle(v(1,0,0),roll);
+  add(object,new Matrix4().makeRotationX(roll||0));
   return out;
 }
 
 // A swept sphere against an expanded slab. No gaps between sampled joints,
 // even with thin sheets. Rounded corners are bounded on the safe side.
 export function overlaps(a,b,r,boxes) {
+  if(boxes.align){
+    a=a.clone().applyQuaternion(boxes.align);
+    b=b.clone().applyQuaternion(boxes.align);
+  }
   for (const box of boxes) {
     let lo = 0, hi = 1;
     const axes = box.circle ? ['z'] : ['x','y','z'];
@@ -66,7 +74,7 @@ function finger(hand,name,i,scale) {
   const thumb = name==='Thumb';
   const lengths = nodes.slice(1).map(n=>n.position.length());
   const widths = (thumb?[.016,.0135,.0115]:[.0118,.0108,.0098]).map(r=>r*scale*(i===3?.91:1));
-  return {nodes, lengths, widths, thumb, spread:thumb?.02:(1.35-i)*.042, base:nodes[0].position.clone()};
+  return {nodes, lengths, widths, thumb, index:i, spread:thumb?.02:(1.35-i)*.042, base:nodes[0].position.clone()};
 }
 
 function chain(finger,sign,angles) {
@@ -74,7 +82,7 @@ function chain(finger,sign,angles) {
   let total=0;
   for(let i=0;i<3;i++){
     total+=angles[i];
-    const dir = v(sign*Math.sin(total),Math.cos(total),finger.spread).normalize();
+    const dir = v(sign*Math.sin(total),Math.cos(total),finger.spread+(finger.hook?.[i]||0)).normalize();
     p.push(p[i].clone().addScaledVector(dir,finger.lengths[i]));
   }
   return p;
@@ -91,6 +99,10 @@ function oppose(f,sign,boxes,margin) {
   const front = Math.max(...boxes.map(b=>sign>0?b.max.x:-b.min.x));
   const bottom = Math.min(...boxes.map(b=>b.min.y));
   const goal = v(sign*(front+f.widths[2]+margin+.0005),bottom+.028,f.base.z);
+  if(boxes.align){
+    goal.z=f.base.clone().applyQuaternion(boxes.align).z;
+    goal.applyQuaternion(boxes.align.clone().invert());
+  }
   let best, score=Infinity;
   for(let i=0;i<=18;i++) for(let j=0;j<=22;j++){
     const a=1.98-i*.077, b=.12-j*.077;
@@ -104,8 +116,36 @@ function oppose(f,sign,boxes,margin) {
   return best;
 }
 
-function closeFinger(f,sign,boxes,margin,support,flat) {
-  const joint = f.thumb ? [2.06,0,0] : [-.16,0,0];
+// The pinkie hooks under the bottom rail. Solve its lateral spread against
+// the physical edge, allowing smaller hands to rest against the back instead.
+function cradle(f,sign,boxes,margin) {
+  const foot=Math.min(...boxes.map(b=>b.min.z));
+  const mid=boxes[0].getCenter(v());
+  const goal=v(mid.x,mid.y+.035,foot-f.widths[2]-margin+.002);
+  let best,loss=Infinity;
+  f.hook=[0,.12,.68];
+  for(let i=0;i<24;i++){
+    f.spread=-.09-.043*i;
+    for(let j=0;j<12;j++){
+      const angles=[-.12+.045*j,.53,.58];
+      const p=chain(f,sign,angles);
+      const d=p[3].clone().applyQuaternion(boxes.align).distanceTo(goal);
+      if(d<loss && !intersect(f,p,boxes,margin)){
+        loss=d;
+        best={spread:f.spread,angles};
+      }
+    }
+  }
+  if(best && loss<.031){
+    f.spread=best.spread;
+    return best.angles;
+  }
+  f.hook=null;
+  f.spread=-.12;
+}
+function closeFinger(f,sign,boxes,margin,support,flat,phone) {
+  const supportPose=phone && f.index===3 && cradle(f,sign,boxes,margin);
+  const joint = supportPose || (f.thumb ? [2.06,0,0] : phone?f.index===0?[-.28,.255,.22]:[-.47,.47,.51]:[-.16,0,0]);
   const limits = f.thumb ? [.70,-.88,-1.04] : [1.34,1.53,1.12];
   const hits = () => intersect(f,chain(f,sign,joint),boxes,margin);
   if (hits()) {
@@ -114,7 +154,7 @@ function closeFinger(f,sign,boxes,margin,support,flat) {
   }
   // Close from the base outward. When contact blocks one knuckle the next
   // still curls. Bisect the first contact instead of snapping to a preset.
-  for (let i=0;i<3;i++) {
+  for (let i=0;!supportPose && i<3;i++) {
     const start=joint[i];
     for (let j=1;j<=20;j++) {
       let last=joint[i];
@@ -171,19 +211,61 @@ export function handSurface(hand,meshes) {
   return points;
 }
 
+// The conservative proxy leaves a visible gap on narrow digits. Close the
+// last few millimetres using the actual skinned mesh, once per fitted hand.
+// Rotate about the rail in the wrist frame. Never rescale a finger.
+function seatPads(hand,meshes,fingers,sign,bounds){
+  const top=v(0,0,1).applyQuaternion(bounds.align.clone().invert());
+  for(const f of fingers){
+    const hook=f.index===3 && f.hook;
+    const axis=hook?v(1,0,0):top.clone().multiplyScalar(f.thumb?sign:-sign);
+    const bone=f.nodes[f.thumb?1:0], base=bone.quaternion.clone();
+    const parent=bone.parent.getWorldQuaternion(new Quaternion()).invert();
+    axis.applyQuaternion(hand.getWorldQuaternion(new Quaternion())).applyQuaternion(parent);
+    const rotate=a=>bone.quaternion.setFromAxisAngle(axis,a).multiply(base);
+    const blocked=()=>handSurface(hand,meshes).some(p=>overlaps(p,p,.00065,bounds));
+    let lo=0,hi=0;
+    for(let step=1;step<=(f.thumb?9:6);step++) {
+      hi=step*.037;
+      rotate(hi);
+      if(blocked())break;
+      lo=hi;
+    }
+    for(let k=0;k<5 && hi>lo;k++){
+      const mid=(lo+hi)/2;
+      rotate(mid);
+      if(blocked())hi=mid;else lo=mid;
+    }
+    rotate(lo);
+    hand.updateWorldMatrix(true,true);
+  }
+}
+
 export function fitGrip(hand,prop,meshes=[]) {
   const sign=hand.name.startsWith('Left')?1:-1;
   const length=hand.getObjectByName(hand.name+'Index1')?.position.length() || .105;
   const scale=Math.max(.59,Math.min(1.22,length/.104));
   const fingers=digits.map((name,i)=>finger(hand,name,i,scale)).filter(Boolean);
   if (fingers.length!==5) return null;
+  // A phone lies across the palm. Its long axis follows the thumb side
+  // of the hand. Fingers curl around the far rail while the thumb reaches
+  // around the near edge onto the glass.
+  const phone=!!prop.userData.grasp?.roll;
   const flat=prop.userData.grasp?.flat ?? true, support=prop.userData.grasp?.support;
+  if(phone) {
+    // Slim pads allow the tip to curve around the rounded bottom rail.
+    // The deformed skin check below remains the final clearance test.
+    fingers[3].widths=fingers[3].widths.map(r=>r*.77);
+    fingers[4].widths[2]*=.85;
+  }
   if (support) {
     // For a broad underside the thumb stays beside the palm.
     const thumb=fingers[4];thumb.spread=1.5;
   }
-  prop.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(...(support ? [v(0,0,sign),v(sign,0,0),v(0,1,0)] : flat?
+  prop.quaternion.setFromRotationMatrix(new Matrix4().makeBasis(...(phone ?
+    [v(0,sign,0),v(0,0,1),v(sign,0,0)] : support ? [v(0,0,sign),v(sign,0,0),v(0,1,0)] : flat?
     [v(0,0,-sign),v(0,1,0),v(sign,0,0)] : [v(-1,0,0),v(0,0,1),v(0,1,0)])));
+  if(phone) prop.quaternion.premultiply(new Quaternion().setFromAxisAngle(v(1,0,0),-prop.userData.grasp.roll));
   prop.position.set(0,0,0);
   const raw=gripBounds(prop);
   if (!raw.length) return null;
@@ -194,13 +276,25 @@ export function fitGrip(hand,prop,meshes=[]) {
   for(let pass=0;pass<9;pass++){
     const margin=.0008+pass*.0012;
     prop.position.set(sign*(side+.017*scale+margin+pass*.0014),flat?.076*scale-b.min.y:.092*scale,0);
+    if(phone)prop.position.set(sign*(side+.016*scale+margin+pass*.001),.119*scale,.032*scale+Math.max(0,Math.min(1-scale,scale-.805))*.081);
     const bounds=gripBounds(prop);
-    const chains=fingers.map(f=>closeFinger(f,sign,bounds,margin,support,flat));
+    if(phone) fingers.forEach((f,i)=>{ f.spread=[.22,.025,-.065,-.12,.065][i]; });
+    const chains=fingers.map(f=>closeFinger(f,sign,bounds,margin,support,flat,phone));
     if (chains.some(p=>!p)) continue;
     const points=handSurface(hand,meshes);
     if(points.some(p=>overlaps(p,p,.0012,bounds))) continue;
+    const thumb=fingers[4].nodes[1];
+    const rest=phone && thumb.quaternion.clone();
+    if(phone && points.length)seatPads(hand,meshes,fingers,sign,bounds);
     const pose=joints.map(node=>[node,node.quaternion.clone()]);
-    const apply=()=>{for(const [bone,q] of pose) bone.quaternion.copy(q);hand.updateWorldMatrix(true,true);};
+    const apply=(hover=0)=>{
+      for(const [bone,q] of pose)bone.quaternion.copy(q);
+      if(rest && hover)thumb.quaternion.slerp(rest,hover);
+      hand.updateWorldMatrix(true,true);
+    };
+    if(phone)for(const [i,f] of fingers.entries()){
+      chains[i]=f.nodes.map(n=>hand.worldToLocal(n.getWorldPosition(v())));
+    }
     return {apply,bounds,chains,margin};
   }
   // A prop that does not fit is not drawn inside the hand.

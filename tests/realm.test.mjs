@@ -339,7 +339,7 @@ test('switching styles keeps the two markets and their casts separate', () => {
 test('district names and crowd density survive narration and manual staging', async () => {
   const {readScenery} = await import('../workbench/wardrobe.mjs');
   for (const [place, kind] of [
-    ['pasar malam', 'pasar'], ['tepi sungai', 'quay'], ['halte bus', 'halte'],
+    ['pemakaman', 'makam'], ['pasar malam', 'pasar'], ['tepi sungai', 'quay'], ['halte bus', 'halte'],
     ['lapangan basket', 'court'], ['depo peti kemas', 'depot'], ['pelataran rusun', 'plaza'],
   ]) {
     const {scenes} = storyboard('Dimas berjalan di ' + place + '.', {style: 'ara'});
@@ -552,4 +552,38 @@ test('things in hands, signs and shadow people are checked', () => {
   const ok = more => { const l = base(); Object.assign(l.cast[0], more); return checkRealm(l); };
   for (const more of [{thing: 'phone'}, {thing: {item: 'umbrella', color: '#e98a9a', hand: 'left'}}, {emote: [[0, 'wow', 1]]}, {dusk: [[0, 1]], thin: [[0, .01]], lie: [[0, 1], [1, 0]], shadow: false}]) assert.doesNotThrow(() => ok(more));
   for (const more of [{thing: 'sword'}, {thing: {item: 'cup', url: 'x'}}, {emote: [[0, 'boom']]}, {thin: [[0, 0]]}, {dusk: [[0, 2]]}, {shadow: 'no'}]) assert.throws(() => ok(more), /Graph realm/);
+});
+
+test('Ara anticipation, delayed torso, silent listener and stable seeking', async () => {
+  const {acting}=await import('../src/realm/ara-acting.js');
+  const {speechLevel}=await import('../src/realm/ara-speech.js');
+  const subject={look:[[-1,0,0],[1,.51,.19]],seed:19,mood:[[-1,'curious']]};
+  const sample=t=>acting(subject,t,[],null,{},0);
+  assert(sample(1.06).glance>.16);
+  assert.equal(sample(1.06).yaw,0);
+  assert(sample(1.2).yaw>sample(1.2).follow);
+  assert.equal(sample(1.6).gesture,0);
+  const rest=sample(1.6);
+  sample(.3);
+  assert.deepEqual(sample(1.6),rest);
+  assert(Math.abs(speechLevel({offset:15,samples:[.1,.9]},15.5/30)-.5)<1e-12);
+  assert.equal(speechLevel({offset:15,samples:[.1,.9]},0),0);
+});
+
+test('Ara scooter, vendor and speech inputs accept only declared shapes', () => {
+  const scene={space:'realm',place:{kind:'makam',hour:'night'},
+    cast:[{who:'surya',at:[0,0,0],ride:{speed:0,signal:{at:1,duration:1,hand:'right'}}}],
+    camera:[{t:0,eye:[0,1,3],look:[0,1,0],fov:35}]};
+  checkRealm(scene);
+  const a=scene.cast[0];
+  a.ride.speed=4;
+  assert.throws(()=>checkRealm(scene),/signal/);
+  delete a.ride.signal;
+  checkRealm(scene);
+  a.walk={pace:'stroll',from:0};
+  assert.throws(()=>checkRealm(scene),/rider/);
+  scene.cast=[{who:'naya',at:[0,0,0],apron:true,loudness:{offset:2,samples:[0,.3,.9]}}];
+  checkRealm(scene);
+  scene.cast[0].loudness.samples.push(NaN);
+  assert.throws(()=>checkRealm(scene),/speech level/);
 });

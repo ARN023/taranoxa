@@ -10,6 +10,7 @@ export const moods = ['plain', 'neon', 'warm', 'pastel', 'fairy', 'blossom', 'ha
 // Places without a town on the horizon.
 export const remote = ['shore', 'village', 'woods', 'hamlet', 'bazaar', 'gate', 'stall', 'hut', 'temple'];
 export const araKinds = {
+  makam: 'A cemetery road with a breakfast stall',
   pasar: 'A street market with food stalls', quay: 'A promenade on the canal', halte: 'A bus shelter on the boulevard',
   court: 'An outdoor basketball court', depot: 'A container yard', plaza: 'An apartment courtyard',
 };

@@ -1,5 +1,6 @@
 // Script -> voice take -> Ara storyboard -> the same graph renderer as the studio.
 // No shot lists, animation keys or episode-specific timings in this entry point.
+import {autoScore} from './auto.mjs';
 import {readFile, mkdir, writeFile, rename, stat} from 'node:fs/promises';
 import {join, resolve} from 'node:path';
 import {tmpdir} from 'node:os';
@@ -16,22 +17,29 @@ import {voiceStudio} from '../../workbench/voice.mjs';
 import {storyboard} from '../../workbench/narration.mjs';
 import {workshop} from '../../src/realm/workshop.js';
 import {needsOf,nameOf} from '../../src/realm/spec.js';
+import {araOf} from '../../src/realm/roster.js';
 import {validateScene} from '../../src/scene/spec.js';
 
-const rate=48000, fps=24;
+const rate=48000;
 const seconds=60;
 const ffmpeg=process.env.TARANOXA_FFMPEG || 'ffmpeg';
 
 // Spend spare time on pauses around questions and changes of speaker. Never
 // change the playback speed or insert samples inside a recorded word.
-export function pace(take,wav) {
+export function pace(take,wav,tail=0,pauses=[]) {
   if (!take.turns || wav.toString('ascii',0,4)!=='RIFF' || wav.readUInt32LE(24)!==rate || wav.readUInt16LE(22)!==1 || wav.readUInt16LE(34)!==16) throw Error('Expected a 48 kHz Ara dialogue take');
   const data=wav.subarray(44), length=data.length/2;
   const slack=seconds*rate-length;
   if (slack<0) throw Error('Dialogue exceeds one minute');
   const out=Buffer.alloc(seconds*rate*2);
   const weights=take.turns.map(({start},i)=> !i ? .47 : /[?!]$/.test(take.words[start-1].text)?1.3:1);
-  const unit=Math.min(.32*rate,slack/(weights.reduce((a,b)=>a+b,0)+3.5));
+  for (const [i,k] of pauses.entries()) {
+    if(k===undefined || k===null) continue;
+    if(!Number.isFinite(k)||k<=0||i>=weights.length)throw Error('Invalid pause weight');
+    weights[i]=k;
+  }
+  const total=weights.reduce((a,b)=>a+b,0);
+  const unit=Math.min(.32*rate,slack/(total+3.5),Math.max(0,slack-tail*rate)/total);
   const words=[];
   let skip=0;
   const boundary=i=>i===0?0:i===take.words.length?length:Math.round(rate*(take.words[i-1].to+take.words[i].from)*.5);
@@ -41,7 +49,7 @@ export function pace(take,wav) {
     data.copy(out,2*(begin+skip),2*begin,2*end);
     for(const word of take.words.slice(start,start+count)) words.push({text:word.text,from:word.from+skip/rate,to:word.to+skip/rate});
   }
-  const duration=Math.min(seconds, Math.ceil((length+skip+Math.min(.93*rate,slack-skip))/rate));
+  const duration=Math.min(seconds, Math.ceil((length+skip+Math.min(Math.max(.93,tail)*rate,slack-skip))/rate));
   return {audio:out.subarray(0,duration*rate*2),speech:{words,turns:take.turns,seconds:duration}};
 }
 
@@ -50,24 +58,52 @@ function subtitles({words,turns}) {
   return turns.map(({start,count},i)=>[i+1,stamp(words[start].from)+' --> '+stamp(words[start+count-1].to),words.slice(start,start+count).map(w=>w.text).join(' ')].join('\n')).join('\n\n')+'\n';
 }
 
-export async function episode({script,take,wav,directory,mode='film'}) {
+// Sample the real dialogue at the stage clock. A short window smooths the
+// peaks without moving them across a syllable boundary. No voice data is
+// sent to the renderer, only one normalised number per frame.
+export function scoreVoices(scenes,audio) {
+  const step=rate/30;
+  for(const {scene,made,inset,frames} of scenes) {
+    const layer=scene.graph.layers[0];
+    if (!layer.words?.length || !layer.cast?.length) continue;
+    const levels=[];
+    for(let f=0;f<frames;f++) {
+      const at=(made.speech+f)*step,lo=Math.max(0,at-step),hi=Math.min(audio.length/2,at+step);
+      let energy=0;
+      for(let i=lo;i<hi;i+=4) energy+=(audio.readInt16LE(2*i)/32768)**2;
+      levels.push(Math.min(1,Math.round(1000*Math.sqrt(4*energy/Math.max(1,hi-lo))/.13)/1000));
+    }
+    for(const i of new Set(layer.words.map(w=>w[0]))) {
+      if(araOf(layer.cast[i]?.who))layer.cast[i].loudness={offset:inset,samples:levels};
+    }
+  }
+}
+
+export async function episode({script,take,wav,directory,mode='film',direct,tail=0,mix,graphics,pauses,fps=24,ambienceGain=.115}) {
+  if(![24,30].includes(fps)) throw Error('Expected 24 or 30 fps');
   if (take.script.trim()!==script.trim()) throw Error('Script changed. Select a fresh output folder before creating another voice take.');
-  const {audio,speech}=pace(take,wav), text=speech.words.map(w=>w.text).join(' ');
+  const {audio,speech}=pace(take,wav,tail,pauses), text=speech.words.map(w=>w.text).join(' ');
   const board=storyboard(text,{style:'ara',ratio:'9:16',speech});
+  if(direct) direct(board,speech);
+  scoreVoices(board.scenes,audio);
   const plan=board.scenes.map(({caption,frames,inset,made,scene})=>({
     caption,frames,inset,at:made.speech,speaker:made.speaker,frame:made.araPlan?.frame ?? made.shot,
-    cast:scene.graph.layers[0].cast.map(a=>({who:a.who,grips:a.grips})),camera:scene.graph.layers[0].camera}));
+    cue:made.araPlan?.cue,hour:scene.graph.layers[0].place?.hour,
+    event:(made.said?.[made.araPlan?.cue?.deviceWord]??0)/30,
+    cast:scene.graph.layers[0].cast.map(a=>({who:a.who,grips:a.grips,ride:a.ride,mood:a.mood,look:a.look,beats:a.beats})),camera:scene.graph.layers[0].camera}));
   await writeFile(join(directory,'shots.json'),JSON.stringify(plan,null,2));
   await writeFile(join(directory,'episode.srt'),subtitles(speech));
   if (mode==='plan') return;
-  if (mode==='film') {
+  if (mode==='film' || mode==='mix') {
     const clips=board.scenes.map(({caption,made,frames,inset})=>({start:made.speech,length:frames,inset,made,text:caption}));
     const bed=await soundtrack(clips,{hz:rate,music:false,voices:false,ambience:true});
     for (let i=0;i<bed.left.length;i++) {
       const voice=i*2<audio.length ? audio.readInt16LE(i*2)/32768 : 0;
-      bed.left[i]=voice+.115*bed.left[i]; bed.right[i]=voice+.115*bed.right[i];
+      bed.left[i]=voice+ambienceGain*bed.left[i]; bed.right[i]=voice+ambienceGain*bed.right[i];
     }
+    if(mix) mix(bed,speech,rate,plan);
     await writeFile(join(directory,'track.pcm'),toPCM(bed));
+    if(mode==='mix') return;
   }
   const preview=mode==='preview', width=preview?360:720, height=width*16/9;
   const installed=new Set(), loaded=new Set(), bank=workshop(tmpdir());
@@ -76,11 +112,13 @@ export async function episode({script,take,wav,directory,mode='film'}) {
     page.on('pageerror',e=>errors.push(e.message));
     page.on('console',m=>{if(m.type()==='error')errors.push(m.text().slice(0,200));});
     await page.evaluate(([w,h])=>{const canvas=document.querySelector('canvas');canvas.width=w;canvas.height=h;},[width,height]);
+    if(graphics) await page.evaluate(graphics,{speech,plan});
     const render=async (visual,frame)=>{
       const data=await page.evaluate(([visual,frame])=>{
         const canvas=document.querySelector('canvas');
         canvas.getContext('2d').reset();
         window.Taranoxa.drawFrame(canvas,window.sceneGraphs.get(visual),frame);
+        window.araGraphics?.(canvas,visual,frame);
         return canvas.toDataURL('image/jpeg',.96).split(',')[1];
       },[visual,frame]);
       if (errors.length) throw Error(errors.join('\n'));
@@ -89,7 +127,7 @@ export async function episode({script,take,wav,directory,mode='film'}) {
     const pending=join(directory,'episode-'+process.pid+'.tmp.mp4');
     const encoder=preview?null:spawn(ffmpeg,['-v','error','-y','-f','image2pipe','-framerate',String(fps),'-vcodec','mjpeg','-i','pipe:0',
       '-f','s16le','-ar',String(rate),'-ac','2','-i',join(directory,'track.pcm'),'-af','highpass=f=65,acompressor=threshold=0.19:ratio=1.55:attack=7:release=90:makeup=1.18,alimiter=limit=0.9:level=0:latency=1',
-      '-c:v','libx264','-threads','3','-crf','19','-preset','veryfast','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart',pending],
+      '-c:v','libx264','-threads','3','-crf','17','-preset','veryfast','-pix_fmt','yuv420p','-c:a','aac','-b:a','160k','-movflags','+faststart',pending],
       {windowsHide:true,stdio:['pipe','ignore','inherit']});
     const done=encoder&&once(encoder,'close');
     try {
@@ -108,7 +146,8 @@ export async function episode({script,take,wav,directory,mode='film'}) {
         const end=Math.round((plan[i+1]?.at??speech.seconds*30)*fps/30);
         if (preview) {
           const where=layer.camera.find(c=>c.hand);
-          const f=where ? Math.round((Math.max(where.t*30,inset)+((layer.camera[1] && !where.t)?layer.camera[1].t*30:inset+frames))/2) : inset+Math.floor(frames*.5);
+          const next=where&&layer.camera[layer.camera.indexOf(where)+1];
+          const f=where ? Math.round((Math.max(where.t*30,inset)+(next?.t*30||inset+frames))/2) : inset+Math.floor(frames*.5);
           await writeFile(join(directory,'pre'+i+'.jpg'),await render(i,f));
         } else {
           for (let j=start;j<end;j++) {
@@ -156,9 +195,11 @@ export async function recordEpisode(studio, script, approved) {
 // Standalone entry point. Running without an amount shows the current quote.
 // A saved take is reusable for the same script, even with the network offline.
 async function main(args) {
+  const ojol=args.at(-1)==='--ojol';
+  if(ojol)args=args.slice(0,-1);
   const [input,out,mode='film',approved] = args;
-  if (!input || !out || !['plan','preview','film'].includes(mode)) {
-    throw Error('node tools/ara/episode.mjs script.txt output [plan|preview|film] [approved-credits]');
+  if (!input || !out || !['plan','preview','film','mix'].includes(mode)) {
+    throw Error('node tools/ara/episode.mjs script.txt output [plan|preview|film|mix] [approved-credits] [--ojol]');
   }
   const directory=resolve(out);
   const script=(await readFile(resolve(input),'utf8')).replaceAll('\r','').trim();
@@ -179,7 +220,8 @@ async function main(args) {
     await writeFile(metadata,JSON.stringify({...take,seconds:(bytes.length-44)/(rate*2)}),{flag:'wx'});
   }
   const take=JSON.parse(await readFile(metadata,'utf8')), wav=await readFile(audio);
-  await episode({script,take,wav,directory,mode});
+  const score=autoScore(take);
+  await episode({script,take,wav,directory,mode,...score});
 }
 
 if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {

@@ -124,7 +124,7 @@ const here = step => step.spot ?? step.place, sameView = (step, size, actors) =>
 const others = {wide: ['full', 'high', 'back'], full: ['medium', 'wide', 'low'], medium: ['close', 'full', 'low'], close: ['medium', 'eyes', 'dutch'], eyes: ['close', 'medium'], low: ['medium', 'full', 'close'], high: ['wide', 'full'], dutch: ['close', 'medium', 'low'], ots: ['close', 'two', 'medium'], two: ['ots', 'full', 'medium'], back: ['wide', 'medium', 'full'], pov: ['wide', 'medium'], track: ['medium', 'low', 'back'], insert: ['insert']};
 
 // steps: one per sentence with actors, place, time and weather. topicOf says what a sentence is about.
-export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf = () => '', verbOf = () => null, together = () => false, tense = false, comic = false, room = 32, limit = 60, clocks = null, flowing = false, locked = false, played = false, voices = null} = {}) {
+export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf = () => '', verbOf = () => null, together = () => false, tense = false, comic = false, room = 32, limit = 60, clocks = null, flowing = false, locked = false, played = false, voices = null, holdReplies = false} = {}) {
   const list = [], seen = new Map(), shape = arc(sentences, steps), views = [], least = 42; let exchange = 0;
   const worn = view => { let n = 0; for (let i = Math.max(0, views.length - 14); i < views.length; i++) if (views[i] === view) n += i >= views.length - 5 ? 2 : 1; return n; };
   let last = {}, spare = room - sentences.length, quiet = clocks ? 0 : Math.min(3, Math.floor(sentences.length / 2));
@@ -137,6 +137,9 @@ export function direct(sentences, steps, seconds, {topicOf = () => null, wordOf 
     // People who play a scene need time to be seen. Their lines are cut only at a breath, and never
     // into pieces shorter than a glance.
     if ((played || voices) && !clock) { const long = seconds[index] * 30 * (tempo[mood] ?? 1), fits = n => { const b = phrases(sentence, n), share = b.map(x => x.split(/\s+/).length + 1.6), sum = share.reduce((a, c) => a + c); return Math.min(...share) / sum * long >= least && (!voices?.[index] || b.slice(0, -1).every((x, k) => /[,;:.!?…]$/.test(x) || links.test(b[k + 1].split(' ')[0]))); }; while (extra && !fits(1 + extra)) extra--; }
+    // Preserve the phrasing of a recorded reply. A cut inside the shot can
+    // still reveal a prop, without restarting the actor's gesture or gaze.
+    if (holdReplies && clock && voices?.[index] && clock.to-clock.at<=150) extra=0;
     spare -= extra;
     const beats = phrases(sentence, 1 + extra), sizes = [];
     let wanted = !actors.length ? (topic ? ['insert', 'wide', 'insert'] : ['wide', 'high', 'wide']) : [...coverage[action]];

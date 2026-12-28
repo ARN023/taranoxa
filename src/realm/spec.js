@@ -38,7 +38,7 @@ export function checkRealm(layer) {
   for (const k of ['draft', 'drawn']) if (layer[k] !== undefined && layer[k] !== true) fail(k);
   if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
   for (const a of layer.cast) {
-    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote', 'aged', 'grips'], 'actor'); if (a.aged !== undefined) number(a.aged, 0, 1, 'aged'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
+    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote', 'aged', 'grips','ride','apron','loudness'], 'actor'); if (a.aged !== undefined) number(a.aged, 0, 1, 'aged'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
     if (a.person !== undefined) { if (a.who !== undefined) fail('an actor has a name or a description'); checkLook(a.person); } else if (!Object.hasOwn(actors, a.who)) fail('actor');
     vector(a.at, 3, 40, 'actor mark');
     if (a.walk !== undefined) { only(a.walk, ['from', 'to', 't', 'pace'], 'walk'); number(a.walk.from, -40, 10, 'walk start'); if (a.walk.to !== undefined) { number(a.walk.to, -40, 12, 'walk end'); if (a.walk.to - a.walk.from < .9) fail('walk is too short'); } if (a.walk.t !== undefined) number(a.walk.t, -6, limits.seconds, 'walk time'); if (!Object.hasOwn(paces, a.walk.pace)) fail('walk pace'); }
@@ -50,11 +50,39 @@ export function checkRealm(layer) {
     for (const key of ['bow', 'slant']) if (a[key] !== undefined) track(a[key], m => { if (m.length !== 2) fail(key); number(m[1], -.6, .6, key); }, key);
     if (a.mood !== undefined) track(a.mood, m => { if (m.length !== 2 || !Object.hasOwn(moods, m[1])) fail('mood'); }, 'mood');
     if (a.beats !== undefined) track(a.beats, m => { if (m.length < 2 || m.length > 4 || !beatNames.includes(m[1])) fail('beat'); if (m[2] !== undefined) number(m[2], .1, 12, 'beat length'); if (m[3] !== undefined) number(m[3], -2, 2, 'beat strength'); }, 'beats');
+    if (a.loudness !== undefined) {
+      only(a.loudness,['offset','samples'],'speech dynamics');
+      const {offset,samples}=a.loudness;
+      if(!araOf(a.who)||!Number.isInteger(offset)||offset<0||!Array.isArray(samples)||!samples.length||
+          samples.length+offset>limits.seconds*30)fail('Ara speech dynamics');
+      for(const level of samples)number(level,0,1,'speech level');
+    }
+    if(a.apron!==undefined && (a.apron!==true || a.who!=='naya' || a.ride)) fail('Ara apron');
+    if(a.ride!==undefined) {
+      if(!araOf(a.who) || a.walk) fail('Ara rider');
+      only(a.ride,['speed','signal'],'scooter');
+      const {signal}=a.ride;
+      if(signal!==undefined){
+        only(signal,['at','duration','hand'],'scooter signal');
+        if(!handNames.includes(signal.hand)||a.ride.speed!==0)fail('scooter signal');
+        number(signal.at,0,limits.seconds,'signal time');
+        number(signal.duration,.5,6,'signal duration');
+      }
+      number(a.ride.speed,0,18,'scooter speed');
+    }
     if (a.grips !== undefined) {
       if (!araOf(a.who) || !Array.isArray(a.grips) || a.grips.length < 1 || a.grips.length > 2) fail('Ara hands');
       const used = new Set();
       for (const grip of a.grips) {
-        only(grip, ['item','hand','use'], 'Ara grip');
+        only(grip, ['item','hand','use','motion','screen'], 'Ara grip');
+        if(grip.screen!==undefined && (grip.item!=='phone'||!['order','message'].includes(grip.screen)))fail('phone screen');
+        if (grip.motion!==undefined) {
+          only(grip.motion,['start','lift','lower'],'phone motion');
+          const {start,lift,lower}=grip.motion;
+          if (grip.item!=='phone'||!['inspect','call','present'].includes(grip.use)||typeof lift!=='boolean') fail('phone motion');
+          number(start,0,limits.seconds,'phone start');
+          if(lower!==undefined) number(lower,0,limits.seconds,'phone lower');
+        }
         if (!araItems.includes(grip.item) || !handNames.includes(grip.hand) || used.has(grip.hand) || !handling.includes(grip.use)) fail('Ara grip');
         used.add(grip.hand);
       }

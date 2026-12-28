@@ -39,7 +39,7 @@ A dialogue take stores the voice choices, speaker boundaries and word times. Cho
 
 ## Headwear and props
 
-Surya’s peci is attached to the head bone. `araMaterial` in `ara-props.js` caches generated cloth, trim, metal and wood textures. The set dressing uses them only for Ara. For a phone call, use `reachArm` with a world-space wrist target near the head, an actor-local elbow direction and the `phone` grip. The arm keeps its original segment lengths. The target can follow an animated bone.
+Surya’s peci is attached to the head bone. `araMaterial` in `ara-props.js` caches generated cloth, trim, metal and wood textures. The set dressing uses them only for Ara. For phones, set `grips` on the actor. Choose `inspect`, `call`, `present` or `carry` as the use. Ara solves the wrist from the screen orientation and the actor’s eye or ear position. A cached pose uses skinned fingertips to refine contact with the glass and rails.
 
 ## Directing an episode from the script
 
@@ -68,7 +68,7 @@ On a fresh directory this shows the estimated credits and voices without generat
 
 The supported items are registered in `src/realm/ara-items.js`. A fitted grip is calculated in wrist space. Each phalanx is tested as a thick segment against the mesh bounds. The solver stops curling each joint at contact, tests thumb opposition for flat items and checks weighted skin vertices before reusing the pose. Unfittable objects are hidden. Motion of an arbitrary scene mesh into a character, finger-to-finger contact and deforming objects require separate handling. The three baked clips and other styles do not use these constraints.
 
-Run `node tools/ara/check-grips.mjs` to check both hands on the seven rigged bodies in three poses per item. This reads the packed geometry and skin weights without loading any textures. For a new object, check its close-up from both sides and verify its grip origin and orientation in the renderer as well.
+Run `node tools/ara/check-grips.mjs` to check both hands on the seven rigged bodies in three poses per item, plus presentation, raising, tapping and lowering the phone. The phone check also measures screen alignment during reading and bottom support on the featured adult rigs. This reads the packed geometry and skin weights without loading any textures. For a new object, check its close-up from both sides and verify its grip origin and orientation in the renderer as well.
 
 ## City scenes
 
@@ -106,3 +106,52 @@ To add a new character, give it a unique lowercase ID, add the packed GLB, portr
 ## Integrity
 
 [SHA256SUMS](SHA256SUMS) lists the bundled models and portraits relative to the project root.
+
+## Acting and the Ojol Tengah Malam example
+
+Ara samples the existing look, mood, beats, bow and slant tracks in seconds.
+A glance moves ahead of the head turn. The shoulders follow the turn and the
+hand returns to the handlebar after a signal. Speech samples in an episode
+come from the final dialogue track before ambience. Other rendering styles
+keep their existing rig and speech paths.
+
+The studio and CLI share the same Ara director. The script determines the
+speaker, listener, prop owner and action. The voice take determines when
+to turn, react and cut. The CLI also derives notification cards, clock
+labels and sound cues from those events. A final ride away needs a repeated
+journey in the story and enough silence after the last word. The older
+`--ojol` flag is accepted for existing launchers and has no special effect.
+
+Try a different cast or location with a short script.
+
+```text
+Di halte, Naya mengecek ponsel di tangan kiri.
+Naya mengangkat telepon.
+Naya menunjukkan layar HP.
+Naya menyimpan ponselnya.
+```
+
+For a timed phone action, the optional `motion` field on an inspect, call or present grip
+takes `start` in scene seconds, a boolean `lift` and an optional `lower`
+delay measured from start. A script can imply an order from a notification.
+A name mentioned in the customer's photo stays on screen as a photo while
+the phone holder reacts. Explicit camera choices retain priority.
+
+Use the same commands for any script and its own recording directory.
+
+```sh
+node tools/ara/episode.mjs tools/ara/ojol.txt output/ojol preview
+node tools/ara/episode.mjs tools/ara/ojol.txt output/ojol film
+```
+
+With no matching take, the first call only quotes the voices. To approve the
+recording, add the quoted credit limit after the render mode. The preview,
+film and subsequent exports reuse the same take.json and suara.wav in the
+output folder. The example runs at 30 fps. It writes a captioned film with
+order graphics and an SRT sidecar. Preview frames show one sample per shot.
+
+For new scenes the `makam` setting has a road along X and a food cart at
+(8, -2.42). Use `ride: {speed: 0}` for a parked scooter or a speed in m/s
+along actor yaw. A stopped rider may add `signal: {at: 0.3, duration: 1.1,
+hand: 'left'}` inside ride. Dimas and Surya were fitted for this episode.
+Naya can wear the stall uniform with `apron: true`.

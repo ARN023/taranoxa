@@ -18,6 +18,12 @@ function sound(c) {
   if ('tdnrl'.includes(c)) return 't';
   return 'k';
 }
+export function speechLevel(levels,t) {
+  if(!levels)return 1;
+  const i=t*30-levels.offset,j=Math.floor(i);
+  const a=levels.samples[j]??0,b=levels.samples[j+1]??0;
+  return a+(b-a)*(i-j);
+}
 export function araSpeech(words) {
   const keys = [];
   for (const [, from, to, word] of words) {
