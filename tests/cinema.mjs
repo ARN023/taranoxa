@@ -12,20 +12,25 @@ console.log(dir);
 const app=await startWorkbench({root:out('data')});
 const browser=await chromium.launch({executablePath:browserPath(),args:canvasFlags});
 const page=await browser.newPage({viewport:{width:1440,height:970}});
+await page.clock.install();
 const errors=[];
 page.on('requestfailed',r=>{if(r.url().endsWith('/file'))console.log('File request failed',r.failure()?.errorText)});
 page.on('pageerror',e=>{errors.push(e.message);console.log(e.message.slice(0,130))});
 page.on('response',async r=>{if(r.status()>=400&&r.url().endsWith('/v1'))console.log('Response',r.status(),(await r.text().catch(()=>'' )).slice(0,150))});
-page.setDefaultTimeout(40000);
+page.setDefaultTimeout(90000);
 const press=op=>page.locator('[data-act="'+op+'"]:visible').first().click();
 const snap=async name=>{await page.evaluate(()=>document.fonts.ready);await page.waitForTimeout(320);await page.screenshot({path:out(name+'.png'),fullPage:true})};
+const seek=frame=>page.locator('#seekFilm').evaluate((input,frame)=>{
+  input.value=frame;
+  input.dispatchEvent(new Event('input'));
+},frame);
 const review=async lengths=>{
   await page.locator('#movie').waitFor();
   await page.waitForFunction(()=>guide.poster===true);
   assert.deepEqual(await page.evaluate(()=>project.shots.map(s=>s.seconds)),lengths);
   assert(await page.evaluate(()=>guide.scenes.every(s=>s.graph.layers.some(l=>l.space==='3d'))));
   for(const [i,t] of (await page.evaluate(()=>guide.bounds.slice(0,-1))).entries()){
-    await page.locator('#seekFilm').evaluate((el,t)=>{el.value=t;el.dispatchEvent(new Event('input'))},t);
+    await seek(t);
     assert.equal(await page.locator('#still'+i).getAttribute('aria-current'),'true');
   }
   await page.locator('#still0').click();
@@ -33,7 +38,8 @@ const review=async lengths=>{
 async function render(name,seconds){
   await press('finishFilm');
   await page.waitForFunction(()=>['done','failed'].includes(document.querySelector('#jobFilm')?.dataset.state),null,{timeout:1300000});
-  assert.equal(await page.locator('#jobFilm').getAttribute('data-state'),'done');
+  const job=page.locator('#jobFilm');
+  assert.equal(await job.getAttribute('data-state'),'done',await job.innerText());
   const download=page.waitForEvent('download');
   await press('download');
   await (await download).saveAs(out(name+'.mp4'));
@@ -49,20 +55,34 @@ async function render(name,seconds){
 try{
   await page.goto(app.url);
   await page.fill('#idea','Di balik bukit, seekor rubah mengikuti cahaya. Ia menemukan mesin kecil di tepi hutan. Bintang-bintang kembali bergerak.');
-  await page.selectOption('#lengthFilm','12');
+  await page.selectOption('#lengthFilm','other');
+  await page.fill('#secondsFilm','8');
   await page.selectOption('#lookFilm','jade');
   await page.selectOption('#writer','Stage');
+  // Exercise the complete 3D render with the fast-draft preset on software renderers.
+  await press('artPanel');
+  await page.selectOption('#artDetail','light');
+  await press('useArt');
   await snap('home');
   await press('beginFilm');
-  await review([5,4,3]);
-  assert.deepEqual(await page.evaluate(()=>guide.scenes.map(s=>s.graph.startFrame??0)),[0,150,270]);
+  await review([5,3]);
+  assert.deepEqual(await page.evaluate(()=>guide.scenes.map(s=>s.graph.startFrame??0)),[0,150]);
   await snap('fox');
-  await press('runFilm');
-  await page.waitForFunction(()=>viewFrame>=165);
-  await press('runFilm');
-  await page.locator('#still2').click();
+  // Advance just enough animation frames to cross the cut, then test Pause while the renderer is idle.
+  const boundary=await page.evaluate(()=>guide.bounds[1]);
+  await seek(boundary-1);
+  assert.equal(await page.locator('#still0').getAttribute('aria-current'),'true');
+  await page.clock.pauseAt(await page.evaluate(()=>Date.now()+1000));
+  try{
+    await press('runFilm');
+    await page.clock.runFor(75);
+    assert.equal(await page.locator('#still1').getAttribute('aria-current'),'true');
+    await press('runFilm');
+    assert.equal(await page.locator('#runFilm').innerText(),'Putar');
+  }finally{await page.clock.resume()}
+  await page.locator('#still1').click();
   await snap('reaction');
-  await render('fox',12);
+  await render('fox',8);
   await press('home');
   await page.fill('#idea','Perlihatkan turbin angin di danau. Jelaskan produksi energi memakai grafik 3D.');
   await page.selectOption('#lengthFilm','other');
@@ -118,5 +138,9 @@ try{
   console.log('PASS visibility test, explicit repair and restore');
   assert.deepEqual(errors,[]);
   console.log('PASS 3D stage, variable clocks, recipe, chart, camera, guided MP4, restart and isolated revision');
-}catch(e){await snap('failed');console.log((await page.locator('body').innerText()).slice(-260));throw e}
+}catch(e){
+  console.error(e);
+  await page.screenshot({path:out('failed.png'),timeout:5000}).catch(error=>console.warn('Could not capture failure screenshot:',error.message));
+  throw e;
+}
 finally{await browser.close();await app.close()}

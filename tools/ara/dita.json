@@ -1,0 +1,32 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "gender": 0,
+    "ageYears": 22,
+    "height": 0.57,
+    "african": 0.22,
+    "asian": 0.58,
+    "caucasian": 0.2,
+    "muscle": 0.33,
+    "weight": 0.47,
+    "proportions": 0.67,
+    "eyes": "darkbrown",
+    "eyebrows": "eyebrow008",
+    "hair": "ponytail01",
+    "hairTint": "#321f1c",
+    "skin": "young_asian_female",
+    "outfit": "female_casualsuit01",
+    "jacket": "none",
+    "shoes": "sneakers",
+    "facialHair": "none",
+    "earrings": "studs",
+    "top": "none",
+    "bottom": "none",
+    "accessories": [
+      "watch_gold"
+    ],
+    "garmentStyles": {},
+    "name": "dita"
+  }
+}

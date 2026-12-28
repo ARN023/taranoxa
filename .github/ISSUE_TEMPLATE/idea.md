@@ -1,12 +1,16 @@
 ---
-name: Workflow improvement
-about: Share a task that is hard to complete
+name: Workflow feedback
+about: Tell us what happened when you tried TARANOXA
 ---
 
-## What are you trying to make?
+## What did you try?
 
-## Which step takes the most work?
+Describe your goal and the example or workflow you chose. You can use the bundled Meridian scene to report setup or first-render issues.
 
-## How would you know the change helps?
+## How far did you get?
 
-Include any offline, hardware or accessibility constraints.
+If you used the quick start, say whether you could open The Workshop, preview Meridian, and save the MP4. Include the step that was unclear, slow, or blocked. Quote any error with personal paths and credentials removed.
+
+## Setup
+
+Include the TARANOXA version, OS, and relevant Node.js, browser or FFmpeg versions. Mention any offline, hardware or accessibility constraints.
