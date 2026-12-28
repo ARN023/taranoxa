@@ -9,10 +9,18 @@ function fill(g,v) {
     g.strokeStyle=v.stroke; g.stroke();
   }
 }
+function outline(g,v,text,x,y){
+  if(!v.stroke||!(v.lineWidth>0))return;
+  g.lineJoin='round';g.lineWidth=v.lineWidth;g.strokeStyle=v.stroke;
+  g.strokeText(text,x,y);
+}
 // Fit the complete phrase first so sequential reveals never move earlier words.
 function typeset(g,v){
   if(v.color==='none')return;
-  const face={serif:'Georgia,serif',sans:'Arial,sans-serif',mono:'monospace'}[v.family??'sans'];
+  const face={serif:'Georgia,serif',sans:'Arial,sans-serif',mono:'monospace',grotesk:'"Plus Jakarta Sans",Arial,sans-serif',plex:'"IBM Plex Mono",monospace',fable:'"Cormorant Garamond",Georgia,serif'}[v.family??'sans'];
+  if(v.track)g.letterSpacing=v.track+'px';
+  // A thick outline eats the space between words, so lettering can ask for more of it.
+  if(v.gap)g.wordSpacing=v.gap+'px';
   let size=v.size??24,rows;
   const fit=v.fit??1280,limit=v.lines??6;
   const width=s=>g.measureText(s).width;
@@ -41,6 +49,7 @@ function typeset(g,v){
       index++;
       g.save();g.globalAlpha*=p;
       if(v.highlight&&word.toLowerCase()===v.highlight.toLowerCase())g.fillStyle=v.accent??'#ffbc58';
+      outline(g,v,word,x,j*size*1.14+(1-p)*size*.29);
       g.fillText(word,x,j*size*1.14+(1-p)*size*.29);
       x+=width(word+' ');g.restore();
     }
@@ -76,9 +85,10 @@ const brushes={
   },
   text(g,v) {
     if(v.plate)return subtitle(g,v);
-    if(v.fit||v.family||v.reveal!==undefined)return typeset(g,v);
+    if(v.fit||v.family||v.track||v.reveal!==undefined)return typeset(g,v);
     g.font=(v.weight??400)+' '+(v.size??24)+'px sans-serif';
     g.textAlign=v.align??'left';
+    outline(g,v,v.text,0,0);
     if (v.color!=='none') g.fillText(v.text,0,0);
   },
   image(g,v,images) {
@@ -99,7 +109,7 @@ const brushes={
   },
 };
 
-function paint(g,nodes,images) {
+export function paint(g,nodes,images) {
   for (const v of nodes) {
     if (!v.opacity) continue;
     g.save();
@@ -122,5 +132,15 @@ export function drawPlane(canvas,layer,resources) {
   ctx.save();
   ctx.translate((canvas.width-1280*scale)/2,(canvas.height-720*scale)/2);
   ctx.scale(scale,scale);
-  try{paint(ctx,layer.nodes,resources)}finally{ctx.restore()}
+  const {lens}=layer;
+  try{
+    if(!lens){paint(ctx,layer.nodes,resources);return}
+    // Skies and washes cover the frame wherever the camera looks. All else moves.
+    const fixed=v=>v.type==='rect'&&v.x<=0&&v.y<=0&&v.x+(v.w??1)>=1280&&v.y+(v.h??1)>=720;
+    for(const v of layer.nodes){
+      ctx.save();
+      if(!fixed(v)){ctx.translate(640,360);ctx.rotate(lens.roll);ctx.scale(lens.zoom,lens.zoom);ctx.translate(-640-lens.x,-360-lens.y)}
+      paint(ctx,[v],resources);ctx.restore();
+    }
+  }finally{ctx.restore()}
 }

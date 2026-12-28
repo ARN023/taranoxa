@@ -31,7 +31,8 @@ const review=async lengths=>{
 async function render(name,seconds){
   await press('finishFilm');
   await page.waitForFunction(()=>['done','failed'].includes(document.querySelector('#jobFilm')?.dataset.state),null,{timeout:1300000});
-  assert.equal(await page.locator('#jobFilm').getAttribute('data-state'),'done');
+  const job=page.locator('#jobFilm');
+  assert.equal(await job.getAttribute('data-state'),'done',await job.innerText());
   const download=page.waitForEvent('download');
   await press('download');
   await (await download).saveAs(out(name+'.mp4'));
@@ -51,7 +52,8 @@ try{
   await page.selectOption('#lookFilm','jade');
   await page.selectOption('#writer','Stage');
   await snap('launch');
-  await press('artPanel');await snap('directions');await press('useArt');
+  await press('artPanel');await snap('directions');
+  await page.selectOption('#artDetail','light');await press('useArt');
   await page.getByRole('button',{name:'Pengaturan AI'}).press('Enter');
   await page.waitForSelector('#aiKey');await snap('ai');await press('close');
   await page.getByRole('button',{name:'Mulai film'}).press('Enter');await review([5,4,3]);await snap('review');
@@ -76,6 +78,7 @@ try{
   await page.selectOption('#writer','Stage');await page.selectOption('#lengthFilm','other');await page.fill('#secondsFilm','4');
   await page.fill('#idea','Rubah melintasi taman saat senja.');await press('beginFilm');await review([4]);
   assert.equal(await page.evaluate(()=>project.book.film.artistry.language),'cinema');
+  assert.equal(await page.evaluate(()=>project.book.film.artistry.detail),'light');
   await press('home');await page.locator('#idea').waitFor();
   const chooser=page.waitForEvent('filechooser');await press('openArchive');await (await chooser).setFiles(out('example.tarfilm'));
   await review([5,4,3]);await snap('restored');assert.deepEqual(errors,[]);

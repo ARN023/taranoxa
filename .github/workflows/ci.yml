@@ -33,6 +33,8 @@ jobs:
           node node_modules/playwright-core/cli.js install chromium
       - run: ffmpeg -version
       - run: ffprobe -version
+      - name: Voice tests that need FFmpeg
+        run: node --test tests/voice.test.mjs
       - run: npm run test:agent
       - run: npm run test:canvas
       - run: npm run test:scenepack
@@ -40,6 +42,7 @@ jobs:
       - run: npm run test:motion
       - run: npm run test:project
       - run: npm run test:workbench
+      - run: npm run test:studio
       - run: npm run test:cinema
       - run: npm run test:atelier
       - run: node --test tests/fidelity.mjs

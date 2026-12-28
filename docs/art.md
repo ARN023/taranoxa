@@ -31,6 +31,26 @@ Landscape options support a seed, trees 0–64, grove pine, canopy or reed, reli
 
 For reusable art, promote a scene with spec {"kind":"direction","select":{},"name":"afterglow","tags":["warm"]}. Import it by digest with kind direction instead of supplying art. Use environment with a node ID to copy a specific arrangement. A direction transfers palette and quality, leaving the new arrangement and explicit shot settings to the recipient. Graph/1 adds direction and optional walk journey [startSeconds,arrivalSeconds,distance]. New packs request direction-v1 or journey-v1 when used. Old scenes use their previous defaults.
 
+## Lens effects
+
+Add lens to art for optional effects on 3D worlds. Without it, frames are drawn exactly as before.
+
+```json
+{"art":{"look":"twilight","lens":"film"}}
+```
+
+| Preset | Effects |
+| --- | --- |
+| clean | Supersampled edges |
+| soft | clean, plus light bloom and vignette |
+| film | soft, plus depth of field, grain and a mild grade |
+
+Or give the values yourself, for example {"bloom":0.4,"focus":0.7,"smooth":true}. bloom, focus, vignette and grain are 0..1, saturation 0..2, contrast 0.5..1.5, warmth -1..1, and smooth is true or false. A preset is stored as explicit values, so a saved scene keeps its look. In a graph scene written by hand, set graph.direction.lens.
+
+Focus keeps the camera target sharp and blurs nearer and farther geometry. Lower it for flat graphic scenes where every object should read. The effects apply to each 3D layer, not to 2D layers or text. Grain follows scene time and no frame depends on an earlier one. smooth draws the world at twice the size, so one pixel line3 strokes look fainter.
+
+Preview, export and render all draw the same effects. Frames with film took about 1.7 to 3 times as long as without on one Windows laptop with integrated graphics. art also selects a look, haze and lighting, so adding art to a scene that had none changes more than the lens. Workshop has no lens control yet. New packs that use a lens request the lens capability, and earlier releases cannot open them.
+
 ## Movement and review
 
 Use act on a single unscaled studio actor or a compatible character piece on level ground. Start, arrive, react and reach are global seconds. Use look for a world-space point, mood curious, calm or startled, and hand L or R. The planner ramps speed and fits complete strides to the distance. The actor ID prefixes cue, response and touch bindings so props can respond. The gesture is authored around the available arm length. Check placement visually. No object collision solver, grip physics or curved walking path is implied.

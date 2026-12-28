@@ -1,5 +1,5 @@
 import {fields} from '../scene/spec.js';
-import {bounded,random} from './expression.js';
+import {bounded,overshoots,random} from './expression.js';
 
 export const plus=(x,y)=>x===0?y:y===0?x:['+',x,y];
 export const times=(x,y)=>x===1?y:y===1?x:['*',x,y];
@@ -67,9 +67,14 @@ export function animate(node,action,space) {
       node[axis]=['mix',action.from,action.to,['clamp',action.weight,0,1]];
       break;
     default: {
-      fields(action,type==='grow'?['type','start','end']:['type','rate','phase','amount'],'scale');
-      const k=type==='grow'?plus(.001,times(.999,fade(action.start??0,action.end??.6))):
-        plus(1,times(amount,['sin',angle]));
+      fields(action,type==='grow'?['type','start','end','ease']:['type','rate','phase','amount'],'scale');
+      let k;
+      if(type==='grow'){
+        const ramp={...fade(action.start??0,action.end??.6),...(action.ease===undefined?{}:{ease:action.ease})};
+        k=plus(.001,times(.999,ramp));
+        // Never mirror a solid while an anticipating curve dips below its start.
+        if(overshoots(ramp))k=['max',.001,k];
+      }else k=plus(1,times(amount,['sin',angle]));
       for (const key of world?['sx','sy','sz']:['sx','sy']) node[key]=times(node[key]??1,k);
     }
   }

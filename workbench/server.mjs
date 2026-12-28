@@ -11,6 +11,9 @@ import {fileURLToPath,pathToFileURL} from 'node:url';
 import {limit as archiveLimit} from './portable.mjs';
 import {catalog,starters} from './catalog.mjs';
 import {bundleCanvas} from '../tools/scene-bundle.mjs';
+import {actors as realmActors,checkNeed} from '../src/realm/spec.js';
+import {faces} from './wardrobe.mjs';
+import {workshop} from '../src/realm/workshop.js';
 import {browserPath} from '../tools/canvas-render.mjs';
 import {parseJSON} from '../src/scene/files.js';
 import {publicError} from '../src/graph/session.js';
@@ -76,18 +79,25 @@ function assistant(){
     throw Error('No usable response. Check the model, endpoint and host authorization.');
   }};
 }
-export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),openWindow=false}={}){
+export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),openWindow=false,voiceRequest}={}){
+  // Child processes must not inherit the key.
+  const voiceKey=process.env.ELEVENLABS_API_KEY??'';
+  delete process.env.ELEVENLABS_API_KEY;
   const director=directorAI(bytes),ai=assistant(),health=system(),artifacts=new Map();
   const secret=randomBytes(32).toString('base64url');
   const bearer=Buffer.from('Bearer '+secret);
   const staticFiles=new Map([['/player.js',['text/javascript',await bundleCanvas(false,true)]]]);
-  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css']]){
-    staticFiles.set(path==='index.html'?'/':'/'+path,[type,await readFile(new URL(path,import.meta.url))]);
+  for(const [path,type] of [['index.html','text/html'],['studio.css','text/css'],['studio.js','text/javascript'],['atelier.js','text/javascript'],['guide.js','text/javascript'],['guide.css','text/css'],['app.html','text/html'],['app.css','text/css'],['app.js','text/javascript'],['soundtrack.mjs','text/javascript'],['spots.mjs','text/javascript'],['acting.mjs','text/javascript'],['speech.mjs','text/javascript'],['dialogue.mjs','text/javascript'],['cast.mjs','text/javascript'],['delivery.mjs','text/javascript']]){
+    staticFiles.set(path==='index.html'?'/':path==='app.html'?'/studio':'/'+path,[type,await readFile(new URL(path,import.meta.url))]);
   }
-  for(const face of ['cormorant-garamond','caveat','ibm-plex-mono','source-sans-3']){
+  // The cast list checks described people, in the page as well as here.
+  for(const file of ['look.js','roster.js'])staticFiles.set('/src/realm/'+file,['text/javascript',await readFile(new URL('../src/realm/'+file,import.meta.url))]);
+  for(const face of ['cormorant-garamond','caveat','ibm-plex-mono','source-sans-3','space-grotesk','plus-jakarta-sans']){
     const path='/press/'+face+'.woff2';
     staticFiles.set(path,['font/woff2',await readFile(new URL('.'+path,import.meta.url))]);
   }
+  for(const name of ['style','kota','neon','imut',...faces.flatMap(f=>['kota-'+f,'imut-'+f,'kabut-'+f]),...Object.keys(realmActors)])staticFiles.set('/press/realm/'+name+'.jpg',['image/jpeg',await readFile(new URL('./press/realm/'+name+'.jpg',import.meta.url))]);
+  const realm=workshop(join(root,'realm'));
   for(const file of ['paper','camera','valley','postmark']){
     const path='/press/'+file+'.svg';
     staticFiles.set(path,['image/svg+xml',await readFile(new URL('.'+path,import.meta.url))]);
@@ -101,7 +111,7 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
     return {ticket,name:basename(file),size:s.size};
   }
   const app=catalog(root,register,launch,dir=>({mcpServers:{taranoxa:{command:process.execPath,
-    args:[fileURLToPath(new URL('./mcp.mjs',import.meta.url)),dir]}}}));
+    args:[fileURLToPath(new URL('./mcp.mjs',import.meta.url)),dir]}}}),{voiceKey,request:voiceRequest});
   let active=0,origin;
   const server=createServer({requestTimeout:20000,maxHeaderSize:8192},async(req,res)=>{
     res.setHeader('Cache-Control','no-store');
@@ -126,13 +136,32 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
         try{
           const s=await handle.stat();
           if(!['dev','ino','size','mtimeMs','nlink'].every(k=>s[k]===item.s[k]))throw Error('Output changed');
-          res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':s.size,'Content-Disposition':'attachment; filename="'+basename(item.file)+'"'});
+          // The page names the file itself. Download managers seize replies marked as attachments,
+          // and the page would wait forever.
+          res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':s.size});
           const {pipeline}=await import('node:stream/promises');
           await pipeline(handle.createReadStream(),res);
         }finally{await handle.close()}
         return;
       }
+      if(req.url==='/realm'){
+        const {prepare,need}=parseJSON(await bytes(req,400000));
+        if(prepare){
+          if(!Array.isArray(prepare)||prepare.length>200)throw Error('Terlalu banyak permintaan.');
+          for(const item of prepare.map(checkNeed))realm.get(item).catch(()=>{});
+          return reply(200,{});
+        }
+        const made=await realm.get(checkNeed(need));
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':made.length});
+        return res.end(made);
+      }
       if(req.url==='/voice')return reply(200,await app.action({op:'voice',pid:req.headers['x-project']},await bytes(req,11520044)));
+      if(req.url==='/speech')return reply(200,await app.action({op:'takeKeep',draft:req.headers['x-draft']},await bytes(req,25000000)));
+      if(req.url==='/take'){
+        const sound=await app.action({op:'takeSound',id:(await bytes(req,48)).toString()});
+        res.writeHead(200,{'Content-Type':'application/octet-stream','Content-Length':sound.length});
+        return res.end(sound);
+      }
       if(req.url==='/restoreFilm')return reply(200,await app.action({op:'restoreFilm'},parseJSON(await bytes(req,archiveLimit))));
       if(req.url==='/pack'||req.url==='/png'){
         const upload=await bytes(req,req.url==='/png'?2097152:8585216);
@@ -140,7 +169,7 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
       }
       if(req.url!=='/v1'||req.headers['content-type']!=='application/json')return reply(400,{error:'Expected JSON'});
       const q=parseJSON(await bytes(req,160*1024));
-      if(['upload','restoreFilm','voice'].includes(q.op))throw Error('Choose a file');
+      if(['upload','restoreFilm','voice','takeKeep','takeSound'].includes(q.op))throw Error('Choose a file');
       if(q.op==='system')return reply(200,{...health,provider:ai.provider});
       if(['aiStatus','aiTest','aiClear','aiQuote','aiSend'].includes(q.op)){
         const prompt=['aiQuote','aiSend'].includes(q.op)?(await app.action({...q,op:'filmPrompt'})).prompt:undefined;
@@ -156,9 +185,10 @@ export async function startWorkbench({root=join(homedir(),'Taranoxa Workbench'),
   server.listen(0,'127.0.0.1');
   await once(server,'listening');
   origin='http://127.0.0.1:'+server.address().port;
-  const url=origin+'/#'+secret;
-  if(openWindow)launch(url);
-  return {url,async close(){server.close();server.closeAllConnections();await app.close()}};
+  // The launcher opens the studio. The classic Workshop stays at the root.
+  const url=origin+'/#'+secret,studio=origin+'/studio#'+secret;
+  if(openWindow)launch(studio);
+  return {url,studio,async close(){server.close();server.closeAllConnections();await app.close()}};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const app=await startWorkbench({openWindow:true});
@@ -166,7 +196,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.stdin.isTTY){
     console.log('Press Enter to reopen the browser.');
     process.stdin.setEncoding('utf8');
-    process.stdin.on('data',chunk=>{if(chunk.includes('\n'))launch(app.url)});
+    process.stdin.on('data',chunk=>{if(chunk.includes('\n'))launch(app.studio)});
   }
   for(const signal of ['SIGINT','SIGTERM'])process.once(signal,()=>{
     process.stdin.pause();

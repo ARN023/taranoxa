@@ -73,6 +73,8 @@ function summary(row) {
     description, tags: tags ? tags.split(' ') : [], review};
 }
 
+const verified = new Map();
+
 export class SceneLibrary {
   #db;
   #project;
@@ -117,10 +119,18 @@ export class SceneLibrary {
     if (!rows.length) throw new Error('Scene revision not found');
     if (rows.length !== 1) throw new Error('Multiple revisions. Use the full ref from search');
     const row = rows[0];
-    const base = validateScene(JSON.parse(row.body));
-    const scene = validateScene(row.parent === null ? base : {...base, parent: row.parent});
-    if (base.parent || fingerprint(base) !== row.visual || fingerprint(scene) !== row.revision ||
-        scene.kind !== row.kind || scene.params.tone !== row.tone) throw new Error('Stored scene integrity check failed');
+    // Every read hashes the stored row. The full check runs once for each distinct row.
+    const mark = sha256(JSON.stringify([row.body, row.visual, row.revision, row.parent, row.kind, row.tone]));
+    let scene;
+    if (verified.has(mark)) scene = JSON.parse(verified.get(mark));
+    else {
+      const base = validateScene(JSON.parse(row.body));
+      scene = validateScene(row.parent === null ? base : {...base, parent: row.parent});
+      if (base.parent || fingerprint(base) !== row.visual || fingerprint(scene) !== row.revision ||
+          scene.kind !== row.kind || scene.params.tone !== row.tone) throw new Error('Stored scene integrity check failed');
+      if (verified.size >= 256) verified.delete(verified.keys().next().value);
+      verified.set(mark, JSON.stringify(scene));
+    }
     const parentAvailable = row.parent === null ? null :
       !!this.#db.prepare('SELECT 1 FROM revisions WHERE revision=? LIMIT 1').get(row.parent);
     return {...summary(row), parentAvailable, scene};

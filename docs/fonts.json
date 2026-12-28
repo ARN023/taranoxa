@@ -42,5 +42,23 @@
     "licenseSha256": "18aabf190848725e2576eefb5c29ba06aac1029d02132252a7f312eac2e50cf3",
     "upstream": "https://github.com/google/fonts/blob/main/ofl/sourcesans3/OFL.txt",
     "upstreamSha256": "09746787287a289323b0ec3cff4d1a4a801331b82b7207c1e186f5d26619a392"
+  },
+  {
+    "name": "@fontsource-variable/space-grotesk",
+    "version": "5.3.1",
+    "integrity": "sha512-GhwnT6YFaclGwj/9pICM7l1TIXxlV1SH4m2hc0dFkkrmonervA/Hl88sMblYVYMFxfDVLaUQ7Hr4xw8lqM4+Dg==",
+    "file": "workbench/press/space-grotesk.woff2",
+    "license": "notices/space-grotesk/LICENSE",
+    "sha256": "0640890476fc1198ab4de571fb658de443c4d85b66466ec09534a8737ab1ce9d",
+    "licenseSha256": "18a4de52385f6b988782639d5d0cc1326e5a8c2de9a7f01d7b20d9aedcc60943"
+  },
+  {
+    "name": "@fontsource-variable/plus-jakarta-sans",
+    "version": "5.3.1",
+    "integrity": "sha512-gAU0yNCltN+rvUKNdc5KkVfI8fli4yNd9LFvxQd+EQ7qArbV9CmcfrrDQMZvKYQat6XDqpQSOVZr0OKOJopqEg==",
+    "file": "workbench/press/plus-jakarta-sans.woff2",
+    "license": "notices/plus-jakarta-sans/LICENSE",
+    "sha256": "153fc85b70298beeb1d61a5f723331649e7f23bb77302a66e61cb3e2fbdb5e79",
+    "licenseSha256": "e07fd1167c2aaaa6fb965dd66e1e73b13c9c95b76b2d648b6e938780f30b37af"
   }
 ]

@@ -1,0 +1,48 @@
+{
+  "kind": "ara-character",
+  "version": 1,
+  "params": {
+    "gender": 1,
+    "ageYears": 62,
+    "height": 0.52,
+    "african": 0.2,
+    "asian": 0.67,
+    "caucasian": 0.13,
+    "muscle": 0.39,
+    "weight": 0.38,
+    "proportions": 0.38,
+    "eyes": "darkbrown",
+    "eyebrows": "eyebrow008",
+    "hair": "buzz",
+    "hairTint": "#61574c",
+    "skin": "old_asian_male",
+    "outfit": "none",
+    "jacket": "overcoat",
+    "shoes": "shoes02",
+    "facialHair": "mustache_stubble",
+    "beardColor": "#594c45",
+    "top": "tattered_shirt",
+    "bottom": "trousers",
+    "accessories": [
+      "wrist_beads"
+    ],
+    "garmentStyles": {
+      "overcoat": {
+        "pattern": "solid",
+        "color": "#594638",
+        "color2": "#3b362d"
+      },
+      "trousers": {
+        "pattern": "solid",
+        "color": "#343a34",
+        "color2": "#292621"
+      },
+      "tattered_shirt": {
+        "pattern": "tattered",
+        "color": "#958368",
+        "color2": "#5b4032"
+      }
+    },
+    "name": "surya"
+  }
+}
