@@ -1,12 +1,13 @@
 // Extra set dressing for the Ara cast. Distances are in metres. Repeated
 // details are instanced and only the location (not the shot) seeds the layout.
 import * as T from 'three';
+import {araMaterial} from './ara-props.js';
 
 export function dressSet(s, {K, air, sidewalk, group, light, tube, board, paint, timber, concrete, lamps}) {
   const {box, mesh, G, many} = K;
   let seed = (s.seed ?? 1) + 371;
   const random = () => (seed = Math.imul(1664525, seed) + 1013904223 >>> 0) / 4294967296;
-  const dark = paint('#283039', .56), brass = paint('#b58c52', .45), cream = paint('#e6e0c9');
+  const dark = araMaterial('metal','#283039'), brass = araMaterial('metal','#b58c52'), cream = araMaterial('wood','#e6e0c9');
   const line = (list, mat, into = G) => many(new T.BoxGeometry(), mat, list, into);
   const prints = new Map();
   const sign = (x, y, z, w, h, text, back, ink, turn = 0) => {

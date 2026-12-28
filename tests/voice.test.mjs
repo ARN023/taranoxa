@@ -174,3 +174,69 @@ test('recordings are kept, reused, matched again and protected while in use', {s
     assert.equal((await readdir(join(root, 'Narasi'))).length, 1);
   } finally { await app.close(); await rm(root, {recursive: true, force: true}); }
 });
+
+test('Ara quotes per voice and keeps short replies, narrator and mouth cues separate', {skip}, async () => {
+  const root = await mkdtemp(join(tmpdir(), 'taranoxa-dialogue-')), service = double(key);
+  const app = catalog(root, async () => ({}), () => {}, () => ({}), {request:service.request});
+  const script = 'Surya menunggu telepon.\nPak Surya: Halo?\nDimas: Sudah bangun?\nSurya: Sudah!';
+  try {
+    await app.action({op:'voiceConnect', key});
+    await app.action({op:'voiceList'});
+    const base = {op:'voiceQuote', script, voiceId:'voiceRiver0001', assignments:{narator:'voiceRiver0001', dimas:'voiceRiver0001'}};
+    for (const opts of [{style:'sinema'}, {style:'ara', automatic:false}, {style:'ara', script:'Surya mengantuk.'}]) {
+      const solo = await app.action({...base, ...opts});
+      assert.equal(solo.voice, 'River'); assert.equal(solo.roles, undefined);
+    }
+    await assert.rejects(app.action({...base, style:'ara', assignments:{surya:'invalid'}}), /Pilih ulang/);
+    const q = await app.action({...base, style:'ara'});
+    assert.equal(service.spoken.length, 0);
+    assert.equal(q.requests, 2);
+    assert.deepEqual(q.roles.map(r => r.speaker), [null, 'Surya', 'Dimas']);
+    assert.equal(q.roles[1].voiceId, 'voiceBintang01');
+    const request = {op:'voiceSpeak', ticket:q.ticket, approve:true};
+    const take = await app.action(request);
+    await assert.rejects(app.action(request), /Tinjau/);
+    assert.equal(take.type,'wav'); assert.equal(take.exact,true);
+    assert.deepEqual(take.voice.roles, q.roles);
+    assert.deepEqual(service.spoken.map(job => job.text), ['Surya menunggu telepon.\nSudah bangun?', 'Halo?\nSudah!']);
+    assert.equal(q.cost, service.spoken.reduce((n,job) => n + job.text.length, 0));
+    await assert.rejects(app.action({op:'takeRetime', id:take.id, script}), /giliran/);
+    const {id:pid} = await app.action({op:'narrate', style:'ara', take:take.id});
+    const {clips} = await app.action({op:'clips',pid});
+    assert.deepEqual(clips.map(c => c.made.speaker ?? null), [null,'Surya','Dimas','Surya']);
+    assert.deepEqual(clips.map(c => c.caption), ['Surya menunggu telepon.', 'Halo?', 'Sudah bangun?', 'Sudah!']);
+    for (const c of clips) {
+      const {scene} = await app.action({op:'scene',pid,ref:c.ref});
+      const layer = scene.graph.layers.find(l => l.space === 'realm');
+      if (!c.made.speaker) assert.equal(layer.words,undefined);
+      else {
+        assert.ok(layer.words?.length);
+        for (const [i] of layer.words) assert.equal(c.made.actors[i].name,c.made.speaker);
+      }
+    }
+  } finally { await app.close(); await rm(root, {recursive:true, force:true}); }
+});
+
+test('Ara resolves the Indonesian library by character ID and keeps overrides independent of turn order', async () => {
+  const {dialogue, assign} = await import('../workbench/dialogue.mjs');
+  const voices = ['Eyang', 'Sari', 'Bram', 'Slamet'].map(name => ({id:'voice' + name, name:name + ' - Indonesian', indonesian:true}));
+  const cast = [{name:'Rini',ara:'naya'}];
+  const lines = ['Narator: Pagi.', 'Pak Surya: Halo?', 'Dimas: Siapa?', 'Rini: Aku.'];
+  const match = (rows, choices) => Object.fromEntries(assign(dialogue(rows.join('\n'),cast).roles,voices,choices).map(r => [r.key,r.voiceId]));
+  assert.deepEqual(match(lines), {narator:'voiceBram', surya:'voiceEyang', dimas:'voiceSlamet', rini:'voiceSari'});
+  assert.deepEqual(match(lines.slice().reverse()), match(lines));
+  assert.equal(match(lines,{rini:'voiceEyang'}).rini,'voiceEyang');
+});
+
+test('Ara allocates a stable voice per actor, including renamed cast, with no extra approvals', async () => {
+  const service = double(key), voice = voiceStudio({request:service.request});
+  await voice.connect(key); await voice.voices();
+  const opts = {style:'ara', script:'Ayu: Pagi!\nSurya: Pagi juga.\nAYU: Masih ngantuk?', cast:[{name:'Ayu',base:'woman',ara:'naya'}]};
+  const q = voice.quote(opts);
+  assert.equal(q.requests,2);
+  assert.equal(new Set(q.roles.map(r => r.voiceId)).size,2);
+  assert.equal(q.roles.length,2);
+  assert.throws(() => voice.quote({...opts, script:opts.script + '\nNaya: Apa?'}),/belum cukup/);
+  await assert.rejects(voice.speak(q.ticket, false), /Tinjau/);
+  assert.equal(service.spoken.length,0);
+});

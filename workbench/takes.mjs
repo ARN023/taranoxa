@@ -42,7 +42,7 @@ export function shelf(db, folder) {
     }
     return recent.get(id);
   }
-  async function keep(bytes, {script, words = null, label, source, voice = null, settings = null}) {
+  async function keep(bytes, {script, words = null, turns = null, exact, label, source, voice = null, settings = null}) {
     if (!Buffer.isBuffer(bytes) || bytes.length < 1000 || bytes.length > largest) throw Error('Berkas suara kosong atau lebih dari 25 MB.');
     const type = kind(bytes), id = randomUUID(), file = join(folder(), id + '.' + type);
     if (typeof script !== 'string' || !spokenText(script) || script.length > 3000) throw Error('Tulis teks narasinya supaya gambar bisa mengikuti ucapannya.');
@@ -54,13 +54,13 @@ export function shelf(db, folder) {
       // Times from the service are exact. Otherwise they are measured here.
       const timed = words ? readWords(words, seconds) : listen(floats(sound), script);
       const expected = estimate(script).seconds, off = !words && (seconds > expected * 1.75 || seconds < expected * .55);
-      const take = {id, type, label: name(label, spokenText(script).slice(0, 48)), script, words: timed, seconds, source, voice, settings, exact: !!words, ...(off ? {doubt: true} : {}), made: Date.now()};
+      const take = {id, type, label: name(label, spokenText(script).slice(0, 48)), script, words: timed, seconds, source, voice, settings, ...(turns ? {turns} : {}), exact: exact ?? !!words, ...(off ? {doubt: true} : {}), made: Date.now()};
       db.prepare('INSERT INTO takes VALUES(?,?)').run(id, JSON.stringify(take));
       recent.set(id, sound);
       return take;
     } catch (error) { await unlink(file).catch(() => {}); throw error; }
   }
-  const brief = ({words, script, ...take}) => ({...take, script, text: spokenText(script), count: words.length});
+  const brief = ({words, turns, script, ...take}) => ({...take, script, text: spokenText(script), count: words.length});
   return {
     get, pcm, keep, brief,
     samples: async id => ({samples: floats(await pcm(id)), rate: hz}),
@@ -68,6 +68,7 @@ export function shelf(db, folder) {
     // New words for the same recording, for a script that did not match it.
     async retime(id, script) {
       const take = get(id);
+      if (take.turns) throw Error('Rekaman dialog menyimpan giliran bicara. Buat rekaman baru untuk mengganti dialog.');
       if (typeof script !== 'string' || !spokenText(script) || script.length > 3000) throw Error('Tulis teks narasinya.');
       const next = {...take, script, words: listen(floats(await pcm(id)), script), exact: false}; delete next.doubt;
       db.prepare('UPDATE takes SET payload=? WHERE id=?').run(JSON.stringify(next), id);

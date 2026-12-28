@@ -4,6 +4,8 @@ import {AnimationMixer, LoadingManager, TextureLoader, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {surface} from './weave.js';
+import {peci} from './ara-props.js';
+import {AraMotion} from './ara-motion.js';
 import {paces} from './spec.js';
 
 export async function openAra(bytes) {
@@ -49,13 +51,22 @@ export class AraActor {
         o.userData.finishMaterial = surface(o.material);
       }
     });
+    if (model.id === 'surya') this.cap = peci(this.group.getObjectByName('Head'));
+    this.motion = new AraMotion(this.group);
     this.eye = this.group.getObjectByName('LeftEye');
     this.feet = ['LeftFoot', 'RightFoot'].map(name => this.group.getObjectByName(name));
     this.mixer = new AnimationMixer(this.group);
     this.clips = Object.fromEntries(animations.map(c => [c.name, this.mixer.clipAction(c).play()]));
   }
   eyes() { return this.eye.getWorldPosition(new Vector3()); }
-  show({at: [x, z, yaw], walk}, t, ground, face, blink, shades, feet, finish) {
+  // The stage can suppress an off-camera partner's shadow for a close-up.
+  // Restore the requested shadow flags at the next sample.
+  shade(cast) {
+    for (const mesh of this.parts) mesh.castShadow = cast && !mesh.material.transparent;
+    if (this.cap) for (const layer of this.cap.children) layer.castShadow = cast;
+  }
+  show({at: [x, z, yaw], walk}, t, ground, face, blink, shades, feet, finish, direction) {
+    this.motion.restore();
     // Sample absolute clip times so seeking and out-of-order exports agree.
     // One walk cycle covers 1.55 metres. The clips themselves stay in place.
     const pace = walk && paces[walk.pace], speed = pace ? pace.len / pace.time : 0;
@@ -67,15 +78,16 @@ export class AraActor {
     Walk.setEffectiveWeight(running ? 0 : motion);
     Run.setEffectiveWeight(running ? motion : 0);
     Idle.setEffectiveWeight(1 - motion);
-    Idle.time = t % Idle.getClip().duration;
+    Idle.time = ((t % Idle.getClip().duration) + Idle.getClip().duration) % Idle.getClip().duration;
     for (const clip of [Walk, Run]) {
       const cycles = distance / (this.scale * (clip === Walk ? 1.55 : 2.3));
       clip.time = (cycles - Math.floor(cycles)) * clip.getClip().duration;
     }
     this.mixer.update(0);
+    this.shade(shades.cast);
+    if (this.cap) for (const layer of this.cap.children) layer.receiveShadow = shades.receive;
     for (const mesh of this.parts) {
       mesh.userData.finishMaterial(finish);
-      mesh.castShadow = shades.cast && !mesh.material.transparent;
       mesh.receiveShadow = shades.receive;
       const weights = mesh.morphTargetInfluences, index = mesh.morphTargetDictionary;
       if (!weights) continue;
@@ -86,6 +98,7 @@ export class AraActor {
     z += Math.cos(yaw) * distance;
     this.group.rotation.y = yaw;
     this.group.position.set(x, ground(x, z), z);
+    this.motion.apply(t, motion, direction);
     this.group.updateMatrixWorld(true);
     if (shades.contact) for (const foot of this.feet) {
       const p = foot.getWorldPosition(new Vector3()), y = ground(p.x, p.z);

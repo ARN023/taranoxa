@@ -55,6 +55,68 @@ test('requests to the workshop name only known people and tidy acts', () => {
   assert.equal(nameOf(needsOf({params: {seconds: 2}, graph: {layers: [calm]}})[1]), nameOf(drape));
 });
 
+test('Ara speech closes the lips, rounds vowels and rests between speakers', async () => {
+  const {araSpeech} = await import('../src/realm/ara-speech.js');
+  for (const letter of ['m', 'b', 'p']) {
+    const sample = araSpeech([[0, .1, .22, 'a'], [0, .22, .28, letter], [0, .28, .42, 'u']]);
+    assert.ok(sample(.15).face['mouth-open'] > .40);
+    assert.equal(sample(.236).face['mouth-open'], 0);
+    assert.ok(sample(.236).face['mouth-compression'] > .5);
+    assert.ok(sample(.34).face['mouth-pursing'] > .7);
+    assert.equal(sample(.65).active, 0);
+    assert.ok(sample(.15, .08).face['mouth-open'] < sample(.15).face['mouth-open']);
+    assert.deepEqual(sample(.15), sample(.15));
+  }
+  const word = araSpeech([[0, 0, .5, 'Bisa?']]);
+  assert.ok(word(.116).face['mouth-retraction'] > .2);
+  assert.equal(araSpeech([])(.1).active, 0);
+});
+
+test('Ara retains a hand-local grip across changes of pose, rotation and seek', async () => {
+  const {Bone, Group, Quaternion} = await import('three');
+  const {AraMotion} = await import('../src/realm/ara-motion.js');
+  const {peci, araMaterial} = await import('../src/realm/ara-props.js');
+  const {poseArm, reachArm, attachToHand} = await import('../src/realm/ara-hands.js');
+  const bytes = await readFile(new URL('../src/realm/surya.glb', import.meta.url));
+  const {nodes} = JSON.parse(bytes.toString('utf8', 20, 20 + bytes.readUInt32LE(12)));
+  const bones = nodes.map(n => {
+    const bone = new Bone();
+    bone.name = n.name;
+    if (n.translation) bone.position.fromArray(n.translation);
+    if (n.rotation) bone.quaternion.fromArray(n.rotation);
+    return bone;
+  });
+  nodes.forEach((n, i) => n.children?.forEach(k => bones[i].add(bones[k])));
+  const root = new Group(), prop = new Group(), holder = new Group();
+  root.add(bones.find(b => b.name === 'Hips'));
+  holder.rotation.y = .6;
+  holder.add(prop);
+  const head = root.getObjectByName('Head'), cap = peci(head);
+  assert.equal(cap.parent, head);
+  assert.equal(araMaterial('wood','#abcdef'), araMaterial('wood','#abcdef'));
+  assert.ok(cap.children.every(o => o.material.map.generateMipmaps && o.castShadow));
+  const motion = new AraMotion(root), offset = [.03, .088, .011];
+  function seek(t) {
+    motion.restore();
+    root.rotation.y = t;
+    motion.apply(t, 0, {tilt: .08, yaw: .05, gesture: .61});
+    const hand = poseArm(root, 'Left', {upper: [.31,-.83,.58], lower: [-.49,.38,1.02],
+      palm: [-.48,-.03,-1], along: [-.88,.42,.64], grip: 'pinch'});
+    attachToHand(prop, hand, offset, new Quaternion());
+    const p = hand.worldToLocal(prop.getWorldPosition(new Vector3()));
+    assert.ok(p.distanceTo(new Vector3(...offset)) < 1e-6);
+    const tip = digit => hand.worldToLocal(hand.getObjectByName('LeftHand'+digit+'4').getWorldPosition(new Vector3()));
+    assert.ok(tip('Index').x < offset[0] && tip('Thumb').x > offset[0]);
+    const target = head.localToWorld(new Vector3(-.126,-.085,.083));
+    const wrist = reachArm(root,'Right',target,[-.54,-.92,.79], {palm:[1,0,0], along:[0,.89,-.46], grip:'phone'});
+    assert.ok(wrist.getWorldPosition(new Vector3()).distanceTo(target) < 1e-5);
+    return [prop.matrixWorld.toArray(), ...bones.map(b => b.quaternion.toArray())];
+  }
+  const first = seek(.32);
+  seek(2.1);
+  assert.deepEqual(seek(.32), first);
+});
+
 test('Ara uses a single offline rig for portraits and moving full shots', async () => {
   const lead = {base: 'man', name: 'Raka', action: 'walk'};
   const make = (actors, shot, ratio) => compose('Raka di kota.', {actors, ratio, style: 'ara', index: 1, place: 'city', silent: true, shot}).scene;

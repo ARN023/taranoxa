@@ -11,24 +11,8 @@ import {coloursOf, dressCast, guess, herNames, hisNames} from './wardrobe.mjs';
 const tokens = text => String(text).toLowerCase().normalize('NFKC').match(/[\p{L}\p{N}]+/gu) ?? [];
 const capital = word => word[0].toUpperCase() + word.slice(1), any = (list, flags = 'iu') => new RegExp('(?<![\\p{L}\\p{N}])(?:' + list.map(w => w.replace(/[^\p{L}\p{N} ]/gu, '.').replace(/ /g, '\\s+')).join('|') + ')(?:nya|ku|mu)?(?![\\p{L}\\p{N}])', flags);
 
-// Lines ----------------------------------------------------------------------------
-// Words before a colon that open a line without anyone saying it.
-const headings = /^(catatan|fakta|mitos|tips?|judul|contoh|jawab(an)?|pertanyaan|tanya|soal|kesimpulan|ingat|episode|bagian|bab|adegan|sumber|solusi|masalah|moral|pelajaran|penutup|pembuka|misi|waktu|tempat|lokasi|pukul|jam|tahun|bahan|cara|hasil|aturan|peringatan|langkah|hari|artinya|note|fact|myth|question|answer|step|rule|warning|scene|title|chapter|part)\b/i;
-// Dialogue is written like a play, one line per speaker: "Ibu: Beli telur!". A line without a
-// name belongs to the narrator. "[MISI BARU | Beli Telur | Kesabaran +1]" shows a notice over
-// the sentence before it.
-export function script(text, split) {
-  const lines = [];
-  for (const raw of text.split(/\n+/)) {
-    let line = raw.trim(), label = null; if (!line) continue;
-    line = line.replace(/\[([^\[\]|]{1,40}(?:\|[^\[\]|]{1,40}){1,2})\]/g, (_, found) => { label = found.split('|').map(s => s.trim()).join(' | ').slice(0, 60); return ' '; }).trim();
-    if (!line) { if (label && lines.length) lines.at(-1).label = label; continue; }
-    const found = line.match(/^(\p{L}[\p{L} .'-]{1,22}):\s+(\S.*)$/u), narrator = found && /^(narator|narrator)$/i.test(found[1].trim());
-    const speaker = found && !narrator && !headings.test(found[1]) && found[1].trim().split(/\s+/).length <= 3 ? found[1].trim() : null, said = split(speaker || narrator ? found[2] : line);
-    said.forEach((part, i) => lines.push({text: part, speaker, label: i === said.length - 1 ? label : null}));
-  }
-  return lines;
-}
+import {script} from './dialogue.mjs';
+export {script};
 
 // Feelings in words ----------------------------------------------------------------
 // What a line makes someone feel, when the shared reading heard nothing special.
@@ -213,8 +197,8 @@ function handsOf(beats) {
     for (const a of b.actors) if (old.has(a.name)) a.aged = true;
   });
 }
-export function readStory(text, {cast = [], split, parts = null, voiceover = false} = {}) {
-  const lines = parts ? parts.map(part => ({text: part, speaker: null, label: null})) : script(text, split), chosen = readCast(cast), played = lines.some(l => l.speaker);
+export function readStory(text, {cast = [], split, parts = null, speakers = null, voiceover = false} = {}) {
+  const lines = parts ? parts.map((part, i) => ({text: part, speaker: speakers?.[i] ?? null, label: null})) : script(text, split), chosen = readCast(cast), played = lines.some(l => l.speaker);
   const {people: all, meet} = gather(lines, chosen), told = lines.filter(l => !l.speaker).map(l => l.text).join(' ');
   // Somebody who tells the story as "I" is in it, unless the cast says who they are.
   if (!played && !chosen.length && all.length < 6 && !all.some(p => /^(aku|saya)$/i.test(p.name)) && /(?<![\p{L}])(aku|saya)(?![\p{L}])/iu.test(told)) meet('Aku', {base: 'boy', sex: 'm'});

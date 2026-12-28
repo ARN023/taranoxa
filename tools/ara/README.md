@@ -9,10 +9,37 @@ The studio loads rigged GLBs on demand from `src/realm/`. Each has embedded text
 | bimo | Football jersey, shorts and socks, age 12 | Park with a goal |
 | dimas | Relaxed button-down, baggy denim, headphones and sunglasses | Street market at dusk |
 | jati | Maroon hoodie with lined hood, laces and pocket | Rooftop at night |
-| surya | Worn overcoat and shirt | Residential lane at dusk |
+| surya | Worn overcoat, shirt and embroidered peci | Residential lane at dusk |
 | dita | Athletic tee, denim and sneakers | Morning promenade |
 
 ![Seven full-body walk previews](Koleksi-Ara.jpg)
+
+## Dialogue and hand animation
+
+`src/realm/stage.js` selects the current speaker by cast index. `araSpeech` in `ara-speech.js` accepts that speaker's timed entries as `[index, startSeconds, endSeconds, text]`. A word is divided into speech shapes according to its letters. A renderer with timestamped speech can pass one entry per letter for closer timing. Sample the returned function with the speech time in seconds and optional normalized vocal energy. Map the playback clock back to the recording clock first if the recording has been delayed or stretched.
+
+The sampled face provides separate controls for jaw opening, rounding, spreading, lip closure and upper lip lift. Assign it to the speaking actor during dialogue. The final argument of `AraActor.show` accepts an optional direction with `speech`, `gesture` (0 to 1), `phase` (seconds), and `pitch`, `yaw`, `tilt`, `lean`, `glance`, `gazeY` (radians). The mixer pose is restored before each sample for repeatable scrubbing.
+
+For a prop shot, call `poseArm` from `ara-hands.js` after the actor sample and before drawing. Choose `Left` or `Right`. Supply actor-relative upper arm and forearm directions, palm normal and finger direction as `upper`, `lower`, `palm` and `along`. Use `grip` values `pinch` for a thin object, `handle` for a tool or `open` for a gesture. Use `attachToHand` with the returned wrist, prop-local grip origin, offset in wrist space and a relative quaternion. Calibrate offsets per prop and actor. Check the skinned fingertips against the object throughout the movement, including frames between cuts. These pose helpers do not run a general collision solver.
+
+## Speaker voices
+
+Select Ara, open **Ruang narasi**, and connect ElevenLabs. Leave **Suara per tokoh otomatis** on. Use a new line for each turn. Unlabelled lines and lines headed `Narator` belong to the narrator. The speaker label and on-screen notices are removed before recording.
+
+```text
+Dimas masih tidur.
+Surya: Sudah bangun, Mas?
+Dimas: Belum, Pak.
+Naya: Kok bisa jawab?
+```
+
+The studio matches names and the cast’s Ara IDs against the available voice library. Review or override the suggestions before approving the total. Each distinct voice gets one request for all of its lines. Switching off automatic casting keeps the single-voice workflow. Other styles use the original voice controls.
+
+A dialogue take stores the voice choices, speaker boundaries and word times. Choose **Jadikan video dari rekaman ini** to stage it. A change of speaker starts a new shot even for a one-word reply. Narrator lines have no mouth track. To change the dialogue, make a new take. The studio measures missing alignment locally using FFmpeg. A partial failure may still use credits, so check ElevenLabs history before trying again.
+
+## Headwear and props
+
+Surya’s peci is attached to the head bone. `araMaterial` in `ara-props.js` caches generated cloth, trim, metal and wood textures. The set dressing uses them only for Ara. For a phone call, use `reachArm` with a world-space wrist target near the head, an actor-local elbow direction and the `phone` grip. The arm keeps its original segment lengths. The target can follow an animated bone.
 
 ## City scenes
 

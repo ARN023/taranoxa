@@ -101,5 +101,31 @@ try {
   assert.equal(await page.evaluate(() => JSON.stringify({...localStorage, ...sessionStorage})).then(s => s.includes(secret)), false);
   for (const f of await readdir(root, {recursive: true, withFileTypes: true})) if (f.isFile() && f.name !== 'suara saya.wav') assert(!(await readFile(join(f.parentPath, f.name))).includes(secret), f.name);
   assert.deepEqual(errors, []);
+  // The same room exposes automatic casting only in Ara. The local test service handles all speech requests.
+  await page.goto('about:blank'); await page.goto(app.studio);
+  await page.locator('#idea').waitFor(); await settle();
+  await act('[data-act="pickStyle"][data-arg="ara"]');
+  await act('[data-act="voiceRoom"]');
+  await page.locator('#script').fill('Surya: Sudah bangun?\nDimas: Belum!\nSurya: Kok jawab?');
+  assert.equal(await page.locator('[data-role-voice]').count(),2);
+  await page.locator('[data-role-voice="surya"]').selectOption('voiceBintang01');
+  await act('[data-act="quote"]');
+  assert.match(await page.locator('.confirm').innerText(),/2 permintaan/);
+  await page.locator('#araAuto').uncheck();
+  assert.equal(await page.locator('.confirm').count(),0);
+  await page.locator('#araAuto').check();
+  await act('[data-act="quote"]');
+  await act('[data-act="speak"]');
+  assert.deepEqual(service.spoken.slice(-2).map(j => j.text), ['Sudah bangun?\nKok jawab?', 'Belum!']);
+  await page.locator('.take.on').waitFor();
+  await shot('dialogue');
+  await act('[data-act="filmTake"]');
+  await page.locator('#canvas').waitFor(); await settle();
+  assert.deepEqual(await page.locator('.lane .caption').allInnerTexts(), ['Sudah bangun?', 'Belum!', 'Kok jawab?']);
+  await page.locator('#play').click();
+  await page.waitForFunction(() => Number(document.querySelector('#scrub').value) > 17);
+  assert.equal(await page.locator('#toast.bad').count(), 0);
+  await shot('ara-playback');
+  assert.deepEqual(errors, []);
   console.log('PASS script notes, directions, refused key, approval before cost, timed film, own recording, export with voice, key stays private');
 } finally { await browser.close(); await app.close(); await rm(root, {recursive: true, force: true}); }

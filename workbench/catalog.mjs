@@ -140,8 +140,8 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
     const kept=p?journal(p).studio??{}:{},cast=readCast(q.cast??kept.cast??[]);
     const take=q.take?takes.get(q.take):null;
     if(take&&p?.refs.length)throw Error('Narasi bersuara menyusun videonya dari awal. Buat proyek baru dari Beranda.');
-    if(take)q={...q,text:spokenText(take.script)};
-    const board=storyboard(q.text,{...(take?{speech:{words:take.words,seconds:take.seconds}}:{}),ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',format:q.format??kept.format??'none',from:p?.refs.length?staged(p.id,p.refs.at(-1))?.step??p.refs.length:0,room:32-(p?.refs.length??0),cast,series:readSeries(q.series===undefined?kept.series:q.series)});
+    if(take)q={...q,text:take.turns?take.words.map(w=>w.text).join(' '):spokenText(take.script)};
+    const board=storyboard(q.text,{...(take?{speech:{words:take.words,seconds:take.seconds,turns:take.turns}}:{}),ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',format:q.format??kept.format??'none',from:p?.refs.length?staged(p.id,p.refs.at(-1))?.step??p.refs.length:0,room:32-(p?.refs.length??0),cast,series:readSeries(q.series===undefined?kept.series:q.series)});
     const id=p?.id??randomUUID(),dir=p?locate(id):folder(join(root,id));
     const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look,style:board.style,format:board.format,cast}};
     if(take)book.studio={...book.studio,take:take.id};
@@ -181,7 +181,7 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
     if(q.op==='voiceQuote')return voice.quote(q);
     if(q.op==='voiceSpeak'){
       const made=await voice.speak(q.ticket,q.approve);
-      return takes.brief(await takes.keep(made.bytes,{script:made.script,words:made.words,label:q.label,source:'elevenlabs',voice:{id:made.voiceId,name:made.voice},settings:made.settings}));
+      return takes.brief(await takes.keep(made.bytes,{script:made.script,words:made.words,turns:made.turns,exact:made.exact,label:q.label,source:'elevenlabs',voice:{id:made.voiceId,name:made.voice,...(made.roles?{roles:made.roles}:{})},settings:made.settings}));
     }
     if(q.op==='takeDraft'){
       if(typeof q.script!=='string'||!spokenText(q.script)||q.script.length>3000)throw Error('Tulis dulu teks yang diucapkan di rekaman itu.');

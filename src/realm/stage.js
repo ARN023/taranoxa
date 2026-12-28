@@ -6,6 +6,7 @@ import {actor, lips, play} from './acts.js';
 import {S} from './body.js';
 import {shapes} from './feel.js';
 import {Person, open} from './cast.js';
+import {araSpeech} from './ara-speech.js';
 import {AraActor} from './ara.js';
 import {araOf} from './roster.js';
 import {grounds, lanes, local} from './grounds.js';
@@ -60,9 +61,16 @@ function arrange(canvas, layer, resources) {
     const P = keep(people, slot, () => model ? new AraActor(body, model) : new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group));
     if (model) {
       const shades = shadesOf(layer, a), face = feel(a.mood ?? [], t);
-      Object.assign(face, lips((layer.words ?? []).filter(q => q[0] === i)).face(t));
+      const lines = (layer.words ?? []).filter(q => q[0] === i);
+      const speech = araSpeech(lines)(t);
+      if (speech.active) Object.assign(face, speech.face);
+      // One phrase-level hand movement rather than a pulse on every syllable.
+      let gesture = 0;
+      for (const [,from,to] of lines) {
+        gesture = Math.max(gesture, Math.min(1, (t-from+.18)/.42, (to+.44-t)/.47));
+      }
       const blink = lid(a.blink ?? flutter({...a, seconds: layer.seconds}), t, a.mood);
-      const eyes = P.show(a, t, ground, face, blink, shades, feet, F);
+      const eyes = P.show(a, t, ground, face, blink, shades, feet, F, {phase: (a.seed ?? i)*.37, speech, gesture: .82*gesture});
       if (!shades.ao) quiet.push([eyes.x, .05, eyes.z, .75]);
       crew[i] = {P, eyes};
       continue;

@@ -677,13 +677,42 @@ const prompt_ = idea => 'Tulis naskah narasi untuk video pendek tentang: ' + (id
   '. Tulis seperti film pendek: tokoh menginginkan sesuatu, muncul rintangan, ada titik balik yang mengejutkan, lalu penutup yang membekas. Tunjukkan perasaan lewat tindakan, jangan menasihati. Aturan: 7 sampai 9 kalimat, tiap kalimat maksimal 12 kata dan berisi satu kejadian. Sebut tempatnya setiap kali berpindah (misalnya rumah, hutan, pantai, kota) dan waktunya (pagi, sore, malam, hujan). Pakai kata perasaan yang jelas (sedih, takut, kaget, marah, bangga). Jawab hanya naskahnya, tanpa nomor, judul, atau tanda kutip.';
 
 // The narration room: a script, an editor's notes on it, and a voice to read it.
-const V = {script: '', tone: 'dokumenter', kit: null, status: null, takes: [], take: '', voices: [], voice: '', find: '', settings: {}, quote: null, busy: ''};
+const V = {automatic: true, assignments: {}, library: [], script: '', tone: 'dokumenter', kit: null, status: null, takes: [], take: '', voices: [], voice: '', find: '', settings: {}, quote: null, busy: ''};
 try { Object.assign(V, JSON.parse(localStorage.getItem('narration') ?? '{}')); } catch {}
 const keepVoice = () => { try { localStorage.setItem('narration', JSON.stringify({tone: V.tone, voice: V.voice, settings: V.settings})); } catch {} };
 const setting = k => V.settings[k] ?? V.status.tones.find(t => t.id === V.tone).settings[k] ?? V.status.defaults[k];
 const chosenTake = () => V.takes.find(t => t.id === V.take);
+const araRoom = () => (S.view === 'home' ? S.style : S.data?.style) === 'ara';
+const araCast = () => (S.view === 'home' ? S.cast : S.data?.cast) ?? [];
+const araLines = () => araRoom() && V.automatic && V.kit.dialogue(V.script, araCast());
+function directLines(fn) {
+  const scene = araLines();
+  if (!scene) return fn(V.script);
+  return scene.lines.map(l => (l.speaker ? l.speaker + ': ' : '') + fn(l.text).replace(/\s*\n\s*/g, ' ') + (l.label ? ' [' + l.label + ']' : '')).join('\n');
+}
+function castPanel() {
+  if (!araRoom()) return '';
+  const scene = araLines();
+  let html = '<label class="row"><input type="checkbox" id="araAuto"' + (V.automatic ? ' checked' : '') + '> Suara per tokoh otomatis</label>';
+  if (!V.automatic) return html;
+  html += '<p class="muted">Tulis satu giliran per baris, misalnya “Naya: Sudah bangun?” Baris tanpa nama dibaca narator.</p>';
+  if (!scene) return html;
+  let picks = [];
+  try { picks = V.kit.assign(scene.roles, V.library, V.assignments); } catch (e) { html += '<p class="banner">' + esc(e.message) + '</p>'; }
+  return html + scene.roles.map(({key, speaker}) => {
+    const auto = picks.find(p => p.key === key)?.name, chosen = Object.hasOwn(V.assignments,key) && V.assignments[key];
+    return '<label class="field"><span>' + esc(speaker ?? 'Narator') + '</span><select data-role-voice="' + esc(key) + '">' +
+      '<option value="">Otomatis' + (auto && !chosen ? ' · ' + esc(auto) : '') + '</option>' +
+      V.library.map(v => '<option value="' + v.id + '"' + (chosen === v.id ? ' selected' : '') + '>' + esc(v.name) + '</option>').join('') + '</select></label>';
+  }).join('');
+}
+function quoteRoles(q) {
+  return q.roles ? '<p>' + q.requests + ' permintaan, satu per suara</p>' +
+    q.roles.map(r => '<div><b>' + esc(r.speaker ?? 'Narator') + '</b> · ' + esc(r.name) + '</div>').join('') : '';
+}
 async function voiceRoom() {
-  V.kit ??= {...await import('/delivery.mjs'), ...await import('/speech.mjs')};
+  V.quote = null;
+  V.kit ??= {...await import('/delivery.mjs'), ...await import('/speech.mjs'), ...await import('/dialogue.mjs')};
   const {takes, ...status} = await call('voiceStatus');
   V.status = status; V.takes = takes;
   V.script ||= S.view === 'home' ? $('#idea').value : S.data.take?.script ?? '';
@@ -702,7 +731,7 @@ async function voiceRoom() {
 function drawCoach() {
   const box = $('#coach');
   if (!box) return;
-  const directed = V.status.models.find(m => m.id === setting('model')).directed, r = V.kit.review(V.script, {directed});
+  const directed = V.status.models.find(m => m.id === setting('model')).directed, r = V.kit.review(araLines()?.lines?.map(l => l.text).join('\n') ?? V.script, {directed});
   box.innerHTML = !r.words ? '<p class="muted">Catatan editor muncul di sini saat naskah ditulis.</p>' : '<p class="tally"><b>' + r.score + '</b><span>Kekuatan naskah</span><b>' + Math.round(r.seconds) + '</b><span>detik, perkiraan</span><b>' + r.characters + '</b><span>karakter</span></p>' +
     '<ul class="notes">' + r.notes.map(n => '<li class="' + n.level + '">' + esc(n.message) + '</li>').join('') + '</ul>';
 }
@@ -717,17 +746,17 @@ function drawDesk() {
   else {
     const voice = V.voices.find(v => v.id === V.voice), model = setting('model'), left = status.account.left;
     cloud = '<p class="muted">Terhubung' + (left === null ? '' : ' · sisa ' + left.toLocaleString('id-ID') + ' kredit') + ' <button class="quiet" data-act="leaveVoice">Putuskan</button></p>' +
-      '<div class="row"><input type="search" id="findVoice" value="' + esc(V.find) + '" maxlength="60" placeholder="Cari suara, misalnya Bram" aria-label="Cari suara" style="flex:1"><button data-act="findVoices">Cari</button></div>' +
-      '<div class="row"><select id="voiceId" aria-label="Suara" style="flex:1">' + (voice ? '' : '<option value="">Pilih suara</option>') + V.voices.map(v => '<option value="' + v.id + '"' + (v.id === V.voice ? ' selected' : '') + '>' + esc(v.name + (v.pro ? ' · Pro' : v.category === 'cloned' ? ' · Klon' : '') + (v.indonesian ? ' · Indonesia' : '')) + '</option>').join('') + '</select><button data-act="hearVoice"' + (voice?.hearable ? '' : ' disabled') + ' aria-label="Dengar contoh suara">' + icon('play') + '</button></div>' +
+      castPanel() + '<div class="row"><input type="search" id="findVoice" value="' + esc(V.find) + '" maxlength="60" placeholder="Cari suara, misalnya Bram" aria-label="Cari suara" style="flex:1"><button data-act="findVoices">Cari</button></div>' +
+      (araLines() ? '' : '<div class="row"><select id="voiceId" aria-label="Suara" style="flex:1">' + (voice ? '' : '<option value="">Pilih suara</option>') + V.voices.map(v => '<option value="' + v.id + '"' + (v.id === V.voice ? ' selected' : '') + '>' + esc(v.name + (v.pro ? ' · Pro' : v.category === 'cloned' ? ' · Klon' : '') + (v.indonesian ? ' · Indonesia' : '')) + '</option>').join('') + '</select><button data-act="hearVoice"' + (voice?.hearable ? '' : ' disabled') + ' aria-label="Dengar contoh suara">' + icon('play') + '</button></div>') +
       '<label class="field"><span>Model</span><select id="voiceModel">' + status.models.map(m => '<option value="' + m.id + '"' + (m.id === model ? ' selected' : '') + ' title="' + esc(m.about) + '">' + esc(m.name) + '</option>').join('') + '</select></label>' +
       slider('stability', 'Stabil', 'Rendah lebih ekspresif, tinggi lebih rata', setting('stability')) + slider('similarity', 'Kemiripan', 'Seberapa dekat dengan suara aslinya', setting('similarity')) + (voice?.pro && model.startsWith('eleven_v4') ? slider('strength', 'Kekuatan klon', 'Untuk suara Pro. Nol cocok untuk kebanyakan suara', setting('strength')) : '') +
-      (V.quote ? '<div class="confirm"><p>Kirim <b>' + V.quote.characters.toLocaleString('id-ID') + ' karakter</b> ke ElevenLabs dengan suara <b>' + esc(V.quote.voice) + '</b>. Biayanya sekitar <b>' + V.quote.cost.toLocaleString('id-ID') + ' kredit</b>' + (V.quote.left === null ? '' : ' dari sisa ' + V.quote.left.toLocaleString('id-ID')) + '.</p><div class="row"><button class="primary" data-act="speak">Ya, buat suaranya</button><button data-act="cancelQuote">Batal</button></div></div>' : '<button class="primary" data-act="quote" style="margin-top:12px"' + (voice ? '' : ' disabled') + '>Buat suara</button>');
+      (V.quote ? '<div class="confirm">' + quoteRoles(V.quote) + '<p>Kirim <b>' + V.quote.characters.toLocaleString('id-ID') + ' karakter</b> ke ElevenLabs dengan suara <b>' + esc(V.quote.voice) + '</b>. Biayanya sekitar <b>' + V.quote.cost.toLocaleString('id-ID') + ' kredit</b>' + (V.quote.left === null ? '' : ' dari sisa ' + V.quote.left.toLocaleString('id-ID')) + '.</p><div class="row"><button class="primary" data-act="speak">Ya, buat suaranya</button><button data-act="cancelQuote">Batal</button></div></div>' : '<button class="primary" data-act="quote" style="margin-top:12px"' + (voice ? '' : ' disabled') + '>Buat suara</button>');
   }
   box.innerHTML = '<h3>Rekaman</h3><div class="shelf">' + shelf + '</div>' +
-    (take ? (same ? '' : '<p class="banner">Naskah di kiri berbeda dari rekaman ini. Kalau rekamannya memang mengucapkan naskah baru, <button data-act="retime">cocokkan ulang</button></p>') + (take.doubt ? '<p class="banner">Panjang rekaman tidak sebanding dengan teksnya. Pastikan teks sama persis dengan yang diucapkan.</p>' : '') + '<button class="primary" data-act="filmTake">Jadikan video dari rekaman ini</button>' : '') +
+    (take ? (same ? '' : take.voice?.roles ? '<p class="banner">Dialog berubah. Buat suara baru agar giliran bicara sesuai.</p>' : '<p class="banner">Naskah di kiri berbeda dari rekaman ini. Kalau rekamannya memang mengucapkan naskah baru, <button data-act="retime">cocokkan ulang</button></p>') + (take.doubt ? '<p class="banner">Panjang rekaman tidak sebanding dengan teksnya. Pastikan teks sama persis dengan yang diucapkan.</p>' : '') + '<button class="primary" data-act="filmTake">Jadikan video dari rekaman ini</button>' : '') +
     '<h3>Rekaman sendiri</h3><p class="muted">Isi naskah persis seperti yang diucapkan, lalu pilih berkasnya. Rekaman tidak dikirim ke mana pun.</p><button data-act="ownVoice">Pilih MP3, WAV, atau M4A</button><h3>ElevenLabs</h3>' + cloud;
 }
-async function loadVoices() { V.voices = (await call('voiceList', {search: V.find})).voices; if (!V.voices.some(v => v.id === V.voice)) V.voice = V.voices[0]?.id ?? ''; }
+async function loadVoices() { V.voices = (await call('voiceList', {search: V.find})).voices; V.library = [...new Map([...V.library, ...V.voices].map(v => [v.id,v])).values()]; if (!V.voices.some(v => v.id === V.voice)) V.voice = V.voices[0]?.id ?? ''; }
 async function hear(bytes, raw) {
   hush(); speaker ??= new AudioContext(); await speaker.resume();
   let buffer;
@@ -803,14 +832,14 @@ async function fill(element) { if (document.fullscreenElement) await document.ex
 const actions = {
   voiceRoom: () => run(async () => { stop(); await voiceRoom(); }),
   tone: id => { V.tone = id; V.settings = {model: V.settings.model}; V.quote = null; keepVoice(); document.querySelectorAll('[data-act="tone"]').forEach(b => b.classList.toggle('on', b.dataset.arg === id)); drawDesk(); },
-  perform: () => { if (!V.script.trim()) return notify('Tulis naskahnya dulu.', true); V.script = $('#script').value = V.kit.perform(V.script, {tone: V.tone, fresh: true}); V.quote = null; drawCoach(); drawDesk(); notify('Arahan ditambahkan. Kata-katanya tidak berubah.'); },
-  undirect: () => { V.script = $('#script').value = V.kit.lines(V.kit.spokenText(V.script)).join('\n\n'); V.quote = null; drawCoach(); drawDesk(); },
+  perform: () => { if (!V.script.trim()) return notify('Tulis naskahnya dulu.', true); V.script = $('#script').value = directLines(text => V.kit.perform(text, {tone: V.tone, fresh: true})); V.quote = null; drawCoach(); drawDesk(); notify('Arahan ditambahkan. Kata-katanya tidak berubah.'); },
+  undirect: () => { V.script = $('#script').value = directLines(text => V.kit.lines(V.kit.spokenText(text)).join('\n\n')); V.quote = null; drawCoach(); drawDesk(); },
   briefAI: () => run(async () => { await navigator.clipboard.writeText(V.kit.brief(V.script.length < 200 ? V.script : '', {tone: V.tone, cast: (S.view === 'home' ? S.cast.map(p => named(p).name) : [])})); notify('Prompt disalin. Tempel ke ChatGPT atau Claude, lalu bawa hasilnya ke sini.'); }),
   connectVoice: () => run(async () => { const field = $('#voiceKey'), key = field.value.trim(); field.value = ''; V.status = {...V.status, ...await call('voiceConnect', {key})}; await loadVoices(); keepVoice(); drawDesk(); notify('ElevenLabs terhubung.'); }),
-  leaveVoice: () => run(async () => { V.status = {...V.status, ...await call('voiceClear')}; V.voices = []; V.quote = null; drawDesk(); }),
-  findVoices: () => run(async () => { V.find = $('#findVoice').value; await loadVoices(); drawDesk(); }),
+  leaveVoice: () => run(async () => { V.status = {...V.status, ...await call('voiceClear')}; V.voices = []; V.library = []; V.assignments = {}; V.quote = null; drawDesk(); }),
+  findVoices: () => run(async () => { V.find = $('#findVoice').value; V.quote = null; await loadVoices(); drawDesk(); }),
   hearVoice: () => run(async () => { const {audio} = await call('voiceSample', {voiceId: V.voice}); await hear(Uint8Array.from(atob(audio), c => c.charCodeAt(0)).buffer); }),
-  quote: () => run(async () => { V.quote = await call('voiceQuote', {script: V.script, voiceId: V.voice, settings: Object.fromEntries(['model', 'stability', 'similarity', 'strength'].map(k => [k, setting(k)]))}); drawDesk(); }),
+  quote: () => run(async () => { V.quote = await call('voiceQuote', {...(araRoom() ? {style:'ara', automatic:V.automatic, assignments:V.assignments, cast:araCast()} : {}), script: V.script, voiceId: V.voice, settings: Object.fromEntries(['model', 'stability', 'similarity', 'strength'].map(k => [k, setting(k)]))}); drawDesk(); }),
   cancelQuote: () => { V.quote = null; drawDesk(); },
   speak: () => run(async () => { const {ticket} = V.quote; V.quote = null; drawDesk(); notify('ElevenLabs sedang membaca naskahmu…'); const take = await call('voiceSpeak', {ticket, approve: true}); V.status = {...V.status, ...await call('voiceStatus')}; useTake(take); notify('Suara siap, ' + take.seconds.toFixed(1) + ' detik. Dengarkan dulu sebelum dijadikan video.'); }),
   ownVoice: () => { if (!V.script.trim()) return notify('Tulis dulu teks yang diucapkan di rekaman itu.', true); $('#ownVoice').click(); },
@@ -821,7 +850,7 @@ const actions = {
   filmTake: () => run(async () => {
     const editing = S.view === 'editor', cast = editing ? S.data.cast : S.cast;
     hush(); modal.close(); notify('Menyusun adegan mengikuti suara…');
-    const {id} = await call('narrate', {pid: undefined, take: V.take, ratio: editing ? S.data.ratio : S.ratio, look: editing ? S.data.look : S.look, style: editing ? S.data.style : S.style, format: editing ? 'none' : S.format, series: chosenSeries(editing ? S.data.style : S.style), cast: cast.map(({base, name, colors}) => ({base, name, colors}))});
+    const {id} = await call('narrate', {pid: undefined, take: V.take, ratio: editing ? S.data.ratio : S.ratio, look: editing ? S.data.look : S.look, style: editing ? S.data.style : S.style, format: editing ? 'none' : S.format, series: chosenSeries(editing ? S.data.style : S.style), cast: cast.map(({base, name, colors, ara}) => ({base, name, colors, ...(araRoom() && ara ? {ara} : {})}))});
     if (!editing) { S.idea = ''; S.cast = []; S.format = 'none'; }
     await openProject(id);
     notify('Storyboard siap. Gambar dan teksnya mengikuti narator.');
@@ -990,6 +1019,12 @@ document.addEventListener('change', event => {
     restyle({lens: Object.keys(lens).length ? lens : null});
   }
   else if (t.dataset.voice) { V.settings[t.dataset.voice] = Number(t.value); V.quote = null; keepVoice(); drawDesk(); }
+  else if (t.id === 'araAuto') { V.automatic = t.checked; V.quote = null; drawCoach(); drawDesk(); }
+  else if (t.dataset.roleVoice) {
+    const key = t.dataset.roleVoice;
+    if (t.value) V.assignments[key] = t.value; else delete V.assignments[key];
+    V.quote = null; drawDesk();
+  }
   else if (t.id === 'voiceId') { V.voice = t.value; V.quote = null; keepVoice(); drawDesk(); }
   else if (t.id === 'voiceModel') { V.settings.model = t.value; V.quote = null; keepVoice(); drawCoach(); drawDesk(); }
   else if (t.id === 'ownVoice' && t.files[0]) {
@@ -1013,7 +1048,7 @@ document.addEventListener('input', event => {
   const t = event.target;
   if (t.id === 'scrub') { stop(); seek(Number(t.value)); }
   else if (t.id === 'idea') readSoon();
-  else if (t.id === 'script') { V.script = t.value; const stale = !!V.quote; V.quote = null; drawCoach(); if (stale || V.take) drawDesk(); }
+  else if (t.id === 'script') { V.script = t.value; const stale = !!V.quote; V.quote = null; drawCoach(); if (stale || V.take || araRoom() && V.status.connected) drawDesk(); }
   else if (t.dataset.voice) t.nextElementSibling.textContent = Math.round(t.value * 100);
   else if (t.id === 'zoom') { S.zoom = Number(t.value); drawTimeline(); paint(); }
   else if (t.dataset.lens !== undefined) t.nextElementSibling.textContent = t.value;

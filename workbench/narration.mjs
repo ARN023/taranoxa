@@ -504,7 +504,17 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
 
 // A recorded voice divided into thoughts: sentences first, then clauses long enough to
 // carry a picture of their own. Times are in frames of the finished film.
-export function clauses({words, seconds}) {
+export function clauses({words, seconds, turns = null}) {
+  // Each turn is an independent cut, even for one-word replies without punctuation.
+  if (turns) {
+    const groups = turns.map(({speaker, start, count}) => ({speaker, line: words.slice(start, start + count)}));
+    const list = groups.flatMap(({speaker, line}) => {
+      const cuts = [];
+      for (let i = 0; i < line.length; i += 16) cuts.push({speaker, line: line.slice(i, i + 16)});
+      return cuts;
+    });
+    return clockLines(list.map(c => c.line), seconds).map((c,i) => ({...c, speaker:list[i].speaker}));
+  }
   const list = [];
   for (const sentence of sentences(words)) {
     let from = 0;
@@ -517,6 +527,10 @@ export function clauses({words, seconds}) {
   }
   // A word or two alone cannot hold a picture, unless it closes the film.
   for (let i = list.length - 2; i >= 0; i--) if (list[i].length < 3 && list[i].at(-1).to - list[i][0].from < 1.1 && list[i].length + list[i + 1].length <= 16) list.splice(i, 2, [...list[i], ...list[i + 1]]);
+  return clockLines(list, seconds);
+}
+
+function clockLines(list, seconds) {
   if (list.length > 32) throw Error('Narasi ini terlalu banyak kalimat untuk 32 klip. Gabungkan beberapa kalimat pendek.');
   // Cut in the breath, closer to the word that follows.
   const starts = list.map((c, i) => i ? Math.round((c[0].from - Math.min(.1, Math.max(0, c[0].from - list[i - 1].at(-1).to) * .5)) * 30) : 0), end = Math.max(Math.round(seconds * 30), Math.round(list.at(-1).at(-1).to * 30) + 2);
@@ -524,12 +538,12 @@ export function clauses({words, seconds}) {
 }
 
 export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null, series = null, bare = false} = {}) {
-  const film = styleOf(style), world = worldOf(film), clocks = speech && clauses(speech), asked = readCast(cast);
-  if (style === 'ara') includeAra(text, asked);
+  const film = styleOf(style), world = worldOf(film), dub = style === 'ara' && speech?.turns, clocks = speech && clauses({...speech, turns:dub || null}), asked = readCast(cast);
+  if (style === 'ara') includeAra(dub ? dub.map(t => t.speaker).join(' ') + ' ' + text : text, asked);
   // The story is read before any style is thought of. Two films need no reader: the cosmic pictures
   // without a cast, and a recorded voice in a drawn style, where the narrator tells it all.
   const spoken = !clocks && typeof text === 'string' && script(text, split).some(l => l.speaker), cosmicOnly = style === 'kosmik' && !cast.length && format === 'none' && !spoken;
-  const story = cosmicOnly || clocks && !film.realm ? null : readStory(text, {cast: asked, split, parts: clocks ? clocks.map(c => c.text) : null, voiceover: !!film.matte}), told_ = story && !clocks ? story.lines : null;
+  const story = cosmicOnly || clocks && !film.realm ? null : readStory(text, {cast: asked, split, parts: clocks ? clocks.map(c => c.text) : null, speakers: dub ? clocks.map(c => c.speaker) : null, voiceover: !!film.matte}), told_ = story && (!clocks || dub) ? story.lines : null;
   const parts = clocks ? clocks.map(c => c.text) : told_ ? told_.map(l => l.text) : split(text), seconds = clocks ? clocks.map(c => (c.to - c.at) / 30) : durations(parts, {talk: !!story?.played});
   if (parts.length > room) throw Error('Lini masa maksimal 32 klip.');
   // "Hari 3" in the narration sets the counter. Without any, each sentence is a day.

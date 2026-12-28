@@ -1,8 +1,10 @@
 // ElevenLabs for the studio. The key lives in this process only: it is never written to
-// disk, never returned to the page and never logged. One approval buys one request, and
+// disk, never returned to the page and never logged. One approval buys the quoted requests, and
 // nothing is retried, because every request costs the user credits.
 import {createHash, randomUUID} from 'node:crypto';
 import {fromCharacters, spokenText} from './speech.mjs';
+
+import {assemble, planDub} from './dub.mjs';
 
 const host = 'https://api.elevenlabs.io';
 export const models = [
@@ -67,10 +69,23 @@ export function voiceStudio({request = fetch, key = ''} = {}) {
   const tidy = v => ({id: v.voice_id, name: String(v.name ?? 'Tanpa nama').slice(0, 80), category: String(v.category ?? ''), pro: v.category === 'professional', about: [v.labels?.gender, v.labels?.age, v.labels?.accent, v.labels?.use_case].filter(x => typeof x === 'string').join(' · ').slice(0, 90),
     indonesian: [v.labels?.language, ...(v.verified_languages ?? []).map(x => x?.language)].includes('id'), sample: typeof v.preview_url === 'string' ? v.preview_url : null});
 
+  async function record({text, voiceId}, s, signal) {
+    const voice = known.get(voiceId), v4 = s.model.startsWith('eleven_v4');
+    const answer = await remote('/v1/text-to-speech/' + voiceId + '/with-timestamps?output_format=mp3_44100_128', {limit: 16e6, timeout: 180000, signal, body: {text, model_id: s.model,
+      voice_settings: {stability: s.stability, similarity_boost: s.similarity, ...(v4 && voice?.pro ? {clone_strength: s.strength} : {})}, ...(v4 && s.language ? {language_code: s.language} : {}), ...(s.seed === undefined ? {} : {seed: s.seed})}});
+    if (typeof answer?.audio_base64 !== 'string' || !/^[a-zA-Z0-9+/]+=*$/.test(answer.audio_base64)) throw Error('Jawaban ElevenLabs tidak berisi suara.');
+    // The audio is paid for. If its times cannot be read, the caller measures them.
+    let words = null;
+    try { words = fromCharacters(text, answer.alignment); } catch {}
+    if (account.left !== null) account.left = Math.max(0, account.left - Math.ceil(Array.from(text).length * (account.rates[s.model] ?? 1)));
+    return {bytes: Buffer.from(answer.audio_base64, 'base64'), words, script: text, voice: voice?.name ?? voiceId, voiceId, settings: s};
+  }
+
   return {
     status,
-    clear() { forget(); return status(); },
+    clear() { if (busy) throw Error('Suara masih dibuat.'); forget(); return status(); },
     async connect(next) {
+      if (busy) throw Error('Suara masih dibuat.');
       if (next !== undefined && next !== '') { if (!valid(next)) throw Error('Kunci API tidak lengkap. Salin seluruhnya dari ElevenLabs.'); account = null; known = new Map(); grants.clear(); key = next; }
       if (!key) throw Error('Masukkan kunci API ElevenLabs.');
       try { account = await look(); } catch (error) { if ([401, 403].includes(error.status)) forget(); throw error; }
@@ -97,17 +112,23 @@ export function voiceStudio({request = fetch, key = ''} = {}) {
       if (!response?.ok) throw Error('Contoh suara tidak terbaca.');
       return {audio: (await take(response.body, 4e6).catch(() => { throw Error('Contoh suara terlalu besar.'); })).toString('base64')};
     },
-    quote({script, voiceId, settings}) {
+    quote({script, voiceId, settings, style, cast, assignments, automatic = true}) {
       if (!account) throw Error('Hubungkan ElevenLabs dulu.');
       const s = readSettings(settings), directed = models.find(m => m.id === s.model).directed;
       if (typeof script !== 'string' || !spokenText(script) || script.length > 3000 || /[\x00-\x08\x0b-\x1f<>{}]/.test(script)) throw Error('Tulis naskahnya dulu, maksimal 3000 karakter dan tanpa tanda < > { }.');
-      if (typeof voiceId !== 'string' || !/^[a-zA-Z0-9_-]{6,80}$/.test(voiceId)) throw Error('Pilih suara dulu.');
-      const text = (directed ? script : spokenText(script)).replace(/\r/g, '').trim(), characters = Array.from(text).length, cost = Math.ceil(characters * (account.rates[s.model] ?? 1));
+      const dub = style === 'ara' && automatic === true ? planDub(script, cast, assignments, [...known.values()], directed) : null;
+      if (!dub && (typeof voiceId !== 'string' || !/^[a-zA-Z0-9_-]{6,80}$/.test(voiceId))) throw Error('Pilih suara dulu.');
+      const text = (directed ? script : spokenText(script)).replace(/\r/g, '').trim();
+      const jobs = dub?.jobs ?? [{voiceId, text}], sizes = jobs.map(job => Array.from(job.text).length);
+      const characters = sizes.reduce((n, size) => n + size, 0);
+      const cost = sizes.reduce((n, size) => n + Math.ceil(size * (account.rates[s.model] ?? 1)), 0);
       if (account.left !== null && cost > account.left) throw Error('Butuh sekitar ' + cost + ' kredit, sisa ' + account.left + '.');
       const ticket = randomUUID();
       if (grants.size >= 12) grants.delete(grants.keys().next().value);
-      grants.set(ticket, {text, voiceId, s, until: Date.now() + 300000});
-      return {ticket, characters, cost, left: account.left, model: s.model, voice: known.get(voiceId)?.name ?? voiceId, digest: createHash('sha256').update(text).digest('hex').slice(0, 12)};
+      grants.set(ticket, {text, jobs, dub, s, until: Date.now() + 300000});
+      const voice = dub ? jobs.length + ' suara Ara' : known.get(voiceId)?.name ?? voiceId;
+      return {ticket, characters, cost, left: account.left, model: s.model, voice, ...(dub ? {roles:dub.roles, requests:jobs.length} : {}),
+        digest: createHash('sha256').update(dub ? JSON.stringify(jobs) : text).digest('hex').slice(0, 12)};
     },
     async speak(ticket, approve, signal) {
       const grant = grants.get(ticket);
@@ -116,15 +137,17 @@ export function voiceStudio({request = fetch, key = ''} = {}) {
       if (busy) throw Error('Suara sebelumnya masih dibuat.');
       busy = true;
       try {
-        const {text, voiceId, s} = grant, voice = known.get(voiceId), v4 = s.model.startsWith('eleven_v4');
-        const answer = await remote('/v1/text-to-speech/' + voiceId + '/with-timestamps?output_format=mp3_44100_128', {limit: 16e6, timeout: 180000, signal, body: {text, model_id: s.model,
-          voice_settings: {stability: s.stability, similarity_boost: s.similarity, ...(v4 && voice?.pro ? {clone_strength: s.strength} : {})}, ...(v4 && s.language ? {language_code: s.language} : {}), ...(s.seed === undefined ? {} : {seed: s.seed})}});
-        if (typeof answer?.audio_base64 !== 'string' || !/^[a-zA-Z0-9+/]+=*$/.test(answer.audio_base64)) throw Error('Jawaban ElevenLabs tidak berisi suara.');
-        // The audio is paid for. If its times cannot be read, the caller measures them.
-        let words = null;
-        try { words = fromCharacters(text, answer.alignment); } catch {}
-        if (account.left !== null) account.left = Math.max(0, account.left - Math.ceil(Array.from(text).length * (account.rates[s.model] ?? 1)));
-        return {bytes: Buffer.from(answer.audio_base64, 'base64'), words, script: text, voice: voice?.name ?? voiceId, voiceId, settings: s};
+        const {text, jobs, dub, s} = grant;
+        if (!dub) return await record(jobs[0], s, signal);
+        const recordings = [];
+        try {
+          for (const job of jobs) recordings.push(await record(job, s, signal));
+          const result = await assemble(dub, recordings);
+          return {...result, script: text, voice: jobs.length + ' suara Ara', voiceId:'ara', settings:s, roles:dub.roles};
+        } catch (error) {
+          if (recordings.length) throw Error(error.message + ' ' + recordings.length + ' dari ' + jobs.length + ' rekaman sudah dibuat. Cek riwayat ElevenLabs sebelum mengulang.');
+          throw error;
+        }
       } finally { busy = false; }
     },
   };
