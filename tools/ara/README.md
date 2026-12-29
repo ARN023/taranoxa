@@ -122,6 +122,16 @@ labels and sound cues from those events. A final ride away needs a repeated
 journey in the story and enough silence after the last word. The older
 `--ojol` flag is accepted for existing launchers and has no special effect.
 
+To move a gesture onto a specific word, mark it once in a shot.
+
+```text
+Surya: Lah, kenapa mesen *saya*?
+```
+
+The first marked word in a shot sets the accent time. The stars stay out
+of the voice request and subtitles. You can move the accent on an existing
+take without changing the recording or its vocal delivery.
+
 Try a different cast or location with a short script.
 
 ```text
@@ -149,6 +159,19 @@ recording, add the quoted credit limit after the render mode. The preview,
 film and subsequent exports reuse the same take.json and suara.wav in the
 output folder. The example runs at 30 fps. It writes a captioned film with
 order graphics and an SRT sidecar. Preview frames show one sample per shot.
+
+Check a saved take without contacting the voice service or opening a browser.
+
+```sh
+node tools/ara/check-acting.mjs output/ojol tools/ara/ojol.txt
+```
+
+The checker samples the dressed GLBs at 30 fps. It reports the range of
+chest yaw in degrees across the shot (`chest`), during the spoken words
+(`spoken`), and relative to the parent spine bone (`local`). `peak` is
+head speed in degrees per second. It checks lid closure at each opening
+and projects both eyes, testing for helmet and handheld prop obstructions.
+Review a muted clip without captions to judge the expressions themselves.
 
 For new scenes the `makam` setting has a road along X and a food cart at
 (8, -2.42). Use `ride: {speed: 0}` for a parked scooter or a speed in m/s

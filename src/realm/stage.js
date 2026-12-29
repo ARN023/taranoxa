@@ -6,7 +6,7 @@ import {actor, lips, play} from './acts.js';
 import {S} from './body.js';
 import {shapes} from './feel.js';
 import {Person, open} from './cast.js';
-import {acting} from './ara-acting.js';
+import {acting,araBlink} from './ara-acting.js';
 import {araSpeech,speechLevel} from './ara-speech.js';
 import {AraActor} from './ara.js';
 import {araOf} from './roster.js';
@@ -48,6 +48,15 @@ const feel = (list, t) => { const out = {}; list.forEach(([at, mood], i) => { co
 const glide = (list, t, idle) => { if (!list) return idle; let v = list[0][1]; for (const [i, [at, to]] of list.entries()) if (i) v += (to - v) * S(at, at + .7, t); return v; };
 const looks = {forest: {}, home: {key: [2.2, 2.0, 3.2], rim: [-2.5, 4.0, -5]}, gate: {key: [2.4, 1.9, 3.3], rim: [-2.6, 4.6, -5]}, market: {key: [2.2, 1.9, 3.5]}, photo: {key: [1.9, 1.7, 3.2], rim: [-2.2, 3.4, -2.6], rimPower: 2.6, fill: 1.0, env: .50}, shop: {key: [1.7, 1.2, 3.4], rim: [-2.4, 3.6, -3.4], env: .46, fill: 1.05, rimPower: 2.4}};
 
+export function araSample(layer,i,t) {
+  const a=layer.cast[i], face=feel(a.mood??[],t);
+  const lines=(layer.words??[]).filter(q=>q[0]===i);
+  const speech=araSpeech(lines)(t,speechLevel(a.loudness,t+.023));
+  if(speech.active) Object.assign(face,speech.face);
+  const blink=araBlink(a,t,layer.seconds,layer.camera,face);
+  return {face,blink,direction:acting(a,t,lines,speech,face,i)};
+}
+
 function arrange(canvas, layer, resources) {
   R ?? begin();
   const {time: t, place, cast} = layer, W = placeOf(place, cast.some(a => araOf(a.who))), level = levelOf(place), ground = grounds[level], F = finishOf(layer, canvas.width, canvas.height), w = Math.round(canvas.width * F.scale), h = Math.round(canvas.height * F.scale);
@@ -61,12 +70,8 @@ function arrange(canvas, layer, resources) {
     const model = araOf(id);
     const P = keep(people, slot, () => model ? new AraActor(body, model) : new Person(body, {drawn: layer.drawn}), 9, p => clear(p.group));
     if (model) {
-      const shades = shadesOf(layer, a), face = feel(a.mood ?? [], t);
-      const lines = (layer.words ?? []).filter(q => q[0] === i);
-      const speech = araSpeech(lines)(t,speechLevel(a.loudness,t+.023));
-      if (speech.active) Object.assign(face, speech.face);
-      const blink = lid(a.blink ?? flutter({...a, seconds: layer.seconds}), t, a.mood);
-      const eyes = P.show(a,t,ground,face,blink,shades,feet,F,acting(a,t,lines,speech,face,i));
+      const shades=shadesOf(layer,a), {face,blink,direction}=araSample(layer,i,t);
+      const eyes=P.show(a,t,ground,face,blink,shades,feet,F,direction);
       if (!shades.ao) quiet.push([eyes.x, .05, eyes.z, .75]);
       crew[i] = {P, eyes};
       continue;
@@ -100,6 +105,16 @@ function arrange(canvas, layer, resources) {
   if (air && !layer.drawn && crew[cut.of] && !layer.light?.key && Math.hypot(...cut.eye) < 2.6 && cast[cut.of]) { const a = cast[cut.of], turned = a.at[2] + ((a.look ?? []).findLast(l => l[0] <= cut.t + .5)?.[1] ?? 0), seen = Math.atan2(cut.eye[0], cut.eye[2]), off = ((turned - seen + Math.PI * 3) % (Math.PI * 2)) - Math.PI, side = Math.abs(off) < .12 ? 1 : Math.sign(off), from = seen + side * Math.min(1.15, Math.max(.55, Math.abs(off) * .85 + .30)); L.key = [Math.sin(from) * 3.5, 2.0, Math.cos(from) * 3.5]; L.fill = (L.fill ?? .85) * 1.12;
     // Whoever stands beside the picture steps out of the light.
     for (const [i, c] of crew.entries()) if (c && i !== cut.of) { const p = c.eyes.clone().project(camera); if (Math.abs(p.x) > 1.2 || p.z > 1) c.P.shade(false); } }
+  // Light the reader below the helmet brim, near the screen. Reuse the key
+  // instead of adding a light (and another shader variant) per handset.
+  const reader=cast[cut.of];
+  if(!cut.hand && !layer.light?.key && reader?.ride && araOf(reader.who) &&
+     reader.grips?.some(g=>g.item==='phone'&&g.use==='inspect'&&g.motion?.lower===undefined)) {
+    const from=reader.at[2]+(reader.grips.find(g=>g.item==='phone').hand==='left'?.36:-.36);
+    L.key=[sin(from)*3.5,-.38,cos(from)*3.5];
+    L.fill=(L.fill??.85)*1.32;
+    key.color.lerp(new THREE.Color('#e0f3ff'),.65);
+  }
   const middle = crew[cut.of] ? base.clone().add(V(0, -.75, 0)) : look.clone().setY(.9), kd = V(...(L.key ?? [-2, 1.6, 3.4])), rd = V(...(L.rim ?? [1.9, 4.6, -8])), wide = L.reach ?? 1.6, size = (l, box, near, far) => { Object.assign(l.shadow.camera, {left: -box, right: box, top: box, bottom: -box, near, far}); l.shadow.camera.updateProjectionMatrix(); };
   key.position.copy(middle).add(kd); key.target.position.copy(middle); key.intensity = L.power ?? 3; size(key, wide, max(.3, kd.length() - (wide > 2 ? 5 : 1.55)), kd.length() + 8); rim.position.copy(middle).add(rd); rim.target.position.copy(middle); rim.intensity = L.rimPower ?? 4.2; size(rim, 4.6, .3, 40); fill.intensity = L.fill ?? .85; for (const l of [key, rim]) l.target.updateMatrixWorld(); stage.environment = W.env ?? skies[!!L.back]; stage.environmentIntensity = L.env ?? .40;
   // What the place gives back: the ground tints light from below, the sky and the leaves tint it from above.

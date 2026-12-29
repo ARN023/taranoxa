@@ -35,6 +35,7 @@ import {stories} from './stories.mjs';
 import {shelf} from './takes.mjs';
 import {voiceStudio} from './voice.mjs';
 import {spokenText} from './speech.mjs';
+import {plainAra, sameAraScript} from './dialogue.mjs';
 import {tones} from './delivery.mjs';
 import {badge} from './badge.mjs';
 import * as Film from './film.mjs';
@@ -140,8 +141,16 @@ export function catalog(root,register,launch,config,{voiceKey='',request}={}){
     const kept=p?journal(p).studio??{}:{},cast=readCast(q.cast??kept.cast??[]);
     const take=q.take?takes.get(q.take):null;
     if(take&&p?.refs.length)throw Error('Narasi bersuara menyusun videonya dari awal. Buat proyek baru dari Beranda.');
-    if(take)q={...q,text:take.turns?take.words.map(w=>w.text).join(' '):spokenText(take.script)};
-    const board=storyboard(q.text,{...(take?{speech:{words:take.words,seconds:take.seconds,turns:take.turns}}:{}),ratio:q.ratio,look:q.look,style:q.style??kept.style??'kosmik',format:q.format??kept.format??'none',from:p?.refs.length?staged(p.id,p.refs.at(-1))?.step??p.refs.length:0,room:32-(p?.refs.length??0),cast,series:readSeries(q.series===undefined?kept.series:q.series)});
+    const style=q.style??kept.style??'kosmik';
+    const speech=take && {words:take.words,seconds:take.seconds,turns:take.turns};
+    if(take){
+      const text=take.turns?take.words.map(w=>w.text).join(' '):spokenText(take.script);
+      q={...q,text:style==='ara'?plainAra(text):text};
+      // An acting-only edit can use the original recording and word clocks.
+      if(style==='ara')speech.script=typeof q.araScript==='string' && q.araScript.length<=3000 &&
+        sameAraScript(spokenText(q.araScript),spokenText(take.script)) ? q.araScript : take.script;
+    }
+    const board=storyboard(q.text,{speech,ratio:q.ratio,look:q.look,style,format:q.format??kept.format??'none',from:p?.refs.length?staged(p.id,p.refs.at(-1))?.step??p.refs.length:0,room:32-(p?.refs.length??0),cast,series:readSeries(q.series===undefined?kept.series:q.series)});
     const id=p?.id??randomUUID(),dir=p?locate(id):folder(join(root,id));
     const book=p?journal(p):{concept:q.text.trim().slice(0,1500),shots:[],studio:{ratio:board.ratio,look:board.look,style:board.style,format:board.format,cast}};
     if(take)book.studio={...book.studio,take:take.id};

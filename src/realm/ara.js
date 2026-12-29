@@ -4,7 +4,7 @@ import {AnimationMixer, LoadingManager, TextureLoader, Vector3} from 'three';
 import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js';
 import {clone} from 'three/addons/utils/SkeletonUtils.js';
 import {surface} from './weave.js';
-import {apron} from './ara-apron.js';
+import {apron,temples} from './ara-apron.js';
 import {Ride} from './ara-ride.js';
 import {AraHands} from './ara-perform.js';
 import {peci} from './ara-props.js';
@@ -40,6 +40,20 @@ for (const side of ['Left', 'Right']) {
   facial['noseSneer' + side] = 'nose-' + s + '-elevation';
 }
 
+// Ara has a single frown and only one outer brow target per side.
+export function araFace(face,blink) {
+  const out={};
+  for(const [key,name] of Object.entries(facial)) out[key]=face[name]??0;
+  out.mouthFrown+=face['mouth-depression']??0;
+  out.browInnerUp=Math.max(out.browInnerUp,face['eyebrows-right-inner-up']??0);
+  for(const side of ['Left','Right']) {
+    const s=side.toLowerCase();
+    out['browOuterUp'+side]+=face['eyebrows-'+s+'-extern-up']??0;
+    out['eyeBlink'+side]=Math.max(blink,face['eye-'+s+'-closure']??0);
+  }
+  return Object.entries(out).map(([key,value])=>[key,Math.min(1,Math.max(0,value))]);
+}
+
 export class AraActor {
   constructor({scene, animations}, model) {
     this.model=model.id;
@@ -56,6 +70,7 @@ export class AraActor {
       }
     });
     if (model.id === 'surya') this.cap = peci(this.group.getObjectByName('Head'));
+    if (model.id === 'dimas') this.temples = temples(this.group.getObjectByName('Head'));
     this.motion = new AraMotion(this.group);
     this.hands = new AraHands(this);
     this.eye = this.group.getObjectByName('LeftEye');
@@ -68,21 +83,17 @@ export class AraActor {
   // Restore the requested shadow flags at the next sample.
   shade(cast) {
     this.hands.shade(cast);
+    this.uniform?.shade(cast);
+    this.temples?.shade(cast);
     for (const mesh of this.parts) mesh.castShadow = cast && !mesh.material.transparent;
     if (this.cap) for (const layer of this.cap.children) layer.castShadow = cast;
   }
   show({at: [x, z, yaw], walk, grips, thing, ride, apron:serving}, t, ground, face, blink, shades, feet, finish, direction) {
     if(ride) this.ride ??= new Ride(this);
     this.ride?.dress(!!ride);
-    if(serving && !this.uniform){
-      const piece=this.parts.find(o=>o.material.name==='Outfit');
-      if(piece)this.uniform={piece,base:piece.material,cloth:apron(piece.material)};
-    }
-    if(this.uniform && !ride){
-      const {piece,base,cloth}=this.uniform;
-      piece.material=serving?cloth:base;
-      piece.userData.finishMaterial=surface(piece.material);
-    }
+    if(serving && this.model==='naya') this.uniform ??= apron(this);
+    this.uniform?.dress(!!serving && !ride);
+    this.temples?.dress(!!ride);
     if(this.cap) this.cap.visible=!ride;
     this.motion.restore();
     // Sample absolute clip times so seeking and out-of-order exports agree.
@@ -104,13 +115,13 @@ export class AraActor {
     this.mixer.update(0);
     this.shade(shades.cast);
     if (this.cap) for (const layer of this.cap.children) layer.receiveShadow = shades.receive;
+    const expression=araFace(face,blink);
     for (const mesh of this.parts) {
       mesh.userData.finishMaterial(finish);
       mesh.receiveShadow = shades.receive;
       const weights = mesh.morphTargetInfluences, index = mesh.morphTargetDictionary;
       if (!weights) continue;
-      for (const [key, name] of Object.entries(facial)) weights[index[key]] = Math.min(1, face[name] ?? 0);
-      weights[index.eyeBlinkLeft] = weights[index.eyeBlinkRight] = Math.max(blink, face['eye-left-closure'] ?? 0);
+      for (const [key,value] of expression) if(index[key]!==undefined) weights[index[key]]=value;
     }
     const travel=ride ? ride.speed*t : 0;
     x += Math.sin(yaw)*travel;

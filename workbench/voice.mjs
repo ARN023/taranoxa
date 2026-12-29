@@ -5,6 +5,7 @@ import {createHash, randomUUID} from 'node:crypto';
 import {fromCharacters, spokenText} from './speech.mjs';
 
 import {assemble, planDub} from './dub.mjs';
+import {plainAra} from './dialogue.mjs';
 
 const host = 'https://api.elevenlabs.io';
 export const models = [
@@ -119,7 +120,7 @@ export function voiceStudio({request = fetch, key = ''} = {}) {
       const dub = style === 'ara' && automatic === true ? planDub(script, cast, assignments, [...known.values()], directed) : null;
       if (!dub && (typeof voiceId !== 'string' || !/^[a-zA-Z0-9_-]{6,80}$/.test(voiceId))) throw Error('Pilih suara dulu.');
       const text = (directed ? script : spokenText(script)).replace(/\r/g, '').trim();
-      const jobs = dub?.jobs ?? [{voiceId, text}], sizes = jobs.map(job => Array.from(job.text).length);
+      const jobs = dub?.jobs ?? [{voiceId, text: style === 'ara' ? plainAra(text) : text}], sizes = jobs.map(job => Array.from(job.text).length);
       const characters = sizes.reduce((n, size) => n + size, 0);
       const cost = sizes.reduce((n, size) => n + Math.ceil(size * (account.rates[s.model] ?? 1)), 0);
       if (account.left !== null && cost > account.left) throw Error('Butuh sekitar ' + cost + ' kredit, sisa ' + account.left + '.');
@@ -128,7 +129,7 @@ export function voiceStudio({request = fetch, key = ''} = {}) {
       grants.set(ticket, {text, jobs, dub, s, until: Date.now() + 300000});
       const voice = dub ? jobs.length + ' suara Ara' : known.get(voiceId)?.name ?? voiceId;
       return {ticket, characters, cost, left: account.left, model: s.model, voice, ...(dub ? {roles:dub.roles, requests:jobs.length} : {}),
-        digest: createHash('sha256').update(dub ? JSON.stringify(jobs) : text).digest('hex').slice(0, 12)};
+        digest: createHash('sha256').update(dub ? JSON.stringify(jobs) : jobs[0].text).digest('hex').slice(0, 12)};
     },
     async speak(ticket, approve, signal) {
       const grant = grants.get(ticket);
@@ -138,7 +139,7 @@ export function voiceStudio({request = fetch, key = ''} = {}) {
       busy = true;
       try {
         const {text, jobs, dub, s} = grant;
-        if (!dub) return await record(jobs[0], s, signal);
+        if (!dub) return {...await record(jobs[0], s, signal), script: text};
         const recordings = [];
         try {
           for (const job of jobs) recordings.push(await record(job, s, signal));

@@ -1,9 +1,11 @@
 // Ara's blocking pass runs after the story reader has assigned names and voices.
 // Ownership lives in a single storyboard, never in a global render cache.
 import {readCues} from './ara-cues.mjs';
-import {perform} from './ara-staging.mjs';
+import {perform, pairShot} from './ara-staging.mjs';
 import {roleOf} from '../src/realm/roster.js';
 import {stageOf} from '../src/realm/setting.js';
+import {blinks} from '../src/realm/life.js';
+import {limits} from '../src/realm/spec.js';
 
 const nouns = [
   ['wallet','dompet|wallet'], ['ticket','karcis|tiket|ticket|struk|nota|resi'],
@@ -29,6 +31,7 @@ const transfer = /\b(?:memberikan|menyerahkan|mengembalikan|mengoper|menyodorkan
 const shift = /\b(?:keesokan|besok|besoknya|esok|kemarin|malam berikutnya|pindah|keesokan harinya|sehari kemudian|tomorrow)\b/i;
 const key = a => a?.name?.toLowerCase();
 const reaction = /\b(?:kok|lho|loh|hah|lah|waduh|astaga|apa|siapa|ternyata|serius|aduh|kenapa)\b|[!?]/i;
+const strong = new Set(['shocked','scared','panic','angry','laughing','smug','pleading','excited','crying']);
 const handFor = text => /\b(?:di |pakai |dengan |ke )?(?:tangan |sebelah )kiri\b/i.test(text) ? 'left' : /\b(?:tangan |sebelah )kanan\b/i.test(text) ? 'right' : null;
 function useOf(item,text) {
   if (item === 'phone' && call.test(text)) return 'call';
@@ -47,9 +50,12 @@ export function planAra(list) {
     if (!hands.has(key(a))) hands.set(key(a),new Map());
     return hands.get(key(a));
   };
-  let lastPlace, lastFrame, wideAt = -3;
+  let lastPlace, lastFrame, wideAt = -3, pairCount = 0;
+  const lastReply = list.findLastIndex(s=>s.speaker && !s.silent);
   for (const [i,shot] of list.entries()) {
     const {speaker, text='', weather, scenery} = shot, cue=cues[i];
+    const marked = Number.isInteger(shot.emphasis) && shot.emphasis>=0 && shot.emphasis<text.trim().split(/\s+/).length;
+    if(marked)cue.word=shot.emphasis;
     if(cue.owner && cues[i+1]?.stow===cue.owner)cue.release=true;
     if(cue.stow) {
       const prior=hands.get(cue.stow);
@@ -150,14 +156,17 @@ export function planAra(list) {
     if (actors.length>1 && !target && !walk && (i-wideAt>=5 || newPlace) && i!==list.length-1) frame='pair';
     if(cue.travel)frame='pass';
     else if(cue.vendor&&cue.intro)frame='establish';
-    else if(cue.device==='reveal'||cue.mood==='shocked'&&speaker)frame='reaction';
+    // Hold the listener's view of the face through the payoff. A deferred
+    // two-shot is still due on the next ordinary exchange.
+    else if(cue.device==='reveal'||speaker && (marked || strong.has(cue.mood) || i===lastReply))frame='reaction';
     else if(cue.device==='read' || cue.device==='hold' || cue.device==='lower')frame='read';
     else if(cue.drivers && !speaker && actors.length>1)frame='pair';
     else if(cue.drivers && cue.observer && speaker && i!==list.length-1)frame='pair';
-    else if(cue.drivers && speaker && (cue.beat==='shiver'||cue.beat==='lunge'))frame='medium';
+    else if(speaker && frame==='detail')frame='medium';
     if (frame==='pair' || frame==='establish') wideAt=i;
     const word = target?.at > 0 ? text.slice(0,target.at).trim().split(/\s+/).length : 0;
-    shot.araPlan = {frame, subject, props, cue, shot:shot.shot, move:shot.move, word, ...(focus ? {hand:target.hand} : {})};
+    shot.araPlan = {frame, subject, props, cue, shot:shot.shot, move:shot.move, word, ...(focus ? {hand:target.hand} : {}),
+      ...(frame==='pair'?{pair:pairCount++%4}:{}), ...(marked?{emphasis:shot.emphasis}:{})};
     lastPlace = place; lastFrame = frame;
   }
   return list;
@@ -165,8 +174,20 @@ export function planAra(list) {
 
 const round = n => Math.round(n*1000)/1000;
 const direction = (yaw,x,y,z) => [x*Math.cos(yaw)+z*Math.sin(yaw), y, z*Math.cos(yaw)-x*Math.sin(yaw)].map(round);
-export function blockAra(layer,actors,plan,{index,shot,move,ratio,said,inset,frames}) {
+export function blockAra(layer,actors,plan,options) {
   if (!plan) return;
+  block(layer,actors,plan,options);
+  // A visible shot can start well into the layer. Guard each final cut,
+  // including editor overrides, against both closing and reopening lids.
+  const {inset=0,frames}=options, start=inset/30, seconds=start+frames/30;
+  const cuts=[start,...layer.camera.map(c=>c.t).filter(t=>t>start)];
+  for(const a of layer.cast) if(a.who) {
+    a.openAt=start;
+    a.blink=blinks({...a,seconds}).map(round).filter(t=>t<seconds &&
+      cuts.every(c=>t<c-.41 || t>c+.38)).slice(0,limits.marks);
+  }
+}
+function block(layer,actors,plan,{index,shot,move,ratio,said,inset=0,frames}) {
   const {cast} = layer;
   for (const [i,a] of cast.entries()) {
     if (a.who && plan.props?.[i]?.length) a.grips = plan.props[i].map(g=>({...g}));
@@ -211,7 +232,8 @@ export function blockAra(layer,actors,plan,{index,shot,move,ratio,said,inset,fra
   if (frame === 'pair' || frame === 'establish') {
     const wide = frame==='establish', d = (wide ? 4.12 : 3.56)+(cast.length-2)*1.31;
     const depth = portrait ? Math.max(wide?3.95:3.13,d*1.17) : wide?3.63:2.17;
-    layer.camera=[{t:0, eye:[x+.225*spin,wide?1.11:1.48,z+depth],look:[x,wide?.96:1.18, z],fov:wide?37:35,push:[-.21*spin,.08,-.25],soft:.32}];
+    layer.camera=[wide ? {t:0,eye:[x+.225*spin,1.11,z+depth],look:[x,.96,z],fov:37,push:[-.21*spin,.08,-.25],soft:.32}
+      : pairShot(cast,plan.pair,x,z,depth)];
   } else if (frame === 'detail' && subject.grips?.some(g => g.hand === plan.hand)) {
     const angle = yaw + (plan.hand === 'left' ? .14 : -.14);
     const detail = {t:0,of,hand:plan.hand,eye:direction(angle,0,.076,portrait?.92:.68),look:[0,0,0],push:direction(angle,.04,0,-.079),fov:34,soft:1};

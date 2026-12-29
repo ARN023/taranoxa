@@ -693,7 +693,8 @@ function directLines(fn) {
 function castPanel() {
   if (!araRoom()) return '';
   const scene = araLines();
-  let html = '<label class="row"><input type="checkbox" id="araAuto"' + (V.automatic ? ' checked' : '') + '> Suara per tokoh otomatis</label>';
+  let html = '<label class="row"><input type="checkbox" id="araAuto"' + (V.automatic ? ' checked' : '') + '> Suara per tokoh otomatis</label>' +
+    '<p class="muted">Tandai kata untuk ditekankan lewat gerakan, misalnya “Kenapa *saya*?” Tekanan bisa diubah tanpa merekam ulang.</p>';
   if (!V.automatic) return html;
   html += '<p class="muted">Tulis satu giliran per baris, misalnya “Naya: Sudah bangun?” Baris tanpa nama dibaca narator.</p>';
   if (!scene) return html;
@@ -731,7 +732,8 @@ async function voiceRoom() {
 function drawCoach() {
   const box = $('#coach');
   if (!box) return;
-  const directed = V.status.models.find(m => m.id === setting('model')).directed, r = V.kit.review(araLines()?.lines?.map(l => l.text).join('\n') ?? V.script, {directed});
+  const directed = V.status.models.find(m => m.id === setting('model')).directed, source = araLines()?.lines?.map(l => l.text).join('\n') ?? V.script;
+  const r = V.kit.review(araRoom() ? V.kit.plainAra(source) : source, {directed});
   box.innerHTML = !r.words ? '<p class="muted">Catatan editor muncul di sini saat naskah ditulis.</p>' : '<p class="tally"><b>' + r.score + '</b><span>Kekuatan naskah</span><b>' + Math.round(r.seconds) + '</b><span>detik, perkiraan</span><b>' + r.characters + '</b><span>karakter</span></p>' +
     '<ul class="notes">' + r.notes.map(n => '<li class="' + n.level + '">' + esc(n.message) + '</li>').join('') + '</ul>';
 }
@@ -739,7 +741,8 @@ const slider = (k, name, about, value) => '<label class="slider" title="' + esc(
 function drawDesk() {
   const box = $('#desk');
   if (!box) return;
-  const {status} = V, take = chosenTake(), same = take && V.kit.spokenText(V.script) === take.text;
+  const {status} = V, take = chosenTake(), spoken = V.kit.spokenText(V.script);
+  const same = take && (araRoom() ? V.kit.sameAraScript(spoken, take.text) : spoken === take.text);
   const shelf = V.takes.length ? V.takes.map(t => '<div class="take' + (t.id === V.take ? ' on' : '') + '"><button class="quiet" data-act="hearTake" data-arg="' + t.id + '" aria-label="Putar ' + esc(t.label) + '">' + icon('play') + '</button><button class="pick" data-act="pickTake" data-arg="' + t.id + '" aria-pressed="' + (t.id === V.take) + '"><b>' + esc(t.label) + '</b><small>' + t.seconds.toFixed(1) + ' dtk · ' + esc(t.voice?.name ?? 'rekaman sendiri') + '</small></button><button class="quiet" data-act="dropTake" data-arg="' + t.id + '" aria-label="Hapus ' + esc(t.label) + '">✕</button></div>').join('') : '<p class="muted">Belum ada. Buat dengan ElevenLabs atau pakai rekaman sendiri.</p>';
   let cloud;
   if (!status.connected) cloud = '<p class="muted">Tempel kunci API dari akun ElevenLabs-mu, bagian Developers lalu API Keys. Izinnya cukup Text to Speech, Voices, Models, dan User. Kunci hanya disimpan di memori sampai TARANOXA ditutup.</p><div class="row"><input type="password" id="voiceKey" autocomplete="off" spellcheck="false" placeholder="Kunci API" aria-label="Kunci API ElevenLabs" style="flex:1"><button class="primary" data-act="connectVoice">Hubungkan</button></div>';
@@ -850,7 +853,7 @@ const actions = {
   filmTake: () => run(async () => {
     const editing = S.view === 'editor', cast = editing ? S.data.cast : S.cast;
     hush(); modal.close(); notify('Menyusun adegan mengikuti suara…');
-    const {id} = await call('narrate', {pid: undefined, take: V.take, ratio: editing ? S.data.ratio : S.ratio, look: editing ? S.data.look : S.look, style: editing ? S.data.style : S.style, format: editing ? 'none' : S.format, series: chosenSeries(editing ? S.data.style : S.style), cast: cast.map(({base, name, colors, ara}) => ({base, name, colors, ...(araRoom() && ara ? {ara} : {})}))});
+    const {id} = await call('narrate', {pid: undefined, take: V.take, ...(araRoom() ? {araScript: V.script} : {}), ratio: editing ? S.data.ratio : S.ratio, look: editing ? S.data.look : S.look, style: editing ? S.data.style : S.style, format: editing ? 'none' : S.format, series: chosenSeries(editing ? S.data.style : S.style), cast: cast.map(({base, name, colors, ara}) => ({base, name, colors, ...(araRoom() && ara ? {ara} : {})}))});
     if (!editing) { S.idea = ''; S.cast = []; S.format = 'none'; }
     await openProject(id);
     notify('Storyboard siap. Gambar dan teksnya mengikuti narator.');

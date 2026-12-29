@@ -18,7 +18,7 @@ export function phonePose(actor,side,t,use,track,accent,dual,offset,roll){
   const down=track?.lower!==undefined?ease((time-track.lower)/.52):0;
   const raised=lift*(1-down);
   const idle=use==='carry', present=use==='present', call=use==='call';
-  const height=idle?.61:present?.137:.248;
+  const height=idle?.61:present?.137:.178;
   const x=dual?.217:present?.21:.081;
   // The phone is aimed at the midpoint of the eyes, not at the camera.
   const center=eyes.clone().addScaledVector(v(s*x,-height+.006*wave+.009*accent, idle?.149:present?.29:.261),k);

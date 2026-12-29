@@ -38,7 +38,7 @@ export function checkRealm(layer) {
   for (const k of ['draft', 'drawn']) if (layer[k] !== undefined && layer[k] !== true) fail(k);
   if (!Array.isArray(layer.cast) || layer.cast.length > limits.actors) fail('at most ' + limits.actors + ' actors');
   for (const a of layer.cast) {
-    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote', 'aged', 'grips','ride','apron','loudness'], 'actor'); if (a.aged !== undefined) number(a.aged, 0, 1, 'aged'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
+    only(a, ['who', 'person', 'at', 'walk', 'prop', 'hold', 'glow', 'left', 'right', 'look', 'bow', 'slant', 'mood', 'beats', 'blink', 'breeze', 'dye', 'seed', 'thing', 'shadow', 'shades', 'dusk', 'thin', 'lie', 'emote', 'aged', 'grips','ride','apron','loudness','stress','openAt'], 'actor'); if (a.aged !== undefined) number(a.aged, 0, 1, 'aged'); if (a.shades !== undefined) checkShades(a.shades, 'actor shades');
     if (a.person !== undefined) { if (a.who !== undefined) fail('an actor has a name or a description'); checkLook(a.person); } else if (!Object.hasOwn(actors, a.who)) fail('actor');
     vector(a.at, 3, 40, 'actor mark');
     if (a.walk !== undefined) { only(a.walk, ['from', 'to', 't', 'pace'], 'walk'); number(a.walk.from, -40, 10, 'walk start'); if (a.walk.to !== undefined) { number(a.walk.to, -40, 12, 'walk end'); if (a.walk.to - a.walk.from < .9) fail('walk is too short'); } if (a.walk.t !== undefined) number(a.walk.t, -6, limits.seconds, 'walk time'); if (!Object.hasOwn(paces, a.walk.pace)) fail('walk pace'); }
@@ -50,6 +50,10 @@ export function checkRealm(layer) {
     for (const key of ['bow', 'slant']) if (a[key] !== undefined) track(a[key], m => { if (m.length !== 2) fail(key); number(m[1], -.6, .6, key); }, key);
     if (a.mood !== undefined) track(a.mood, m => { if (m.length !== 2 || !Object.hasOwn(moods, m[1])) fail('mood'); }, 'mood');
     if (a.beats !== undefined) track(a.beats, m => { if (m.length < 2 || m.length > 4 || !beatNames.includes(m[1])) fail('beat'); if (m[2] !== undefined) number(m[2], .1, 12, 'beat length'); if (m[3] !== undefined) number(m[3], -2, 2, 'beat strength'); }, 'beats');
+    for(const key of ['stress','openAt']) if(a[key]!==undefined) {
+      if(!araOf(a.who)) fail('Ara '+key);
+      number(a[key],0,limits.seconds,'Ara '+key);
+    }
     if (a.loudness !== undefined) {
       only(a.loudness,['offset','samples'],'speech dynamics');
       const {offset,samples}=a.loudness;

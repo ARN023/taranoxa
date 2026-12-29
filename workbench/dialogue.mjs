@@ -17,6 +17,13 @@ export function script(text, split) {
   return lines;
 }
 
+// Ara's *word* is an acting cue. Leave unmatched stars, multiplication and
+// other styles' markup alone. Punctuation can sit inside or outside the pair.
+const emphasis = /(?<![\p{L}\p{N}*])\*([\p{L}\p{N}][^\s*]*)\*(?![\p{L}\p{N}*])/gu;
+export const plainAra = text => text.replace(emphasis, '$1');
+const normalized = text => plainAra(text).replace(/\r/g, '').trim();
+export const sameAraScript = (a, b) => normalized(a) === normalized(b);
+
 // A label is direction for the cast, never part of a paid utterance.
 const preferences = {
   narator: 'Bram', surya: 'Eyang', naya: 'Sari', dimas: 'Slamet', dita: 'Shamalia',

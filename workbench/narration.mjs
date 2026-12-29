@@ -9,7 +9,8 @@ import {readCast, characters, direct, isPlace, tells, together, verbIn, persona,
 import {badge, formats, flatArt, recording, styleOf} from './styles.mjs';
 import {film2d, film3d} from './staging.mjs';
 import {callouts, closing, hasPlate, isBear, kinds, lettering, painted, painting, phrasesOf, subtitle} from './plates.mjs';
-import {sentences} from './speech.mjs';
+import {sentences, spokenText, weight} from './speech.mjs';
+import {plainAra} from './dialogue.mjs';
 import {roleOf} from '../src/realm/roster.js';
 import {planAra, blockAra} from './ara-director.mjs';
 import {directAra, includeAra} from './ara.mjs';
@@ -353,7 +354,14 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
   const style = styleOf(styleId);
   actors = readActors(actors);
   if (spot !== null && !isSpot(spot) || town !== null && !(Number.isInteger(town) && town >= 0 && town < 99999)) throw Error('Tempat dalam cerita tidak dikenal.');
+  let emphasis;
   if (styleId === 'ara') {
+    if (typeof part === 'string' && part !== plainAra(part)) {
+      emphasis = part.trim().split(/\s+/).findIndex(word => word !== plainAra(word));
+      part = plainAra(part);
+      if (araPlan) araPlan = {...araPlan, emphasis, cue: {...araPlan.cue, word: emphasis}};
+    }
+    if (typeof about === 'string') about = plainAra(about);
     if (actors.length) actors[0].ara = roleOf(actors[0]).id;
     // Early Ara projects used the same ID as Pasar Kabut.
     if (scenery?.kind === 'bazaar') scenery = {...scenery, kind: 'pasar'};
@@ -434,8 +442,9 @@ export function compose(part, {ratio = '9:16', look = 'twilight', index = 0, sec
     const layer = stageRealm({actors, part, sentence: about ?? part, place, shot, move, angle, seed, seconds, inset, frames, start, said: timed ? said : null, spoken: Math.round(spoken), speaker, ratio, silent, theme, scenery: theme ? readScenery(scenery) : null, time, weather, title: !!(label || card && !silent)});
     if (styleId === 'ara') {
       castAra(layer, actors, shot, seconds);
-      const plan = araPlan ?? planAra([{text:about ?? part,actors,shot,move,speaker,weather}])[0].araPlan;
-      if (araPlan || plan?.props.some(row=>row.length)) blockAra(layer,actors,plan,{index,shot,move,ratio,said,inset,frames});
+      const plan = araPlan ?? planAra([{text:about ?? part,actors,shot,move,speaker,weather,emphasis}])[0].araPlan;
+      if (emphasis !== undefined) araPlan = plan;
+      blockAra(layer,actors,plan,{index,shot,move,ratio,said,inset,frames});
     }
     // Shadows can be part of the story: each person, or everyone in the scene, may lose or keep them.
     if (shades) { if (shades.all) layer.shades = shades.all; layer.cast.forEach((a, i) => { const own = shades.people?.[actors[i]?.name]; if (own) a.shades = own; }); }
@@ -542,7 +551,35 @@ function clockLines(list, seconds) {
   return list.map((c, i) => ({text: c.map(w => w.text).join(' ').slice(0, 200), at: starts[i], to: starts[i + 1] ?? end, words: c.map(w => Math.max(starts[i], Math.round(w.from * 30)))}));
 }
 
+// Map by spoken position, not by word value. A repeated "saya" or a line
+// split over two shots must still hit the exact syllable the author marked.
+function markAraWords(shots, source, speech) {
+  if (!source?.includes('*')) return;
+  const lines = speech && !speech.turns ? source : script(source, s => [s]).map(l => l.text).join(' ');
+  const words = speech ? spokenText(lines).split(/\s+/).filter(w => weight(w) > 0) : lines.trim().split(/\s+/);
+  let offset = 0;
+  for (const shot of shots) {
+    if (shot.silent || !shot.text) continue;
+    const local = shot.text.split(/\s+/);
+    const index = local.findIndex((_, i) => {
+      const word = words[offset + i];
+      return word && word !== plainAra(word);
+    });
+    if (index >= 0) shot.emphasis = index;
+    offset += local.length;
+  }
+}
+
 export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'kosmik', cast = [], format = 'none', from = 0, room = 32, speech = null, series = null, bare = false} = {}) {
+  let source;
+  if (style === 'ara' && typeof text === 'string') {
+    source = speech?.script ?? text;
+    text = plainAra(text);
+    if (speech?.words.some(w => w.text.includes('*'))) {
+      source = speech.script ?? speech.words.map(w => w.text).join(' ');
+      speech = {...speech, words: speech.words.map(w => ({...w, text: plainAra(w.text)}))};
+    }
+  }
   const film = styleOf(style), world = worldOf(film), dub = style === 'ara' && speech?.turns, clocks = speech && clauses({...speech, turns:dub || null}), asked = readCast(cast);
   if (style === 'ara') includeAra(dub ? dub.map(t => t.speaker).join(' ') + ' ' + text : text, asked);
   // The story is read before any style is thought of. Two films need no reader: the cosmic pictures
@@ -623,7 +660,10 @@ export function storyboard(text, {ratio = '9:16', look = 'twilight', style = 'ko
     if (speaker) shot.speaker = said ?? speaker[0].toUpperCase() + speaker.slice(1); else delete shot.speaker;
     if (label && first) shot.label = label;
   }
-  if (style === 'ara') planAra(list);
+  if (style === 'ara') {
+    markAraWords(list, source, speech);
+    planAra(list);
+  }
   const joined = () => (story?.people ?? []).map((p, i) => ({...people[i], own_: p.look})).map(({base, name, colors, own_, auto}) => ({base, name, ...(colors ? {colors} : {}), ...(dressed?.get(name) ? {look: dressed.get(name)} : own_ ? {look: own_} : {}), auto}));
   // Only the reading: who, where and how long, without a single picture.
   if (bare) return {people: joined(), notes: story?.notes ?? [], lines: parts, scenes: list.map(({spot, frames, actors}) => ({spot, frames, actors}))};

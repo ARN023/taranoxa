@@ -1,11 +1,11 @@
 // Each distinct voice records all its lines once. Reassemble at the pauses,
 // keeping word offsets and speaker changes on the same 48 kHz sample clock.
 import {spawn} from 'node:child_process';
-import {assign, dialogue} from './dialogue.mjs';
+import {assign, dialogue, plainAra} from './dialogue.mjs';
 import {estimate, hz, listen, spokenText} from './speech.mjs';
 
 export function planDub(script, cast, choices, voices, directed) {
-  const scene = dialogue(script, Array.isArray(cast) ? cast : []);
+  const scene = dialogue(plainAra(script), Array.isArray(cast) ? cast : []);
   if (!scene) return null;
   if (scene.roles.filter(r => r.speaker).length > 6) throw Error('Maksimal enam pemeran Ara di luar narator.');
   const roles = assign(scene.roles, voices, choices ?? {});

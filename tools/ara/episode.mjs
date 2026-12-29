@@ -10,7 +10,7 @@ import {once} from 'node:events';
 import {withCanvas,installGraph,installRealm} from '../canvas-render.mjs';
 import {bundleCanvas} from '../scene-bundle.mjs';
 import {soundtrack, toPCM} from '../../workbench/soundtrack.mjs';
-import {assign, script as readLines} from '../../workbench/dialogue.mjs';
+import {assign, plainAra, sameAraScript, script as readLines} from '../../workbench/dialogue.mjs';
 import {assemble} from '../../workbench/dub.mjs';
 import {estimate} from '../../workbench/speech.mjs';
 import {voiceStudio} from '../../workbench/voice.mjs';
@@ -47,10 +47,10 @@ export function pace(take,wav,tail=0,pauses=[]) {
     skip+=Math.floor(weights[i]*unit);
     const begin=boundary(start),end=boundary(start+count);
     data.copy(out,2*(begin+skip),2*begin,2*end);
-    for(const word of take.words.slice(start,start+count)) words.push({text:word.text,from:word.from+skip/rate,to:word.to+skip/rate});
+    for(const word of take.words.slice(start,start+count)) words.push({text:plainAra(word.text),from:word.from+skip/rate,to:word.to+skip/rate});
   }
   const duration=Math.min(seconds, Math.ceil((length+skip+Math.min(Math.max(.93,tail)*rate,slack-skip))/rate));
-  return {audio:out.subarray(0,duration*rate*2),speech:{words,turns:take.turns,seconds:duration}};
+  return {audio:out.subarray(0,duration*rate*2),speech:{words,turns:take.turns,seconds:duration,script:take.script}};
 }
 
 function subtitles({words,turns}) {
@@ -81,9 +81,9 @@ export function scoreVoices(scenes,audio) {
 
 export async function episode({script,take,wav,directory,mode='film',direct,tail=0,mix,graphics,pauses,fps=24,ambienceGain=.115}) {
   if(![24,30].includes(fps)) throw Error('Expected 24 or 30 fps');
-  if (take.script.trim()!==script.trim()) throw Error('Script changed. Select a fresh output folder before creating another voice take.');
+  if (!sameAraScript(take.script,script)) throw Error('Script changed. Select a fresh output folder before creating another voice take.');
   const {audio,speech}=pace(take,wav,tail,pauses), text=speech.words.map(w=>w.text).join(' ');
-  const board=storyboard(text,{style:'ara',ratio:'9:16',speech});
+  const board=storyboard(text,{style:'ara',ratio:'9:16',speech:{...speech,script}});
   if(direct) direct(board,speech);
   scoreVoices(board.scenes,audio);
   const plan=board.scenes.map(({caption,frames,inset,made,scene})=>({
@@ -170,16 +170,16 @@ export async function episode({script,take,wav,directory,mode='film',direct,tail
 export async function recordEpisode(studio, script, approved) {
   await studio.connect();
   const {voices}=await studio.voices();
-  const rows=readLines(script,s=>[s]);
+  const clean=plainAra(script), rows=readLines(clean,s=>[s]);
   const solo=!rows.some(l=>l.speaker);
   const speaker=solo ? assign([{key:'narator',speaker:null,base:'narator'}],voices)[0] : null;
-  const source=solo ? rows.map(l=>l.text).join('\n') : script;
+  const source=solo ? rows.map(l=>l.text).join('\n') : clean;
   const quote=studio.quote({style:'ara',script:source,voiceId:speaker?.voiceId,settings:{stability:.36}});
   const roles=quote.roles ?? [speaker];
   if (approved===undefined) return {...quote,roles,requests:quote.requests ?? 1};
   if (!/^\d+$/.test(String(approved)) || Number(approved)<quote.cost) throw Error('Quote exceeds the approved credit estimate.');
   const recording=await studio.speak(quote.ticket,true);
-  if (!solo) return recording;
+  if (!solo) return {...recording,script};
   // A single-speaker response is MP3. Give it the same timed PCM representation
   // as a dialogue and keep the author's line breaks for staging.
   let start=0;
